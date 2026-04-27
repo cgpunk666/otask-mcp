@@ -1,0 +1,64 @@
+# Troubleshooting
+
+## `otask_auth_status` says credentials missing
+
+Symptom:
+- `OTASK_USER and OTASK_PASSWORD are required...`
+
+Fix:
+- Ensure env vars are set in the **MCP host config**, not only your terminal.
+- Restart the MCP host app after config changes.
+
+## `ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured`
+
+Cause:
+- A workspace-scoped tool was called without `ws_slug`, and `OTASK_DEFAULT_WS_SLUG` is unset.
+
+Fix:
+- Set `OTASK_DEFAULT_WS_SLUG`, or pass `ws_slug` in tool args.
+
+## `OTASK_TIMEOUT must be a number`
+
+Cause:
+- `OTASK_TIMEOUT` has invalid value.
+
+Fix:
+- Use numeric value, e.g. `30` or `12.5`.
+
+## Connection / network failures
+
+Checklist:
+- Verify `OTASK_BASE_URL` (default `https://api.otask.ru`).
+- Check outbound network access from host machine.
+- Retry with a larger timeout (`OTASK_TIMEOUT=60`).
+
+## Raw request tool not working
+
+Expected by default:
+- `otask_raw_request` is disabled unless `OTASK_ENABLE_RAW_REQUEST=1`.
+
+Fix:
+- Keep disabled for routine usage.
+- Enable only when you intentionally need an uncovered endpoint.
+- Even enabled, only relative `/api/v1/` paths and allowed methods are accepted.
+
+## Smoke script exits with code 2
+
+Cause:
+- Required credentials not configured.
+
+Fix:
+- Set `OTASK_USER` and `OTASK_PASSWORD`.
+- Re-run `python scripts/smoke_otask.py`.
+
+## Secret leakage concerns
+
+Current protections:
+- Config secrets are hidden in dataclass repr.
+- Error payload redacts token/password-like fields.
+- Smoke script reports env var names only.
+
+Operational best practices:
+- Never commit `.env`.
+- Use a secret manager or OS keychain where possible.
+- Rotate credentials if exposure is suspected.

@@ -1,0 +1,51 @@
+"""Configuration for the oTask MCP client."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import os
+
+
+@dataclass(frozen=True, slots=True)
+class OtaskConfig:
+    """Runtime configuration loaded from environment variables.
+
+    Secret values are marked with ``repr=False`` so accidentally logging this
+    object does not expose credentials.
+    """
+
+    user: str | None = field(default=None, repr=False)
+    password: str | None = field(default=None, repr=False)
+    base_url: str = "https://api.otask.ru"
+    default_ws_slug: str | None = None
+    timeout: float = 30.0
+    enable_raw_request: bool = False
+
+    @classmethod
+    def from_env(cls) -> "OtaskConfig":
+        """Create config from OTASK_* environment variables.
+
+        This method only reads values. It does not print, log, validate by
+        contacting oTask, or otherwise expose credentials.
+        """
+
+        timeout_raw = os.getenv("OTASK_TIMEOUT", "30")
+        try:
+            timeout = float(timeout_raw)
+        except ValueError as exc:
+            raise ValueError("OTASK_TIMEOUT must be a number") from exc
+
+        return cls(
+            user=os.getenv("OTASK_USER") or None,
+            password=os.getenv("OTASK_PASSWORD") or None,
+            base_url=(os.getenv("OTASK_BASE_URL") or "https://api.otask.ru").rstrip("/"),
+            default_ws_slug=os.getenv("OTASK_DEFAULT_WS_SLUG") or None,
+            timeout=timeout,
+            enable_raw_request=os.getenv("OTASK_ENABLE_RAW_REQUEST") == "1",
+        )
+
+    @property
+    def has_credentials(self) -> bool:
+        """Whether both required authentication credentials are configured."""
+
+        return bool(self.user and self.password)

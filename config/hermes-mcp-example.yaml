@@ -1,0 +1,18 @@
+# Example Hermes MCP configuration for a local source checkout.
+# Keep real oTask credentials in your environment or secret manager; do not
+# hard-code them here and do not commit .env files.
+mcp_servers:
+  otask:
+    command: "python"
+    args: ["-m", "otask_mcp"]
+    env:
+      OTASK_BASE_URL: "${OTASK_BASE_URL:-https://api.otask.ru}"
+      OTASK_USER: "${OTASK_USER}"
+      OTASK_PASSWORD: "${OTASK_PASSWORD}"
+      OTASK_DEFAULT_WS_SLUG: "${OTASK_DEFAULT_WS_SLUG}"
+      OTASK_TIMEOUT: "${OTASK_TIMEOUT:-30}"
+      # Disabled by default. Set to "1" only when you intentionally need the
+      # guarded otask_raw_request escape hatch.
+      OTASK_ENABLE_RAW_REQUEST: "${OTASK_ENABLE_RAW_REQUEST:-0}"
+    timeout: 120
+    connect_timeout: 30

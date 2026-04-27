@@ -1,0 +1,1442 @@
+[
+  {
+    "section": "Проекты",
+    "title": "Получить проекты",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/panel/projects"
+  },
+  {
+    "section": "Проекты",
+    "title": "Получить список всех проектов #1",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/projects/all"
+  },
+  {
+    "section": "Проекты",
+    "title": "Получить список всех проектов #2",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/projects/list"
+  },
+  {
+    "section": "Проекты",
+    "title": "Получить проекты сгруппированные по колонкам",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/projects/grouped-by-manager"
+  },
+  {
+    "section": "Проекты",
+    "title": "Получить проекты для колонки",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/grouped-by-manager/load-more"
+  },
+  {
+    "section": "Проекты",
+    "title": "Создать проект",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/create"
+  },
+  {
+    "section": "Проекты",
+    "title": "Экспорт проектов",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/export"
+  },
+  {
+    "section": "Проекты",
+    "title": "Скачать пример файла для импорта проектов",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/example-import"
+  },
+  {
+    "section": "Проекты",
+    "title": "Импорт проектов",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/import"
+  },
+  {
+    "section": "Проекты",
+    "title": "Обновить проект",
+    "method": "PATCH",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}"
+  },
+  {
+    "section": "Проекты",
+    "title": "Обновить проект",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}"
+  },
+  {
+    "section": "Проекты",
+    "title": "Изменить позицию проекта",
+    "method": "PUT",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/change-position"
+  },
+  {
+    "section": "Проекты",
+    "title": "Закрепить/открепить проект",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-pinned"
+  },
+  {
+    "section": "Проекты",
+    "title": "Изменить описание проекта",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-description"
+  },
+  {
+    "section": "Проекты",
+    "title": "Прикрепить/открепить метку проекта",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-tags"
+  },
+  {
+    "section": "Проекты",
+    "title": "Переместить проект в колонку",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/move-kanban"
+  },
+  {
+    "section": "Проекты",
+    "title": "Удалить проект",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/destroy"
+  },
+  {
+    "section": "Проекты",
+    "title": "Завершить/восстановить проект",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/close"
+  },
+  {
+    "section": "Проекты",
+    "title": "Получить проект",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/summary"
+  },
+  {
+    "section": "Проекты",
+    "title": "Получить файлы проекта для сводки",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/files"
+  },
+  {
+    "section": "Проекты",
+    "title": "Получить статистику по финансам проекта",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/statistics"
+  },
+  {
+    "section": "Проекты",
+    "title": "Получить список досок проекта",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards"
+  },
+  {
+    "section": "Проекты",
+    "title": "Создать доску для проекта",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards"
+  },
+  {
+    "section": "Проекты",
+    "title": "Изменить позицию досок",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/change-position"
+  },
+  {
+    "section": "Проекты",
+    "title": "Получить задачи для доски",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}"
+  },
+  {
+    "section": "Проекты",
+    "title": "Обновить название доски",
+    "method": "PATCH",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}"
+  },
+  {
+    "section": "Проекты",
+    "title": "Удалить доску проекта",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}"
+  },
+  {
+    "section": "Проекты",
+    "title": "Получить файлы проекта",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media"
+  },
+  {
+    "section": "Проекты",
+    "title": "Создать папку в файлах проекта",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/create-folder"
+  },
+  {
+    "section": "Проекты",
+    "title": "Скачать файлы/папки из проекта",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/mediaDownloadGenerate"
+  },
+  {
+    "section": "Проекты",
+    "title": "Удалить папки/файлы проекта",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/destroy"
+  },
+  {
+    "section": "Проекты",
+    "title": "Получить файла папки проекта",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/{media}"
+  },
+  {
+    "section": "Проекты",
+    "title": "Скачать файл проекта",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/{media}/download"
+  },
+  {
+    "section": "Проекты",
+    "title": "Изменить имя файла/папки проекта",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/{media}/editname"
+  },
+  {
+    "section": "Проекты",
+    "title": "Загрузить файл в папку",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/{media}/upload"
+  },
+  {
+    "section": "Проекты",
+    "title": "Получить блокноты проекта",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes"
+  },
+  {
+    "section": "Проекты",
+    "title": "Создать блокнот для проекта",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/create"
+  },
+  {
+    "section": "Проекты",
+    "title": "Изменить порядок блокнотов",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/update-list"
+  },
+  {
+    "section": "Проекты",
+    "title": "Изменить блокнот",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/{note_slug}/update"
+  },
+  {
+    "section": "Проекты",
+    "title": "Удалить блокнот",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/{note_slug}/destroy"
+  },
+  {
+    "section": "Проекты",
+    "title": "Закрепить/открепить блокнот",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/{note_slug}/update-pinned"
+  },
+  {
+    "section": "Проекты",
+    "title": "Экспорт блокнота в PDF",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/{note_slug}/pdf/download"
+  },
+  {
+    "section": "Проекты",
+    "title": "Получить приложения проекта",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications"
+  },
+  {
+    "section": "Проекты",
+    "title": "Создать приложение для проекта",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications"
+  },
+  {
+    "section": "Проекты",
+    "title": "Изменить порядок приложений проекта",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications/change-position"
+  },
+  {
+    "section": "Проекты",
+    "title": "Удалить приложение проекта",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications/{application_slug}"
+  },
+  {
+    "section": "Проекты",
+    "title": "Изменить приложение проекта",
+    "method": "PUT",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications/{application_slug}"
+  },
+  {
+    "section": "Проекты",
+    "title": "Закрепить/открепить приложение проекта",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications/{application_slug}/update-pinned"
+  },
+  {
+    "section": "Проекты",
+    "title": "Получить список задач проекта",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/tasks"
+  },
+  {
+    "section": "Проекты",
+    "title": "Удалить задачи проекта",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/tasks/destroy"
+  },
+  {
+    "section": "Проекты",
+    "title": "Получить список платежей проекта",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/payments"
+  },
+  {
+    "section": "Проекты",
+    "title": "Создать платеж для проекта",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/payments/create"
+  },
+  {
+    "section": "Проекты",
+    "title": "Создать платеж для проекта",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/payments/destroy"
+  },
+  {
+    "section": "Проекты",
+    "title": "Изменить платеж проекта",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/payments/{payment_slug}/update"
+  },
+  {
+    "section": "Задачи",
+    "title": "Получить канбан задач",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/kanbans"
+  },
+  {
+    "section": "Задачи",
+    "title": "Получить метки",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/kanbans/tags"
+  },
+  {
+    "section": "Задачи",
+    "title": "Получить еще задачи в колонку канбана",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/kanbans/tasks"
+  },
+  {
+    "section": "Задачи",
+    "title": "Получить список задач",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/tasks"
+  },
+  {
+    "section": "Задачи",
+    "title": "Получить недельный календарь",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/tasks/calendar"
+  },
+  {
+    "section": "Задачи",
+    "title": "Получить еще задачи в колонку недельного календаря",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/calendar/days"
+  },
+  {
+    "section": "Задачи",
+    "title": "Получить календарь",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/tasks/month-calendar"
+  },
+  {
+    "section": "Задачи",
+    "title": "Получить еще задачи для дня в календаре",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/month-calendar/days"
+  },
+  {
+    "section": "Задачи",
+    "title": "Создать задачу",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/create"
+  },
+  {
+    "section": "Задачи",
+    "title": "Загрузка файла во временное хранилище",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/upload"
+  },
+  {
+    "section": "Задачи",
+    "title": "Экспорт задач",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/export"
+  },
+  {
+    "section": "Задачи",
+    "title": "Скачать пример файла для импорта",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/example-import"
+  },
+  {
+    "section": "Задачи",
+    "title": "Импорт задач",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/import"
+  },
+  {
+    "section": "Задачи",
+    "title": "Получить список задач",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/list/get"
+  },
+  {
+    "section": "Задачи",
+    "title": "Получить еще задачи в список",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/list/get-more"
+  },
+  {
+    "section": "Задачи",
+    "title": "Получить подзадачи в списке задач",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/list/get-children"
+  },
+  {
+    "section": "Задачи",
+    "title": "Создать статус задачи",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/columns"
+  },
+  {
+    "section": "Задачи",
+    "title": "Удалить статус задачи",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/tasks/columns/{taskColumn_id}"
+  },
+  {
+    "section": "Задачи",
+    "title": "Обновить статус задачи",
+    "method": "PUT",
+    "path": "/api/v1/ws/{ws_slug}/tasks/columns/{taskColumn_id}"
+  },
+  {
+    "section": "Задачи",
+    "title": "Создать поле пользователя для задач",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields"
+  },
+  {
+    "section": "Задачи",
+    "title": "Изменить порядок полей пользователя в задачах",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/change-position"
+  },
+  {
+    "section": "Задачи",
+    "title": "Обновить поле пользователя в задачах",
+    "method": "PUT",
+    "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}"
+  },
+  {
+    "section": "Задачи",
+    "title": "Удалить поле пользователя в задачах",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}"
+  },
+  {
+    "section": "Задачи",
+    "title": "Создать вариант значения для кастомного поля задачи",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}/options"
+  },
+  {
+    "section": "Задачи",
+    "title": "Обновить вариант значения для кастомного поля задачи",
+    "method": "PATCH",
+    "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}/options/{option_id}"
+  },
+  {
+    "section": "Задачи",
+    "title": "Удалить вариант значения для кастомного поля задачи",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}/options/{option_id}"
+  },
+  {
+    "section": "Задачи",
+    "title": "Получить задачу",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}"
+  },
+  {
+    "section": "Задачи",
+    "title": "Обновить значение поля пользователя",
+    "method": "PUT",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-fields/{customFieldId}"
+  },
+  {
+    "section": "Задачи",
+    "title": "Прикрепить поле пользователя к задаче",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-fields/{customFieldId}"
+  },
+  {
+    "section": "Задачи",
+    "title": "Открепить поле пользователя от задачи",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-fields/{customFieldId}"
+  },
+  {
+    "section": "Задачи",
+    "title": "Поиск родительской задачи",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/search"
+  },
+  {
+    "section": "Задачи",
+    "title": "Переместить задачу в календаре",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/move-calendar"
+  },
+  {
+    "section": "Задачи",
+    "title": "Обновить задачу",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update"
+  },
+  {
+    "section": "Задачи",
+    "title": "Обновить обложку задачи",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update-picture"
+  },
+  {
+    "section": "Задачи",
+    "title": "Переместить задачу",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/move"
+  },
+  {
+    "section": "Задачи",
+    "title": "Обновить повторение задачи",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update-recurring"
+  },
+  {
+    "section": "Задачи",
+    "title": "Выключить повторение задачи",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/disable-recurring"
+  },
+  {
+    "section": "Задачи",
+    "title": "Установить напоминание о задаче",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/reminder"
+  },
+  {
+    "section": "Задачи",
+    "title": "Выключить напоминание о задаче",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/reminder"
+  },
+  {
+    "section": "Задачи",
+    "title": "Запустить таймер задачи",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/start-timer"
+  },
+  {
+    "section": "Задачи",
+    "title": "Остановить таймер задачи",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/stop-timer"
+  },
+  {
+    "section": "Задачи",
+    "title": "Дублировать задачу",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/duplicate"
+  },
+  {
+    "section": "Задачи",
+    "title": "Установить родителя для задачи",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/parent"
+  },
+  {
+    "section": "Задачи",
+    "title": "Удалить задачу",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/destroy"
+  },
+  {
+    "section": "Задачи",
+    "title": "Переместить задачу в архив",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/in-archive"
+  },
+  {
+    "section": "Задачи",
+    "title": "Проверить может ли пользователь менять статус задачи",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/check/change-status"
+  },
+  {
+    "section": "Задачи",
+    "title": "Получить комментарии",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/get"
+  },
+  {
+    "section": "Задачи",
+    "title": "Отправить комментарий",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/store"
+  },
+  {
+    "section": "Задачи",
+    "title": "Обновить комментарий",
+    "method": "PATCH",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/{comment_slug}/update"
+  },
+  {
+    "section": "Задачи",
+    "title": "Удалить комментарий",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/{comment_slug}/destroy"
+  },
+  {
+    "section": "Задачи",
+    "title": "Получить файлы задачи",
+    "method": "PUT",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/files/get"
+  },
+  {
+    "section": "Задачи",
+    "title": "Загрузить файл в задачу",
+    "method": "PUT",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/files/upload"
+  },
+  {
+    "section": "Задачи",
+    "title": "Удалить файл в задаче",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/files/{file_slug}"
+  },
+  {
+    "section": "Задачи",
+    "title": "Получить интервалы задачи",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals/get"
+  },
+  {
+    "section": "Задачи",
+    "title": "Добавить интервал в задачу",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals"
+  },
+  {
+    "section": "Задачи",
+    "title": "Обновить комментарий интервала",
+    "method": "PATCH",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals/{intervalId}/update-comment"
+  },
+  {
+    "section": "Задачи",
+    "title": "Обновить интервал задачи",
+    "method": "PUT",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals/{intervalId}"
+  },
+  {
+    "section": "Задачи",
+    "title": "Удалить интервал задачи",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals/{intervalId}"
+  },
+  {
+    "section": "Задачи",
+    "title": "Скачать файл задачи",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/media/{mediaSlug}/download"
+  },
+  {
+    "section": "Задачи",
+    "title": "Создать метку",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tags/create"
+  },
+  {
+    "section": "Задачи",
+    "title": "Обновить метку",
+    "method": "PUT",
+    "path": "/api/v1/ws/{ws_slug}/tags/{tag_id}/update"
+  },
+  {
+    "section": "Задачи",
+    "title": "Удалить метку",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/tags/{tag_id}/destroy"
+  },
+  {
+    "section": "Задачи",
+    "title": "Изменить позицию метки",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/tags/{tag_id}/change-position"
+  },
+  {
+    "section": "Финансы",
+    "title": "Получить платежи",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/payments"
+  },
+  {
+    "section": "Финансы",
+    "title": "Получить список участников команды для платежей",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/payments/members"
+  },
+  {
+    "section": "Финансы",
+    "title": "Создать платеж",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/payments/create"
+  },
+  {
+    "section": "Финансы",
+    "title": "Получить аналитику финансов",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/payments/analytics"
+  },
+  {
+    "section": "Финансы",
+    "title": "Экспорт платежей",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/payments/export"
+  },
+  {
+    "section": "Задачи",
+    "title": "Скачать пример файла для импорта",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/payments/example-import"
+  },
+  {
+    "section": "Финансы",
+    "title": "Импорт платежей",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/payments/import"
+  },
+  {
+    "section": "Финансы",
+    "title": "Обновление платежа",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/payments/{payment_slug}/update"
+  },
+  {
+    "section": "Финансы",
+    "title": "Удалить платежи",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/payments/destroy"
+  },
+  {
+    "section": "Финансы",
+    "title": "Получить категории",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/payments/categories"
+  },
+  {
+    "section": "Финансы",
+    "title": "Создать категорию",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/payments/categories"
+  },
+  {
+    "section": "Финансы",
+    "title": "Получить категорию",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/payments/categories/{category}"
+  },
+  {
+    "section": "Финансы",
+    "title": "Обновить категорию",
+    "method": "PATCH",
+    "path": "/api/v1/ws/{ws_slug}/payments/categories/{category}"
+  },
+  {
+    "section": "Финансы",
+    "title": "Удалить категорию",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/payments/categories/{category}"
+  },
+  {
+    "section": "Клиенты",
+    "title": "Получить список клиентов",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/clients"
+  },
+  {
+    "section": "Клиенты",
+    "title": "Получить список всех клиентов",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/clients/all"
+  },
+  {
+    "section": "Клиенты",
+    "title": "Создать клиента",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/clients/create"
+  },
+  {
+    "section": "Клиенты",
+    "title": "Экспорт клиентов",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/clients/export"
+  },
+  {
+    "section": "Задачи",
+    "title": "Скачать пример файла для импорта",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/clients/example-import"
+  },
+  {
+    "section": "Клиенты",
+    "title": "Импорт клиентов",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/clients/import"
+  },
+  {
+    "section": "Клиенты",
+    "title": "Обновить клиента",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/clients/{client_slug}/update"
+  },
+  {
+    "section": "Клиенты",
+    "title": "Удалить клиентов",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/clients/destroy"
+  },
+  {
+    "section": "Хранилище",
+    "title": "Получить хранилище",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/storages"
+  },
+  {
+    "section": "Хранилище",
+    "title": "Создать папку в хранилище",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/storages/media/create-folder"
+  },
+  {
+    "section": "Хранилище",
+    "title": "Загрузка файла в системную папку \"Без проекта\"",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/storages/media/upload"
+  },
+  {
+    "section": "Хранилище",
+    "title": "Скачать несколько файлов или папок",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/storages/media/download-generate"
+  },
+  {
+    "section": "Хранилище",
+    "title": "Удалить файлы/папки",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/storages/media/destroy"
+  },
+  {
+    "section": "Хранилище",
+    "title": "Скачать файл",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/storages/media/{mediaSlug}/download"
+  },
+  {
+    "section": "Хранилище",
+    "title": "Изменить название файла/папки",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/storages/media/{mediaSlug}/editname"
+  },
+  {
+    "section": "Хранилище",
+    "title": "Получить содержимое папки",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/storages/{media_slug}"
+  },
+  {
+    "section": "Проекты",
+    "title": "Загрузить файл в папку",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/storages/{media_slug}/upload"
+  },
+  {
+    "section": "Команда",
+    "title": "Получить пространства пользователя",
+    "method": "GET",
+    "path": "/api/v1/teams"
+  },
+  {
+    "section": "Команда",
+    "title": "Получить приглашения в команду",
+    "method": "GET",
+    "path": "/api/v1/teams/requests"
+  },
+  {
+    "section": "Команда",
+    "title": "Принять приглашение в команду",
+    "method": "POST",
+    "path": "/api/v1/teams/requests/{requestId}/accept"
+  },
+  {
+    "section": "Команда",
+    "title": "Отклонить приглашение в команду",
+    "method": "POST",
+    "path": "/api/v1/teams/requests/{requestId}/cancel"
+  },
+  {
+    "section": "Команда",
+    "title": "Создать пространство",
+    "method": "POST",
+    "path": "/api/v1/ws/create"
+  },
+  {
+    "section": "Команда",
+    "title": "Изменить порядок пространств",
+    "method": "POST",
+    "path": "/api/v1/ws/change-position"
+  },
+  {
+    "section": "Команда",
+    "title": "Получить доски проектов и статусы задач",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}"
+  },
+  {
+    "section": "Команда",
+    "title": "Получить статистику пространства",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/statistics"
+  },
+  {
+    "section": "Команда",
+    "title": "Глобальный поиск",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/global-search"
+  },
+  {
+    "section": "Команда",
+    "title": "Удалить пространство",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/destroy"
+  },
+  {
+    "section": "Команда",
+    "title": "Обновить пространство",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/update"
+  },
+  {
+    "section": "Команда",
+    "title": "Получить данные сводки",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/panel/summary"
+  },
+  {
+    "section": "Команда",
+    "title": "Покинуть пространство",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/leave"
+  },
+  {
+    "section": "Команда",
+    "title": "Получить список участников пространства/приглашенных пользователей с пагинацией",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/members"
+  },
+  {
+    "section": "Команда",
+    "title": "Получить список всех активных участников пространства",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/members/list"
+  },
+  {
+    "section": "Команда",
+    "title": "Изменить роль участника",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/members/change-role"
+  },
+  {
+    "section": "Команда",
+    "title": "Пригласить пользователей в пространство",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/members/invite"
+  },
+  {
+    "section": "Команда",
+    "title": "Экспорт участников команды",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/members/export"
+  },
+  {
+    "section": "Команда",
+    "title": "Обновить информацию участника команды",
+    "method": "PUT",
+    "path": "/api/v1/ws/{ws_slug}/members/{id}/update"
+  },
+  {
+    "section": "Команда",
+    "title": "Удалить пользователя из пространства",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/members/{id}/destroy"
+  },
+  {
+    "section": "Команда",
+    "title": "Отклонить ожидающего пользователя",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/members/{id}/cancel"
+  },
+  {
+    "section": "Команда",
+    "title": "Принять ожидающего пользователя",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/members/{id}/accept"
+  },
+  {
+    "section": "Команда",
+    "title": "Отменить приглашение",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/members/{id}/invite"
+  },
+  {
+    "section": "Команда",
+    "title": "Получить информацию об участнике команды",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/members/{id}/info"
+  },
+  {
+    "section": "Команда",
+    "title": "Получить список ролей пространства",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/roles"
+  },
+  {
+    "section": "Команда",
+    "title": "Создать роль",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/roles/create"
+  },
+  {
+    "section": "Команда",
+    "title": "Обновить роль",
+    "method": "PUT",
+    "path": "/api/v1/ws/{ws_slug}/roles/{roleSlug}/update"
+  },
+  {
+    "section": "Команда",
+    "title": "Удалить роль",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/roles/{roleSlug}/destroy"
+  },
+  {
+    "section": "Пользователь",
+    "title": "Получить информацию о пользователе",
+    "method": "GET",
+    "path": "/api/v1/me"
+  },
+  {
+    "section": "Пользователь",
+    "title": "Удаление аккаунта пользователя",
+    "method": "DELETE",
+    "path": "/api/v1/remove-account"
+  },
+  {
+    "section": "Пользователь",
+    "title": "Первый шаг онбординга",
+    "method": "POST",
+    "path": "/api/v1/analytics/1"
+  },
+  {
+    "section": "Пользователь",
+    "title": "Второй шаг онбординга",
+    "method": "POST",
+    "path": "/api/v1/analytics/2"
+  },
+  {
+    "section": "Пользователь",
+    "title": "Вход",
+    "method": "POST",
+    "path": "/api/v1/auth/login"
+  },
+  {
+    "section": "Пользователь",
+    "title": "Регистрация",
+    "method": "POST",
+    "path": "/api/v1/auth/register"
+  },
+  {
+    "section": "Пользователь",
+    "title": "Сброс пароля",
+    "method": "POST",
+    "path": "/api/v1/auth/reset"
+  },
+  {
+    "section": "Пользователь",
+    "title": "Выход",
+    "method": "POST",
+    "path": "/api/v1/auth/logout"
+  },
+  {
+    "section": "Пользователь",
+    "title": "Получить информацию о пользователе #2",
+    "method": "GET",
+    "path": "/api/v1/users"
+  },
+  {
+    "section": "Пользователь",
+    "title": "Изменить настройки пользователя",
+    "method": "POST",
+    "path": "/api/v1/users/update-settings"
+  },
+  {
+    "section": "Пользователь",
+    "title": "Изменить данные пользователя",
+    "method": "POST",
+    "path": "/api/v1/users/update"
+  },
+  {
+    "section": "Пользователь",
+    "title": "Изменить пароль",
+    "method": "POST",
+    "path": "/api/v1/users/updatePassword"
+  },
+  {
+    "section": "Пользователь",
+    "title": "Изменить аватарку пользователя",
+    "method": "POST",
+    "path": "/api/v1/users/pictureUpdate"
+  },
+  {
+    "section": "Пользователь",
+    "title": "Стать партнером",
+    "method": "POST",
+    "path": "/api/v1/users/start-partner"
+  },
+  {
+    "section": "Пользователь",
+    "title": "Изменить уведомления",
+    "method": "POST",
+    "path": "/api/v1/users/subscribes/update"
+  },
+  {
+    "section": "CRM",
+    "title": "Получить все контакты",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/crm/contacts/all"
+  },
+  {
+    "section": "CRM",
+    "title": "Получить контакты с пагинацией",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/crm/contacts"
+  },
+  {
+    "section": "CRM",
+    "title": "Создать контакт",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/crm/contacts/create"
+  },
+  {
+    "section": "CRM",
+    "title": "Дублировать контакты",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/crm/contacts/duplicate"
+  },
+  {
+    "section": "CRM",
+    "title": "Удалить контакты",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/crm/contacts"
+  },
+  {
+    "section": "CRM",
+    "title": "Обновить поле контакта",
+    "method": "PATCH",
+    "path": "/api/v1/ws/{ws_slug}/crm/contacts/{contact}"
+  },
+  {
+    "section": "CRM",
+    "title": "Получить все компании",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/crm/companies/all"
+  },
+  {
+    "section": "CRM",
+    "title": "Получить компании с пагинацией",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/crm/companies"
+  },
+  {
+    "section": "CRM",
+    "title": "Создать компанию",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/crm/companies/create"
+  },
+  {
+    "section": "CRM",
+    "title": "Дублировать компании",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/crm/companies/duplicate"
+  },
+  {
+    "section": "CRM",
+    "title": "Удалить компании",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/crm/companies"
+  },
+  {
+    "section": "CRM",
+    "title": "Обновить поле компании",
+    "method": "PATCH",
+    "path": "/api/v1/ws/{ws_slug}/crm/companies/{company}"
+  },
+  {
+    "section": "CRM",
+    "title": "Получить воронки",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/crm/funnels"
+  },
+  {
+    "section": "CRM",
+    "title": "Получить этапы воронок",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/crm/funnels/statuses"
+  },
+  {
+    "section": "CRM",
+    "title": "Создать воронку",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/crm/funnels"
+  },
+  {
+    "section": "CRM",
+    "title": "Получить воронку",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"
+  },
+  {
+    "section": "CRM",
+    "title": "Получить сделки воронки (Столбцы)",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/deals"
+  },
+  {
+    "section": "CRM",
+    "title": "Получить сделки воронки (Список)",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/deals/list"
+  },
+  {
+    "section": "CRM",
+    "title": "Дублировать воронку",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/duplicate"
+  },
+  {
+    "section": "CRM",
+    "title": "Обновить воронку",
+    "method": "PATCH",
+    "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"
+  },
+  {
+    "section": "CRM",
+    "title": "Удалить воронку",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"
+  },
+  {
+    "section": "CRM",
+    "title": "Создать этап для воронки",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses"
+  },
+  {
+    "section": "CRM",
+    "title": "Обновить этап воронки",
+    "method": "PATCH",
+    "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}"
+  },
+  {
+    "section": "CRM",
+    "title": "Удалить этап воронки",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}"
+  },
+  {
+    "section": "CRM",
+    "title": "Создать сделку",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/crm/deals"
+  },
+  {
+    "section": "CRM",
+    "title": "Удалить сделки",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/crm/deals"
+  },
+  {
+    "section": "CRM",
+    "title": "Получить сделку",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/crm/deals/{deal}"
+  },
+  {
+    "section": "CRM",
+    "title": "Дублировать сделку",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/crm/deals/{deal}/duplicate"
+  },
+  {
+    "section": "CRM",
+    "title": "Обновить сделку",
+    "method": "PATCH",
+    "path": "/api/v1/ws/{ws_slug}/crm/deals/{deal}"
+  },
+  {
+    "section": "CRM",
+    "title": "Завершить/Отменить завершение сделки",
+    "method": "PATCH",
+    "path": "/api/v1/ws/{ws_slug}/crm/deals/{deal}/complete"
+  },
+  {
+    "section": "CRM",
+    "title": "Удалить сделку",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/crm/deals/{deal}"
+  },
+  {
+    "section": "CRM",
+    "title": "Получить задачи (Столбцы)",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/crm/tasks"
+  },
+  {
+    "section": "CRM",
+    "title": "Получить задачи (Список)",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/crm/tasks/list"
+  },
+  {
+    "section": "CRM",
+    "title": "Удалить задачи",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/crm/tasks"
+  },
+  {
+    "section": "Задачи",
+    "title": "Получить задачу",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/crm/tasks/{task}"
+  },
+  {
+    "section": "Задачи",
+    "title": "Обновить задачу",
+    "method": "PATCH",
+    "path": "/api/v1/ws/{ws_slug}/crm/tasks/{task}"
+  },
+  {
+    "section": "Задачи",
+    "title": "Дублировать задачу",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/crm/tasks/{task}/duplicate"
+  },
+  {
+    "section": "Задачи",
+    "title": "Удалить задачу",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/crm/tasks/{task}"
+  },
+  {
+    "section": "База знаний",
+    "title": "Получить документы",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/articles"
+  },
+  {
+    "section": "База знаний",
+    "title": "Создать документ",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/articles"
+  },
+  {
+    "section": "База знаний",
+    "title": "Получить документ",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}"
+  },
+  {
+    "section": "База знаний",
+    "title": "Получить дочерние документы",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}/children"
+  },
+  {
+    "section": "База знаний",
+    "title": "Дублировать документ",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}/duplicate"
+  },
+  {
+    "section": "База знаний",
+    "title": "Обновить документ",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}/update"
+  },
+  {
+    "section": "База знаний",
+    "title": "Удалить документ",
+    "method": "DELETE",
+    "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}/delete"
+  },
+  {
+    "section": "Отчеты",
+    "title": "Получить отчет по участникам",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/reports/members"
+  },
+  {
+    "section": "Отчеты",
+    "title": "Получить отчет по проектам",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/reports/projects"
+  },
+  {
+    "section": "Отчеты",
+    "title": "Получить отчет по задачам",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/reports/tasks"
+  },
+  {
+    "section": "Отчеты",
+    "title": "Получить подзадачи в отчетах",
+    "method": "POST",
+    "path": "/api/v1/ws/{ws_slug}/reports/tasks/{task_slug}"
+  }
+]

@@ -1,0 +1,161 @@
+# Client config examples
+
+All examples keep `OTASK_ENABLE_RAW_REQUEST` disabled by default.
+
+> Security: never hardcode real credentials in client config files committed to git.
+
+## Shared env vars
+
+- `OTASK_USER` (required)
+- `OTASK_PASSWORD` (required)
+- `OTASK_BASE_URL` (optional, default `https://api.otask.ru`)
+- `OTASK_DEFAULT_WS_SLUG` (optional but recommended)
+- `OTASK_TIMEOUT` (optional, default `30`)
+- `OTASK_ENABLE_RAW_REQUEST` (optional, default `0`)
+
+---
+
+## Hermes Agent (YAML)
+
+Use `config/hermes-mcp-example.yaml` as source of truth.
+
+```yaml
+mcp_servers:
+  otask:
+    command: "python"
+    args: ["-m", "otask_mcp"]
+    env:
+      OTASK_BASE_URL: "${OTASK_BASE_URL:-https://api.otask.ru}"
+      OTASK_USER: "${OTASK_USER}"
+      OTASK_PASSWORD: "${OTASK_PASSWORD}"
+      OTASK_DEFAULT_WS_SLUG: "${OTASK_DEFAULT_WS_SLUG}"
+      OTASK_TIMEOUT: "${OTASK_TIMEOUT:-30}"
+      OTASK_ENABLE_RAW_REQUEST: "${OTASK_ENABLE_RAW_REQUEST:-0}"
+```
+
+---
+
+## Cursor (mcp.json)
+
+Common location: `.cursor/mcp.json` in project root.
+
+```json
+{
+  "mcpServers": {
+    "otask": {
+      "command": "python",
+      "args": ["-m", "otask_mcp"],
+      "env": {
+        "OTASK_BASE_URL": "https://api.otask.ru",
+        "OTASK_USER": "${OTASK_USER}",
+        "OTASK_PASSWORD": "${OTASK_PASSWORD}",
+        "OTASK_DEFAULT_WS_SLUG": "${OTASK_DEFAULT_WS_SLUG}",
+        "OTASK_TIMEOUT": "30",
+        "OTASK_ENABLE_RAW_REQUEST": "0"
+      }
+    }
+  }
+}
+```
+
+If your Cursor build does not expand `${VAR}` in JSON, inject values from OS env instead.
+
+---
+
+## Claude Desktop / Claude Code
+
+### Claude Desktop (`claude_desktop_config.json`)
+
+```json
+{
+  "mcpServers": {
+    "otask": {
+      "command": "python",
+      "args": ["-m", "otask_mcp"],
+      "env": {
+        "OTASK_BASE_URL": "https://api.otask.ru",
+        "OTASK_USER": "${OTASK_USER}",
+        "OTASK_PASSWORD": "${OTASK_PASSWORD}",
+        "OTASK_DEFAULT_WS_SLUG": "${OTASK_DEFAULT_WS_SLUG}",
+        "OTASK_TIMEOUT": "30",
+        "OTASK_ENABLE_RAW_REQUEST": "0"
+      }
+    }
+  }
+}
+```
+
+### Claude Code (project `mcp.json` style)
+
+```json
+{
+  "mcpServers": {
+    "otask": {
+      "command": "python",
+      "args": ["-m", "otask_mcp"],
+      "env": {
+        "OTASK_USER": "${OTASK_USER}",
+        "OTASK_PASSWORD": "${OTASK_PASSWORD}",
+        "OTASK_ENABLE_RAW_REQUEST": "0"
+      }
+    }
+  }
+}
+```
+
+Use full env set from Shared env vars for production usage.
+
+---
+
+## OpenClaw
+
+OpenClaw commonly consumes standard MCP JSON server blocks. Use the same structure as Cursor/Claude Code.
+
+```json
+{
+  "mcpServers": {
+    "otask": {
+      "command": "python",
+      "args": ["-m", "otask_mcp"],
+      "env": {
+        "OTASK_USER": "${OTASK_USER}",
+        "OTASK_PASSWORD": "${OTASK_PASSWORD}",
+        "OTASK_BASE_URL": "https://api.otask.ru",
+        "OTASK_DEFAULT_WS_SLUG": "${OTASK_DEFAULT_WS_SLUG}",
+        "OTASK_TIMEOUT": "30",
+        "OTASK_ENABLE_RAW_REQUEST": "0"
+      }
+    }
+  }
+}
+```
+
+If your OpenClaw build uses a different key name (`servers` vs `mcpServers`), keep the same command/args/env payload.
+
+---
+
+## Generic stdio MCP client
+
+```json
+{
+  "name": "otask",
+  "transport": "stdio",
+  "command": "python",
+  "args": ["-m", "otask_mcp"],
+  "env": {
+    "OTASK_USER": "${OTASK_USER}",
+    "OTASK_PASSWORD": "${OTASK_PASSWORD}",
+    "OTASK_BASE_URL": "https://api.otask.ru",
+    "OTASK_DEFAULT_WS_SLUG": "${OTASK_DEFAULT_WS_SLUG}",
+    "OTASK_TIMEOUT": "30",
+    "OTASK_ENABLE_RAW_REQUEST": "0"
+  }
+}
+```
+
+## Verification checklist for any client
+
+1. `otask_health` returns `{status: "ok"}`.
+2. `otask_auth_status` returns `ok: true`.
+3. `otask_teams_list` returns data.
+4. `otask_raw_request` returns disabled error (expected default).
