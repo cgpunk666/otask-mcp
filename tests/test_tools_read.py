@@ -101,6 +101,96 @@ def test_teams_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
     assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/teams", "params": None}
 
 
+def test_default_client_is_shared_and_reuses_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    class CountingAuthClient:
+        def __init__(self, config: OtaskConfig | None = None) -> None:
+            self.config = config
+            self.token: str | None = None
+            self.login_count = 0
+            self.close_count = 0
+            self.requests: list[dict[str, Any]] = []
+
+        def login(self) -> dict[str, Any]:
+            self.login_count += 1
+            self.token = "shared-token"
+            return {"token": self.token}
+
+        def request(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
+            if not self.token:
+                self.login()
+            self.requests.append({"method": method, "path": path, **kwargs})
+            return {"ok": True}
+
+        def close(self) -> None:
+            self.close_count += 1
+
+    created: list[CountingAuthClient] = []
+    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="main")
+
+    def config_factory() -> OtaskConfig:
+        return config
+
+    def shared_factory(factory_config: OtaskConfig | None = None) -> CountingAuthClient:
+        client = CountingAuthClient(factory_config)
+        created.append(client)
+        return client
+
+    server._reset_shared_client()
+    monkeypatch.setattr(server, "_config_factory", config_factory)
+    monkeypatch.setattr(server, "_client_factory", shared_factory)
+    monkeypatch.setattr(server, "_DEFAULT_CLIENT_FACTORY", shared_factory)
+
+    assert server.otask_teams_list()["ok"] is True
+    assert server.otask_projects_list()["ok"] is True
+
+    assert len(created) == 1
+    assert created[0].login_count == 1
+    assert [request["path"] for request in created[0].requests] == ["/api/v1/teams", "/api/v1/ws/main/panel/projects"]
+    server._reset_shared_client()
+    assert created[0].close_count == 1
+
+
+def test_auth_status_reuses_existing_shared_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    class TokenClient:
+        token = "already-authenticated"
+
+        def __init__(self, config: OtaskConfig | None = None) -> None:
+            self.config = config
+            self.login_count = 0
+
+        def login(self) -> dict[str, Any]:
+            self.login_count += 1
+            return {"token": "new-token"}
+
+        def close(self) -> None:
+            return None
+
+    created: list[TokenClient] = []
+    config = OtaskConfig(user="user", password="pw", base_url="https://api.test")
+
+    def config_factory() -> OtaskConfig:
+        return config
+
+    def shared_factory(factory_config: OtaskConfig | None = None) -> TokenClient:
+        client = TokenClient(factory_config)
+        created.append(client)
+        return client
+
+    server._reset_shared_client()
+    monkeypatch.setattr(server, "_config_factory", config_factory)
+    monkeypatch.setattr(server, "_client_factory", shared_factory)
+    monkeypatch.setattr(server, "_DEFAULT_CLIENT_FACTORY", shared_factory)
+
+    result = server.otask_auth_status()
+
+    assert result["ok"] is True
+    assert result["data"]["authenticated"] is True
+    assert result["data"]["token_reused"] is True
+    assert created[0].login_count == 0
+    assert "already-authenticated" not in repr(result)
+    server._reset_shared_client()
+
+
 def test_projects_list_defaults_workspace_and_omits_none_params(fake_setup: dict[str, Any]) -> None:
     result = server.otask_projects_list(query="roadmap", page=2, per_page=None, tag_ids=[1, 2], is_regular=False)
 
@@ -127,15 +217,299 @@ def test_project_get_uses_summary_endpoint(fake_setup: dict[str, Any]) -> None:
     assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/main/projects/proj-1/summary", "params": None}
 
 
+def test_project_boards_list_uses_catalog_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_project_boards_list("proj-1")
+
+    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards"
+    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/main/projects/proj-1/boards", "params": None}
+
+
+def test_project_boards_compact_list_extracts_embedded_columns(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "data": {
+            "boards": [
+                {
+                    "id": 10,
+                    "slug": "kanban",
+                    "name": "Kanban",
+                    "position": 1,
+                    "columns": [
+                        {"id": 101, "name": "Backlog", "position": 1},
+                        {"task_column_id": 102, "title": "Done", "sort": 2},
+                    ],
+                }
+            ],
+            "meta": {"total": 1},
+        }
+    }
+
+    result = server.otask_project_boards_compact_list("proj-1", include_raw=True)
+
+    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards"
+    assert result["data"]["count"] == 1
+    assert result["data"]["items"] == [
+        {
+            "id": 10,
+            "slug": "kanban",
+            "name": "Kanban",
+            "position": 1,
+            "columns": [
+                {"id": 101, "slug": None, "name": "Backlog", "position": 1},
+                {"id": 102, "slug": None, "name": "Done", "position": 2},
+            ],
+        }
+    ]
+    assert result["data"]["raw"] == fake_setup["response"]
+
+
+def test_project_board_tasks_list_uses_catalog_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_project_board_tasks_list("proj-1", "kanban")
+
+    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards/kanban"
+    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/main/projects/proj-1/boards/kanban", "params": None}
+
+
 def test_tasks_list_uses_expected_filters(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_tasks_list(project="proj-1", performer=10, tag=None, priority="high", separate_subtasks=True)
+    result = server.otask_tasks_list(
+        project="proj-1",
+        performer=10,
+        tag=None,
+        priority="high",
+        separate_subtasks=True,
+        per_page=50,
+        status_id="active",
+        end_at_from="2026-05-20",
+        end_at_to="2026-05-20",
+        start_at_from="2026-05-19",
+        start_at_to="2026-05-21",
+        created_at_from="2026-05-01",
+        created_at_to="2026-05-31",
+    )
 
     assert result["endpoint"] == "/api/v1/ws/main/tasks"
     assert last_request(fake_setup) == {
         "method": "GET",
         "path": "/api/v1/ws/main/tasks",
-        "params": {"separate_subtasks": True, "project": "proj-1", "performer": 10, "priority": "high"},
+        "params": {
+            "separate_subtasks": True,
+            "project": "proj-1",
+            "performer": 10,
+            "priority": "high",
+            "per_page": 50,
+            "status_id": "active",
+            "end_at_from": "2026-05-20",
+            "end_at_to": "2026-05-20",
+            "start_at_from": "2026-05-19",
+            "start_at_to": "2026-05-21",
+            "created_at_from": "2026-05-01",
+            "created_at_to": "2026-05-31",
+        },
     }
+
+
+def test_tasks_compact_list_extracts_nested_tasks_and_preserves_cyrillic(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "success": True,
+        "data": {
+            "tasks": [
+                {
+                    "id": 7,
+                    "slug": "task-7",
+                    "name": "Созвон с Игорем",
+                    "end_at": "2026-05-20T12:00:00Z",
+                    "localtz_end_at": "2026-05-20T15:00:00+03:00",
+                    "status": {"id": 2, "name": "В работе"},
+                    "performers": [{"id": 10117, "full_name": "Игорь Кулешов"}],
+                    "project": {"id": 3, "name": "Argument"},
+                    "priority": {"id": 1, "name": "Высокий"},
+                }
+            ],
+            "meta": {"current_page": 1, "total": 1},
+        },
+    }
+
+    result = server.otask_tasks_compact_list(performer=10117, date_from="2026-05-20", date_to="2026-05-20", per_page=25)
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/tasks"
+    assert result["params"] == {"per_page": 25, "performer": 10117, "end_at_from": "2026-05-20", "end_at_to": "2026-05-20"}
+    assert result["data"]["count"] == 1
+    assert result["data"]["items"] == [
+        {
+            "id": 7,
+            "slug": "task-7",
+            "title": "Созвон с Игорем",
+            "end_at": "2026-05-20T12:00:00Z",
+            "localtz_end_at": "2026-05-20T15:00:00+03:00",
+            "status": {"id": 2, "name": "В работе"},
+            "column": None,
+            "performers": [{"id": 10117, "name": "Игорь Кулешов"}],
+            "project": {"id": 3, "name": "Argument"},
+            "priority": {"id": 1, "name": "Высокий"},
+            "url": None,
+        }
+    ]
+    assert "????" not in repr(result)
+    assert "raw" not in result["data"]
+    assert last_request(fake_setup) == {
+        "method": "GET",
+        "path": "/api/v1/ws/main/tasks",
+        "params": {"per_page": 25, "performer": 10117, "end_at_from": "2026-05-20", "end_at_to": "2026-05-20"},
+    }
+
+
+def test_tasks_compact_list_can_include_raw_response(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {"data": [{"id": 1, "title": "Raw task"}], "links": {"next": None}}
+
+    result = server.otask_tasks_compact_list(include_raw=True)
+
+    assert result["data"]["count"] == 1
+    assert result["data"]["items"][0]["title"] == "Raw task"
+    assert result["data"]["raw"] == fake_setup["response"]
+    assert result["data"]["meta"] == {"links": {"next": None}}
+
+
+def test_crm_funnels_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_funnels_list(ws_slug="sales")
+
+    assert result["endpoint"] == "/api/v1/ws/sales/crm/funnels"
+    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/sales/crm/funnels", "params": None}
+
+
+def test_crm_funnel_statuses_list_posts_compact_body(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_funnel_statuses_list(funnel_id=5, include_archive=False)
+
+    assert result["endpoint"] == "/api/v1/ws/main/crm/funnels/statuses"
+    assert result["params"] == {"funnel_id": 5, "include_archive": False}
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/crm/funnels/statuses",
+        "params": None,
+        "json": {"funnel_id": 5, "include_archive": False},
+    }
+
+
+def test_crm_deals_list_posts_filters_to_funnel_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_deals_list(funnel="7", page=2, per_page=25, query="лид", status_id="new")
+
+    assert result["endpoint"] == "/api/v1/ws/main/crm/funnels/7/deals/list"
+    assert result["params"] == {"page": 2, "per_page": 25, "query": "лид", "status_id": "new"}
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/crm/funnels/7/deals/list",
+        "params": None,
+        "json": {"page": 2, "per_page": 25, "query": "лид", "status_id": "new"},
+    }
+
+
+def test_crm_deals_compact_list_extracts_nested_deals_and_preserves_cyrillic(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "data": {
+            "deals": [
+                {
+                    "id": 11,
+                    "slug": "deal-11",
+                    "name": "Сделка с Ромашкой",
+                    "amount": 0,
+                    "price": 150000,
+                    "status": {"id": 3, "name": "Переговоры"},
+                    "funnel": {"id": 7, "name": "Продажи"},
+                    "contact": {"id": 21, "full_name": "Иван Петров"},
+                    "company": {"id": 31, "name": "ООО Ромашка"},
+                    "responsible": {"id": 41, "full_name_short": "А. Иванова"},
+                    "performers": [{"id": 42, "name": "Мария"}],
+                    "created_at": "2026-05-01T10:00:00Z",
+                    "updated_at": "2026-05-20T10:00:00Z",
+                    "closed_at": None,
+                    "link": "https://otask.test/deal-11",
+                }
+            ],
+            "meta": {"current_page": 1, "total": 1},
+        }
+    }
+
+    result = server.otask_crm_deals_compact_list(funnel=7, query="Ромашка", include_raw=True)
+
+    assert result["ok"] is True
+    assert result["params"] == {"query": "Ромашка"}
+    assert result["data"]["count"] == 1
+    assert result["data"]["meta"] == {"meta": {"current_page": 1, "total": 1}}
+    assert result["data"]["items"] == [
+        {
+            "id": 11,
+            "slug": "deal-11",
+            "title": "Сделка с Ромашкой",
+            "amount": 0,
+            "status": {"id": 3, "name": "Переговоры"},
+            "funnel": {"id": 7, "name": "Продажи"},
+            "contact": {"id": 21, "name": "Иван Петров"},
+            "company": {"id": 31, "name": "ООО Ромашка"},
+            "responsible": {"id": 41, "name": "А. Иванова"},
+            "performers": [{"id": 42, "name": "Мария"}],
+            "created_at": "2026-05-01T10:00:00Z",
+            "updated_at": "2026-05-20T10:00:00Z",
+            "closed_at": None,
+            "end_at": None,
+            "url": "https://otask.test/deal-11",
+        }
+    ]
+    assert result["data"]["raw"] == fake_setup["response"]
+    assert "????" not in repr(result)
+
+
+def test_crm_contacts_list_compacts_contacts_and_body(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "data": {
+            "contacts": [
+                {
+                    "id": 21,
+                    "full_name": "Елена Соколова",
+                    "email": "elena@example.test",
+                    "phone_number": "+79990000000",
+                    "company": {"id": 31, "name": "ООО Ромашка"},
+                    "manager": {"id": 41, "name": "Алина"},
+                }
+            ]
+        },
+        "pagination": {"page": 1},
+    }
+
+    result = server.otask_crm_contacts_list(page=1, per_page=10, query="Елена")
+
+    assert result["endpoint"] == "/api/v1/ws/main/crm/contacts"
+    assert result["params"] == {"page": 1, "per_page": 10, "query": "Елена"}
+    assert result["data"]["items"][0]["name"] == "Елена Соколова"
+    assert result["data"]["items"][0]["company"] == {"id": 31, "name": "ООО Ромашка"}
+    assert "raw" not in result["data"]
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/crm/contacts",
+        "params": None,
+        "json": {"page": 1, "per_page": 10, "query": "Елена"},
+    }
+
+
+def test_crm_companies_list_compacts_companies_and_can_include_raw(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {"companies": [{"id": 31, "title": "ООО Василёк", "phone": "+7000"}]}
+
+    result = server.otask_crm_companies_list(query="Василёк", include_raw=True)
+
+    assert result["endpoint"] == "/api/v1/ws/main/crm/companies"
+    assert result["params"] == {"query": "Василёк"}
+    assert result["data"]["items"] == [
+        {
+            "id": 31,
+            "slug": None,
+            "name": "ООО Василёк",
+            "email": None,
+            "phone": "+7000",
+            "responsible": None,
+            "created_at": None,
+            "updated_at": None,
+            "url": None,
+        }
+    ]
+    assert result["data"]["raw"] == fake_setup["response"]
 
 
 def test_task_get_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
@@ -161,7 +535,11 @@ def test_global_search_requires_query_param_and_workspace(fake_setup: dict[str, 
     [
         (server.otask_projects_list, {}),
         (server.otask_project_get, {"project_slug": "proj-1"}),
+        (server.otask_project_boards_list, {"project_slug": "proj-1"}),
+        (server.otask_project_boards_compact_list, {"project_slug": "proj-1"}),
+        (server.otask_project_board_tasks_list, {"project_slug": "proj-1", "board_slug": "kanban"}),
         (server.otask_tasks_list, {}),
+        (server.otask_tasks_compact_list, {}),
         (server.otask_task_get, {"task_slug": "task-1"}),
         (server.otask_global_search, {"query": "needle"}),
     ],
@@ -174,6 +552,27 @@ def test_workspace_tools_return_safe_error_when_ws_missing(fake_setup: dict[str,
     assert result["ok"] is False
     assert "ws_slug is required" in result["error"]
     assert result["method"] == "GET"
+    assert fake_setup["clients"] == []
+
+
+def test_crm_workspace_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
+    fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
+
+    cases = [
+        (server.otask_crm_funnels_list, {}, "GET"),
+        (server.otask_crm_funnel_statuses_list, {}, "POST"),
+        (server.otask_crm_deals_list, {"funnel": 7}, "POST"),
+        (server.otask_crm_deals_compact_list, {"funnel": 7}, "POST"),
+        (server.otask_crm_contacts_list, {}, "POST"),
+        (server.otask_crm_companies_list, {}, "POST"),
+    ]
+
+    for tool, args, method in cases:
+        result = tool(**args)
+        assert result["ok"] is False
+        assert "ws_slug is required" in result["error"]
+        assert result["method"] == method
+
     assert fake_setup["clients"] == []
 
 
@@ -190,4 +589,5 @@ def test_api_error_is_returned_with_endpoint_metadata(fake_setup: dict[str, Any]
         "path": "/api/v1/teams",
         "body": {"message": "boom"},
         "endpoint": "/api/v1/teams",
+        "detail": {"method": "GET", "endpoint": "/api/v1/teams", "path": "/api/v1/teams", "body": {"message": "boom"}},
     }

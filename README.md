@@ -5,14 +5,15 @@
 
 ## Что умеет
 
-- Типизированные обёртки для auth / teams / projects / tasks / comments / search.
+- Типизированные обёртки для auth / teams / projects / project boards / tasks / CRM / comments / search.
 - Локальный поиск по каталогу endpoint’ов (без сети).
 - Guarded `raw_request` для нестандартных endpoint’ов.
+- Runtime reuses one in-process oTask client/token per config to avoid repeated `POST /auth/login` calls and reduce login rate-limit risk.
 
 ## Безопасность по умолчанию
 
 - Секреты только через переменные окружения.
-- `OTASK_ENABLE_RAW_REQUEST=0` по умолчанию.
+- `OTASK_ENABLE_RAW_REQUEST=0` по умолчанию. Для нестандартных endpoint’ов можно осознанно включить guarded escape hatch через `OTASK_ENABLE_RAW_REQUEST=1`; предпочтительнее добавлять typed wrappers под частые сценарии.
 - Smoke-скрипт не печатает секреты.
 - Редакция чувствительных полей в ошибках (token/password/secret и т.д.).
 
@@ -270,6 +271,43 @@ python -m pytest -q
 
 ---
 
+## Работа с задачами без больших JSON
+
+`otask_tasks_list` оставляет raw-ответ oTask, но теперь принимает дополнительные фильтры, которые прокидываются в `/api/v1/ws/{ws_slug}/tasks`:
+
+- пагинация: `page`, `per_page`
+- участник/исполнитель: `performer`
+- статус: `status_id`
+- дедлайн: `end_at_from`, `end_at_to`
+- старт: `start_at_from`, `start_at_to`
+- создание: `created_at_from`, `created_at_to`
+
+Для агентных сценариев предпочтительнее `otask_tasks_compact_list`: он использует deadline-фильтры `date_from/date_to` → `end_at_from/end_at_to`, поддерживает тот же основной набор фильтров (`project`, `performer`, `tag`, `priority`, `column_value`, `status_id`, даты) и возвращает компактный ответ: `count`, `meta`, `items[]` с полями вроде `id`, `slug`, `title`, `end_at`, `localtz_end_at`, `status`, `column`, `performers`, `project`, `priority`, `url`. Если всё же нужен исходный ответ, передай `include_raw=true`.
+
+---
+
+## Работа с project boards для создания задач
+
+Use catalog-backed read-only board endpoints before `otask_task_create` so agents can discover safe `board_id` / `board_column_id` values without enabling `otask_raw_request`:
+
+- `otask_project_boards_list(project_slug, ws_slug?)` returns the raw board payload from `GET /api/v1/ws/{ws_slug}/projects/{project_slug}/boards`.
+- `otask_project_boards_compact_list(project_slug, ws_slug?, include_raw=false)` returns `count`, `meta`, and compact `items[]` with `id`, `slug`, `name`, `position`, and any embedded `columns[]`/statuses found in the boards payload. If the API does not embed columns for a workspace/project, `columns` is an empty list.
+- `otask_project_board_tasks_list(project_slug, board_slug, ws_slug?)` returns the raw read-only board task payload from `GET /api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}` for additional inspection.
+
+---
+
+## Работа с CRM без больших JSON
+
+CRM-инструменты используют read-only endpoint’ы oTask и не требуют включать `otask_raw_request`:
+
+- `otask_crm_funnels_list` — список воронок: `GET /api/v1/ws/{ws_slug}/crm/funnels`.
+- `otask_crm_funnel_statuses_list` — статусы воронок: `POST /api/v1/ws/{ws_slug}/crm/funnels/statuses`, тело собирается из `funnel_id`, `funnel`, `include_archive` без `None`-полей.
+- `otask_crm_deals_list` — raw-ответ сделок по воронке: `POST /api/v1/ws/{ws_slug}/crm/funnels/{funnel}/deals/list` с фильтрами `page`, `per_page`, `query`, `status_id`.
+- `otask_crm_deals_compact_list` — компактные сделки (`count`, `meta`, `items[]`) с полями `id`, `slug`, `title`, `amount`, `status`, `funnel`, `contact`, `company`, `responsible`, `performers`, даты и `url`; `include_raw=true` добавляет исходный ответ.
+- `otask_crm_contacts_list` и `otask_crm_companies_list` — компактные контакты/компании через POST-пагинацию (`page`, `per_page`, `query`), с `include_raw=true` при необходимости.
+
+---
+
 ## Инструменты (v1)
 
 - `otask_health`
@@ -277,7 +315,17 @@ python -m pytest -q
 - `otask_teams_list`
 - `otask_projects_list`
 - `otask_project_get`
+- `otask_project_boards_list`
+- `otask_project_boards_compact_list`
+- `otask_project_board_tasks_list`
 - `otask_tasks_list`
+- `otask_tasks_compact_list`
+- `otask_crm_funnels_list`
+- `otask_crm_funnel_statuses_list`
+- `otask_crm_deals_list`
+- `otask_crm_deals_compact_list`
+- `otask_crm_contacts_list`
+- `otask_crm_companies_list`
 - `otask_task_get`
 - `otask_task_create`
 - `otask_task_update`
