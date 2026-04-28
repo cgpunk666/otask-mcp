@@ -1675,3 +1675,813 @@ def test_task_operation_write_tools_return_safe_error_when_ws_missing(fake_setup
         assert result["ok"] is False
         assert result["error"] == "ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured"
         assert result["endpoint"] == endpoint
+
+
+# ---------------------------------------------------------------------------
+# otask_project_create / update / close / delete / update_tags
+# otask_board_create / update / delete — write tools
+# ---------------------------------------------------------------------------
+
+
+def test_project_create_posts_required_and_optional_fields_omitting_none(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_project_create(
+        name="New Project",
+        description="A test project",
+        status_id=1,
+        member_ids=[10, 20],
+        board_id=5,
+    )
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/projects/create"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/projects/create",
+        "params": None,
+        "json": {
+            "name": "New Project",
+            "description": "A test project",
+            "status_id": 1,
+            "member_ids": [10, 20],
+            "board_id": 5,
+        },
+    }
+
+
+def test_project_create_with_only_name(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_project_create(name="Simple project")
+
+    assert result["ok"] is True
+    json_body = last_request(fake_setup)["json"]
+    assert json_body == {"name": "Simple project"}
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
+def test_project_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = server.otask_project_create(**kwargs)
+
+    assert result["ok"] is False
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/projects/create"
+    assert result["missing_fields"] == ["name"]
+    assert "Missing required" in result["error"]
+    assert fake_setup["clients"] == []
+
+
+def test_project_create_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_project_create(name="Project", ws_slug="other")
+
+    assert result["endpoint"] == "/api/v1/ws/other/projects/create"
+
+
+def test_project_update_posts_body_omitting_none(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_project_update("proj-1", name="Updated name", description="Updated desc")
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/update-description"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/projects/proj-1/update-description",
+        "params": None,
+        "json": {"name": "Updated name", "description": "Updated desc"},
+    }
+
+
+def test_project_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_project_update("proj-1", ws_slug="team-ws", name="New name")
+
+    assert result["endpoint"] == "/api/v1/ws/team-ws/projects/proj-1/update-description"
+
+
+@pytest.mark.parametrize("body_kwargs", [{}, {"name": None, "description": None}])
+def test_project_update_rejects_empty_body(fake_setup: dict[str, Any], body_kwargs: dict[str, Any]) -> None:
+    result = server.otask_project_update("proj-1", **body_kwargs)
+
+    assert result["ok"] is False
+    assert result["error"] == "Project update body must not be empty"
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/update-description"
+    assert fake_setup["clients"] == []
+
+
+def test_project_close_posts_to_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_project_close("proj-1")
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/close"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/projects/proj-1/close",
+        "params": None,
+        "json": {},
+    }
+
+
+def test_project_close_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_project_close("proj-1", ws_slug="team-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/team-ws/projects/proj-1/close"
+
+
+def test_project_delete_posts_to_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_project_delete("proj-1")
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/destroy"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/projects/proj-1/destroy",
+        "params": None,
+        "json": {},
+    }
+
+
+def test_project_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_project_delete("proj-1", ws_slug="team-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/team-ws/projects/proj-1/destroy"
+
+
+def test_project_update_tags_posts_tag_ids(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_project_update_tags("proj-1", tag_ids=[1, 2, 3])
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/update-tags"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/projects/proj-1/update-tags",
+        "params": None,
+        "json": {"tag_ids": [1, 2, 3]},
+    }
+
+
+def test_project_update_tags_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_project_update_tags("proj-1", ws_slug="team-ws", tag_ids=[5])
+
+    assert result["endpoint"] == "/api/v1/ws/team-ws/projects/proj-1/update-tags"
+
+
+def test_project_update_tags_omits_none_tag_ids(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_project_update_tags("proj-1")
+
+    assert result["ok"] is True
+    assert last_request(fake_setup)["json"] == {}
+
+
+def test_board_create_posts_name(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_board_create("proj-1", name="Kanban Board")
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/projects/proj-1/boards",
+        "params": None,
+        "json": {"name": "Kanban Board"},
+    }
+
+
+def test_board_create_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_board_create("proj-1", name="Board", ws_slug="team-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/team-ws/projects/proj-1/boards"
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
+def test_board_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = server.otask_board_create("proj-1", **kwargs)
+
+    assert result["ok"] is False
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards"
+    assert result["missing_fields"] == ["name"]
+    assert "Missing required" in result["error"]
+    assert fake_setup["clients"] == []
+
+
+def test_board_update_patches_name(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_board_update("proj-1", "board-1", name="Renamed Board")
+
+    assert result["ok"] is True
+    assert result["method"] == "PATCH"
+    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards/board-1"
+    assert last_request(fake_setup) == {
+        "method": "PATCH",
+        "path": "/api/v1/ws/main/projects/proj-1/boards/board-1",
+        "params": None,
+        "json": {"name": "Renamed Board"},
+    }
+
+
+def test_board_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_board_update("proj-1", "board-1", ws_slug="team-ws", name="New")
+
+    assert result["endpoint"] == "/api/v1/ws/team-ws/projects/proj-1/boards/board-1"
+
+
+@pytest.mark.parametrize("body_kwargs", [{}, {"name": None}])
+def test_board_update_rejects_empty_body(fake_setup: dict[str, Any], body_kwargs: dict[str, Any]) -> None:
+    result = server.otask_board_update("proj-1", "board-1", **body_kwargs)
+
+    assert result["ok"] is False
+    assert result["error"] == "Board update body must not be empty"
+    assert result["method"] == "PATCH"
+    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards/board-1"
+    assert fake_setup["clients"] == []
+
+
+def test_board_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_board_delete("proj-1", "board-1")
+
+    assert result["ok"] is True
+    assert result["method"] == "DELETE"
+    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards/board-1"
+    assert last_request(fake_setup) == {
+        "method": "DELETE",
+        "path": "/api/v1/ws/main/projects/proj-1/boards/board-1",
+        "params": None,
+    }
+
+
+def test_board_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_board_delete("proj-1", "board-1", ws_slug="team-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/team-ws/projects/proj-1/boards/board-1"
+
+
+def test_project_and_board_write_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
+    fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
+
+    cases = [
+        (server.otask_project_create, {"name": "P"}, "/api/v1/ws/{ws_slug}/projects/create"),
+        (server.otask_project_update, {"project_slug": "p-1", "name": "N"}, "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-description"),
+        (server.otask_project_close, {"project_slug": "p-1"}, "/api/v1/ws/{ws_slug}/projects/{project_slug}/close"),
+        (server.otask_project_delete, {"project_slug": "p-1"}, "/api/v1/ws/{ws_slug}/projects/{project_slug}/destroy"),
+        (server.otask_project_update_tags, {"project_slug": "p-1"}, "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-tags"),
+        (server.otask_board_create, {"project_slug": "p-1", "name": "B"}, "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards"),
+        (server.otask_board_update, {"project_slug": "p-1", "board_slug": "b-1", "name": "N"}, "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}"),
+        (server.otask_board_delete, {"project_slug": "p-1", "board_slug": "b-1"}, "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}"),
+    ]
+
+    for tool, args, endpoint in cases:
+        result = tool(**args)
+        assert result["ok"] is False
+        assert result["error"] == "ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured"
+        assert result["endpoint"] == endpoint
+        assert fake_setup["clients"] == []
+
+
+# ---------------------------------------------------------------------------
+# CRM Funnel CRUD tests
+# ---------------------------------------------------------------------------
+
+
+def test_crm_funnel_create_posts_name(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_funnel_create(name="Sales Pipeline")
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/crm/funnels"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/crm/funnels",
+        "params": None,
+        "json": {"name": "Sales Pipeline"},
+    }
+
+
+def test_crm_funnel_create_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_funnel_create(name="Funnel", ws_slug="sales-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/sales-ws/crm/funnels"
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
+def test_crm_funnel_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = server.otask_crm_funnel_create(**kwargs)
+
+    assert result["ok"] is False
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/crm/funnels"
+    assert result["missing_fields"] == ["name"]
+    assert "Missing required" in result["error"]
+    assert fake_setup["clients"] == []
+
+
+def test_crm_funnel_update_patches_name(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_funnel_update(funnel=5, name="Renamed Funnel")
+
+    assert result["ok"] is True
+    assert result["method"] == "PATCH"
+    assert result["endpoint"] == "/api/v1/ws/main/crm/funnels/5"
+    assert last_request(fake_setup) == {
+        "method": "PATCH",
+        "path": "/api/v1/ws/main/crm/funnels/5",
+        "params": None,
+        "json": {"name": "Renamed Funnel"},
+    }
+
+
+def test_crm_funnel_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_funnel_update(funnel=5, ws_slug="org-ws", name="New")
+
+    assert result["endpoint"] == "/api/v1/ws/org-ws/crm/funnels/5"
+
+
+@pytest.mark.parametrize("body_kwargs", [{}, {"name": None}])
+def test_crm_funnel_update_rejects_empty_body(fake_setup: dict[str, Any], body_kwargs: dict[str, Any]) -> None:
+    result = server.otask_crm_funnel_update(funnel=5, **body_kwargs)
+
+    assert result["ok"] is False
+    assert result["error"] == "CRM funnel update body must not be empty"
+    assert result["method"] == "PATCH"
+    assert result["endpoint"] == "/api/v1/ws/main/crm/funnels/5"
+    assert fake_setup["clients"] == []
+
+
+def test_crm_funnel_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_funnel_delete(funnel=7)
+
+    assert result["ok"] is True
+    assert result["method"] == "DELETE"
+    assert result["endpoint"] == "/api/v1/ws/main/crm/funnels/7"
+    assert last_request(fake_setup) == {
+        "method": "DELETE",
+        "path": "/api/v1/ws/main/crm/funnels/7",
+        "params": None,
+    }
+
+
+def test_crm_funnel_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_funnel_delete(funnel=7, ws_slug="team-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/team-ws/crm/funnels/7"
+
+
+# ---------------------------------------------------------------------------
+# CRM Funnel Status CRUD tests
+# ---------------------------------------------------------------------------
+
+
+def test_crm_funnel_status_create_posts_name_and_color(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_funnel_status_create(funnel=3, name="New Lead", color="#ff0000")
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/crm/funnels/3/statuses"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/crm/funnels/3/statuses",
+        "params": None,
+        "json": {"name": "New Lead", "color": "#ff0000"},
+    }
+
+
+def test_crm_funnel_status_create_omits_none_color(fake_setup: dict[str, Any]) -> None:
+    server.otask_crm_funnel_status_create(funnel=3, name="Status")
+
+    assert last_request(fake_setup)["json"] == {"name": "Status"}
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
+def test_crm_funnel_status_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = server.otask_crm_funnel_status_create(funnel=3, **kwargs)
+
+    assert result["ok"] is False
+    assert result["missing_fields"] == ["name"]
+    assert fake_setup["clients"] == []
+
+
+def test_crm_funnel_status_update_patches_name_and_color(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_funnel_status_update(funnel=3, status=10, name="Renamed", color="#00ff00")
+
+    assert result["ok"] is True
+    assert result["method"] == "PATCH"
+    assert result["endpoint"] == "/api/v1/ws/main/crm/funnels/3/statuses/10"
+    assert last_request(fake_setup) == {
+        "method": "PATCH",
+        "path": "/api/v1/ws/main/crm/funnels/3/statuses/10",
+        "params": None,
+        "json": {"name": "Renamed", "color": "#00ff00"},
+    }
+
+
+def test_crm_funnel_status_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_funnel_status_update(funnel=3, status=10, ws_slug="org-ws", name="X")
+
+    assert result["endpoint"] == "/api/v1/ws/org-ws/crm/funnels/3/statuses/10"
+
+
+@pytest.mark.parametrize("body_kwargs", [{}, {"name": None, "color": None}])
+def test_crm_funnel_status_update_rejects_empty_body(fake_setup: dict[str, Any], body_kwargs: dict[str, Any]) -> None:
+    result = server.otask_crm_funnel_status_update(funnel=3, status=10, **body_kwargs)
+
+    assert result["ok"] is False
+    assert result["error"] == "CRM funnel status update body must not be empty"
+    assert fake_setup["clients"] == []
+
+
+def test_crm_funnel_status_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_funnel_status_delete(funnel=3, status=10)
+
+    assert result["ok"] is True
+    assert result["method"] == "DELETE"
+    assert result["endpoint"] == "/api/v1/ws/main/crm/funnels/3/statuses/10"
+    assert last_request(fake_setup) == {
+        "method": "DELETE",
+        "path": "/api/v1/ws/main/crm/funnels/3/statuses/10",
+        "params": None,
+    }
+
+
+def test_crm_funnel_status_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_funnel_status_delete(funnel=3, status=10, ws_slug="team-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/team-ws/crm/funnels/3/statuses/10"
+
+
+# ---------------------------------------------------------------------------
+# Custom Fields CRUD tests
+# ---------------------------------------------------------------------------
+
+
+def test_custom_fields_create_posts_name_and_type(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_custom_fields_create(name="Priority Level", type="select")
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/tasks/custom-fields"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/tasks/custom-fields",
+        "params": None,
+        "json": {"name": "Priority Level", "type": "select"},
+    }
+
+
+@pytest.mark.parametrize("type_val", ["text", "number", "select", "multiselect", "date", "checkbox"])
+def test_custom_fields_create_accepts_all_valid_types(fake_setup: dict[str, Any], type_val: str) -> None:
+    result = server.otask_custom_fields_create(name=f"Field-{type_val}", type=type_val)
+
+    assert result["ok"] is True
+    assert last_request(fake_setup)["json"]["type"] == type_val
+
+
+def test_custom_fields_create_rejects_invalid_type(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_custom_fields_create(name="Bad", type="invalid_type")
+
+    assert result["ok"] is False
+    assert "Invalid type" in result["error"]
+    assert fake_setup["clients"] == []
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
+def test_custom_fields_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = server.otask_custom_fields_create(**kwargs, type="text") if "name" in kwargs else server.otask_custom_fields_create(type="text")
+
+    assert result["ok"] is False
+    assert result["missing_fields"] == ["name"]
+    assert fake_setup["clients"] == []
+
+
+def test_custom_fields_create_validates_type_is_required(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_custom_fields_create(name="Field")
+
+    assert result["ok"] is False
+    assert result["missing_fields"] == ["type"]
+    assert fake_setup["clients"] == []
+
+
+def test_custom_field_update_puts_name(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_custom_field_update(field_id=42, name="Renamed Field")
+
+    assert result["ok"] is True
+    assert result["method"] == "PUT"
+    assert result["endpoint"] == "/api/v1/ws/main/tasks/custom-fields/42"
+    assert last_request(fake_setup) == {
+        "method": "PUT",
+        "path": "/api/v1/ws/main/tasks/custom-fields/42",
+        "params": None,
+        "json": {"name": "Renamed Field"},
+    }
+
+
+def test_custom_field_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_custom_field_update(field_id=42, ws_slug="team-ws", name="X")
+
+    assert result["endpoint"] == "/api/v1/ws/team-ws/tasks/custom-fields/42"
+
+
+@pytest.mark.parametrize("body_kwargs", [{}, {"name": None}])
+def test_custom_field_update_rejects_empty_body(fake_setup: dict[str, Any], body_kwargs: dict[str, Any]) -> None:
+    result = server.otask_custom_field_update(field_id=42, **body_kwargs)
+
+    assert result["ok"] is False
+    assert result["error"] == "Custom field update body must not be empty"
+    assert fake_setup["clients"] == []
+
+
+def test_custom_field_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_custom_field_delete(field_id=42)
+
+    assert result["ok"] is True
+    assert result["method"] == "DELETE"
+    assert result["endpoint"] == "/api/v1/ws/main/tasks/custom-fields/42"
+    assert last_request(fake_setup) == {
+        "method": "DELETE",
+        "path": "/api/v1/ws/main/tasks/custom-fields/42",
+        "params": None,
+    }
+
+
+def test_custom_field_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_custom_field_delete(field_id=42, ws_slug="team-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/team-ws/tasks/custom-fields/42"
+
+
+def test_custom_field_option_create_posts_value_and_color(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_custom_field_option_create(field_id=5, value="High", color="#ff0000")
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/tasks/custom-fields/5/options"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/tasks/custom-fields/5/options",
+        "params": None,
+        "json": {"value": "High", "color": "#ff0000"},
+    }
+
+
+def test_custom_field_option_create_omits_none_color(fake_setup: dict[str, Any]) -> None:
+    server.otask_custom_field_option_create(field_id=5, value="Medium")
+
+    assert last_request(fake_setup)["json"] == {"value": "Medium"}
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"value": ""}, {"value": " "}])
+def test_custom_field_option_create_validates_value_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = server.otask_custom_field_option_create(field_id=5, **kwargs)
+
+    assert result["ok"] is False
+    assert result["missing_fields"] == ["value"]
+    assert fake_setup["clients"] == []
+
+
+def test_custom_field_option_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_custom_field_option_delete(field_id=5, option_id=99)
+
+    assert result["ok"] is True
+    assert result["method"] == "DELETE"
+    assert result["endpoint"] == "/api/v1/ws/main/tasks/custom-fields/5/options/99"
+    assert last_request(fake_setup) == {
+        "method": "DELETE",
+        "path": "/api/v1/ws/main/tasks/custom-fields/5/options/99",
+        "params": None,
+    }
+
+
+def test_custom_field_option_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_custom_field_option_delete(field_id=5, option_id=99, ws_slug="team-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/team-ws/tasks/custom-fields/5/options/99"
+
+
+# ---------------------------------------------------------------------------
+# Tags CRUD tests
+# ---------------------------------------------------------------------------
+
+
+def test_tag_create_posts_name_and_color(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_tag_create(name="bug", color="#ff0000")
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/tags/create"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/tags/create",
+        "params": None,
+        "json": {"name": "bug", "color": "#ff0000"},
+    }
+
+
+def test_tag_create_omits_none_color(fake_setup: dict[str, Any]) -> None:
+    server.otask_tag_create(name="feature")
+
+    assert last_request(fake_setup)["json"] == {"name": "feature"}
+
+
+def test_tag_create_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_tag_create(name="test", ws_slug="org-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/org-ws/tags/create"
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
+def test_tag_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = server.otask_tag_create(**kwargs)
+
+    assert result["ok"] is False
+    assert result["missing_fields"] == ["name"]
+    assert "Missing required" in result["error"]
+    assert fake_setup["clients"] == []
+
+
+def test_tag_update_puts_name_and_color(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_tag_update(tag_id=7, name="enhancement", color="#00ff00")
+
+    assert result["ok"] is True
+    assert result["method"] == "PUT"
+    assert result["endpoint"] == "/api/v1/ws/main/tags/7/update"
+    assert last_request(fake_setup) == {
+        "method": "PUT",
+        "path": "/api/v1/ws/main/tags/7/update",
+        "params": None,
+        "json": {"name": "enhancement", "color": "#00ff00"},
+    }
+
+
+def test_tag_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_tag_update(tag_id=7, ws_slug="org-ws", name="X")
+
+    assert result["endpoint"] == "/api/v1/ws/org-ws/tags/7/update"
+
+
+@pytest.mark.parametrize("body_kwargs", [{}, {"name": None, "color": None}])
+def test_tag_update_rejects_empty_body(fake_setup: dict[str, Any], body_kwargs: dict[str, Any]) -> None:
+    result = server.otask_tag_update(tag_id=7, **body_kwargs)
+
+    assert result["ok"] is False
+    assert result["error"] == "Tag update body must not be empty"
+    assert fake_setup["clients"] == []
+
+
+def test_tag_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_tag_delete(tag_id=7)
+
+    assert result["ok"] is True
+    assert result["method"] == "DELETE"
+    assert result["endpoint"] == "/api/v1/ws/main/tags/7/destroy"
+    assert last_request(fake_setup) == {
+        "method": "DELETE",
+        "path": "/api/v1/ws/main/tags/7/destroy",
+        "params": None,
+    }
+
+
+def test_tag_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_tag_delete(tag_id=7, ws_slug="team-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/team-ws/tags/7/destroy"
+
+
+# ---------------------------------------------------------------------------
+# Cross-cutting: new write tools return safe error when ws missing
+# ---------------------------------------------------------------------------
+
+
+def test_v04_write_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
+    fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
+    cases = [
+        (server.otask_crm_funnel_create, {"name": "F"}, "/api/v1/ws/{ws_slug}/crm/funnels"),
+        (server.otask_crm_funnel_update, {"funnel": 1, "name": "F"}, "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"),
+        (server.otask_crm_funnel_delete, {"funnel": 1}, "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"),
+        (server.otask_crm_funnel_status_create, {"funnel": 1, "name": "S"}, "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses"),
+        (server.otask_crm_funnel_status_update, {"funnel": 1, "status": 1, "name": "S"}, "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}"),
+        (server.otask_crm_funnel_status_delete, {"funnel": 1, "status": 1}, "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}"),
+        (server.otask_custom_fields_create, {"name": "CF", "type": "text"}, "/api/v1/ws/{ws_slug}/tasks/custom-fields"),
+        (server.otask_custom_field_update, {"field_id": 1, "name": "CF"}, "/api/v1/ws/{ws_slug}/tasks/custom-fields/{field_id}"),
+        (server.otask_custom_field_delete, {"field_id": 1}, "/api/v1/ws/{ws_slug}/tasks/custom-fields/{field_id}"),
+        (server.otask_custom_field_option_create, {"field_id": 1, "value": "V"}, "/api/v1/ws/{ws_slug}/tasks/custom-fields/{field_id}/options"),
+        (server.otask_custom_field_option_delete, {"field_id": 1, "option_id": 1}, "/api/v1/ws/{ws_slug}/tasks/custom-fields/{field_id}/options/{option_id}"),
+        (server.otask_tag_create, {"name": "T"}, "/api/v1/ws/{ws_slug}/tags/create"),
+        (server.otask_tag_update, {"tag_id": 1, "name": "T"}, "/api/v1/ws/{ws_slug}/tags/{tag_id}/update"),
+        (server.otask_tag_delete, {"tag_id": 1}, "/api/v1/ws/{ws_slug}/tags/{tag_id}/destroy"),
+    ]
+    for tool, args, endpoint in cases:
+        result = tool(**args)
+        assert result["ok"] is False
+        assert result["error"] == "ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured"
+        assert result["endpoint"] == endpoint
+        assert fake_setup["clients"] == []
+
+
+# ---------------------------------------------------------------------------
+# otask_task_move tests
+# ---------------------------------------------------------------------------
+
+
+def test_task_move_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {"ok": True, "id": 1}
+    result = server.otask_task_move(task_slug="abc-1", board_column_id=5)
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/move"
+    req = last_request(fake_setup)
+    assert req["method"] == "POST"
+    assert req["path"] == "/api/v1/ws/main/tasks/abc-1/move"
+    assert req["json"] == {"board_column_id": 5}
+
+
+def test_task_move_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {"ok": True, "id": 1}
+    result = server.otask_task_move(task_slug="abc-1", board_column_id=3, ws_slug="other")
+
+    assert result["endpoint"] == "/api/v1/ws/other/tasks/abc-1/move"
+
+
+def test_task_move_returns_error_on_api_failure(fake_setup: dict[str, Any]) -> None:
+    fake_setup["error"] = OtaskAPIError(status_code=422, method="POST", path="/t", message="Bad column")
+    result = server.otask_task_move(task_slug="abc-1", board_column_id=99)
+
+    assert result["ok"] is False
+    assert "Bad column" in result["error"]
+
+
+# ---------------------------------------------------------------------------
+# otask_task_set_parent tests
+# ---------------------------------------------------------------------------
+
+
+def test_task_set_parent_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {"ok": True, "id": 1}
+    result = server.otask_task_set_parent(task_slug="sub-1", parent_slug="parent-1")
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/tasks/sub-1/parent"
+    req = last_request(fake_setup)
+    assert req["method"] == "POST"
+    assert req["path"] == "/api/v1/ws/main/tasks/sub-1/parent"
+    assert req["json"] == {"parent_slug": "parent-1"}
+
+
+def test_task_set_parent_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {"ok": True, "id": 1}
+    result = server.otask_task_set_parent(task_slug="sub-1", parent_slug="parent-1", ws_slug="other")
+
+    assert result["endpoint"] == "/api/v1/ws/other/tasks/sub-1/parent"
+
+
+# ---------------------------------------------------------------------------
+# otask_task_set_reminder tests
+# ---------------------------------------------------------------------------
+
+
+def test_task_set_reminder_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {"ok": True, "id": 1}
+    result = server.otask_task_set_reminder(task_slug="abc-1", remind_at="2025-06-15T09:00:00Z")
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/reminder"
+    req = last_request(fake_setup)
+    assert req["method"] == "POST"
+    assert req["path"] == "/api/v1/ws/main/tasks/abc-1/reminder"
+    assert req["json"] == {"remind_at": "2025-06-15T09:00:00Z"}
+
+
+def test_task_set_reminder_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {"ok": True, "id": 1}
+    result = server.otask_task_set_reminder(task_slug="abc-1", remind_at="2025-06-15T09:00:00Z", ws_slug="org-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/org-ws/tasks/abc-1/reminder"
+
+
+def test_task_set_reminder_returns_error_on_api_failure(fake_setup: dict[str, Any]) -> None:
+    fake_setup["error"] = OtaskAPIError(status_code=400, method="POST", path="/t", message="Invalid date")
+    result = server.otask_task_set_reminder(task_slug="abc-1", remind_at="not-a-date")
+
+    assert result["ok"] is False
+    assert "Invalid date" in result["error"]
+
+
+# ---------------------------------------------------------------------------
+# Task meta-operation write tools: missing ws_slug guard
+# ---------------------------------------------------------------------------
+
+
+def test_task_meta_write_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
+    fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
+
+    cases = [
+        (server.otask_task_move, {"task_slug": "abc-1", "board_column_id": 1}, "/api/v1/ws/{ws_slug}/tasks/{task_slug}/move"),
+        (server.otask_task_set_parent, {"task_slug": "sub-1", "parent_slug": "parent-1"}, "/api/v1/ws/{ws_slug}/tasks/{task_slug}/parent"),
+        (server.otask_task_set_reminder, {"task_slug": "abc-1", "remind_at": "2025-06-15T09:00:00Z"}, "/api/v1/ws/{ws_slug}/tasks/{task_slug}/reminder"),
+    ]
+
+    for tool, args, endpoint in cases:
+        result = tool(**args)
+        assert result["ok"] is False
+        assert result["error"] == "ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured"
+        assert result["endpoint"] == endpoint
+        assert fake_setup["clients"] == []

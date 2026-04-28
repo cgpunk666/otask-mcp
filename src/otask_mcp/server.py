@@ -2699,6 +2699,1023 @@ def otask_task_delete(task_slug: str, ws_slug: str | None = None) -> dict[str, A
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
+# ---------------------------------------------------------------------------
+# Project CRUD tools
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool()
+def otask_project_create(
+    name: str | None = None,
+    description: str | None = None,
+    status_id: int | str | None = None,
+    member_ids: list[int] | list[str] | None = None,
+    board_id: int | str | None = None,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Create a new oTask project in a workspace."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/projects/create"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+    if _is_missing(name):
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Missing required project create field(s): name",
+            missing_fields=["name"],
+        )
+
+    body = _compact_params(
+        {
+            "name": name,
+            "description": description,
+            "status_id": status_id,
+            "member_ids": member_ids,
+            "board_id": board_id,
+        }
+    )
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_project_update(
+    project_slug: str,
+    ws_slug: str | None = None,
+    name: str | None = None,
+    description: str | None = None,
+) -> dict[str, Any]:
+    """Update an oTask project's name and/or description."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-description"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+    body = _compact_params(
+        {
+            "name": name,
+            "description": description,
+        }
+    )
+    if not body:
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Project update body must not be empty",
+        )
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_project_close(
+    project_slug: str,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Close an oTask project."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/close"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json={})
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_project_delete(
+    project_slug: str,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Delete an oTask project permanently."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/destroy"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json={})
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_project_statistics(
+    project_slug: str,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Fetch statistics for an oTask project."""
+
+    method = "GET"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/statistics"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_project_tasks(
+    project_slug: str,
+    ws_slug: str | None = None,
+    page: int | None = None,
+    per_page: int | None = None,
+) -> dict[str, Any]:
+    """List tasks belonging to an oTask project."""
+
+    method = "GET"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/tasks"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+    params = _compact_params(
+        {
+            "page": page,
+            "per_page": per_page,
+        }
+    )
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint, params=params)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_project_summary(
+    project_slug: str,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Fetch a summary of an oTask project."""
+
+    method = "GET"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/summary"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_project_update_tags(
+    project_slug: str,
+    ws_slug: str | None = None,
+    tag_ids: list[int] | list[str] | None = None,
+) -> dict[str, Any]:
+    """Update tags on an oTask project."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-tags"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+    body = _compact_params(
+        {
+            "tag_ids": tag_ids,
+        }
+    )
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+# ---------------------------------------------------------------------------
+# Board CRUD tools
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool()
+def otask_board_create(
+    project_slug: str,
+    name: str | None = None,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Create a new board in an oTask project."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+    if _is_missing(name):
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Missing required board create field(s): name",
+            missing_fields=["name"],
+        )
+
+    body = _compact_params(
+        {
+            "name": name,
+        }
+    )
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_board_update(
+    project_slug: str,
+    board_slug: str,
+    ws_slug: str | None = None,
+    name: str | None = None,
+) -> dict[str, Any]:
+    """Update an oTask board's name."""
+
+    method = "PATCH"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(
+        ws_slug=resolved_ws, project_slug=project_slug, board_slug=board_slug
+    )
+
+    body = _compact_params(
+        {
+            "name": name,
+        }
+    )
+    if not body:
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Board update body must not be empty",
+        )
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_board_delete(
+    project_slug: str,
+    board_slug: str,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Delete an oTask board permanently."""
+
+    method = "DELETE"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(
+        ws_slug=resolved_ws, project_slug=project_slug, board_slug=board_slug
+    )
+
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_board_tasks(
+    project_slug: str,
+    board_slug: str,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """List tasks on an oTask board."""
+
+    method = "GET"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(
+        ws_slug=resolved_ws, project_slug=project_slug, board_slug=board_slug
+    )
+
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+# ---------------------------------------------------------------------------
+# CRM Funnels CRUD
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool()
+def otask_crm_funnel_create(
+    name: str | None = None,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Create a new CRM funnel in a workspace."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+    if _is_missing(name):
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Missing required field: name",
+            missing_fields=["name"],
+        )
+
+    body = {"name": name}
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_crm_funnel_update(
+    funnel: int | str,
+    ws_slug: str | None = None,
+    name: str | None = None,
+) -> dict[str, Any]:
+    """Update a CRM funnel's name."""
+
+    method = "PATCH"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
+
+    body = _compact_params({"name": name})
+    if not body:
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="CRM funnel update body must not be empty",
+        )
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_crm_funnel_delete(
+    funnel: int | str,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Delete a CRM funnel permanently."""
+
+    method = "DELETE"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
+
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+# ---------------------------------------------------------------------------
+# CRM Funnel Statuses CRUD
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool()
+def otask_crm_funnel_status_create(
+    funnel: int | str,
+    name: str | None = None,
+    ws_slug: str | None = None,
+    color: str | None = None,
+) -> dict[str, Any]:
+    """Create a new status in a CRM funnel."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
+
+    if _is_missing(name):
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Missing required field: name",
+            missing_fields=["name"],
+        )
+
+    body = _compact_params({"name": name, "color": color})
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_crm_funnel_status_update(
+    funnel: int | str,
+    status: int | str,
+    ws_slug: str | None = None,
+    name: str | None = None,
+    color: str | None = None,
+) -> dict[str, Any]:
+    """Update a CRM funnel status's name and/or color."""
+
+    method = "PATCH"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(
+        ws_slug=resolved_ws, funnel=funnel, status=status
+    )
+
+    body = _compact_params({"name": name, "color": color})
+    if not body:
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="CRM funnel status update body must not be empty",
+        )
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_crm_funnel_status_delete(
+    funnel: int | str,
+    status: int | str,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Delete a CRM funnel status permanently."""
+
+    method = "DELETE"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(
+        ws_slug=resolved_ws, funnel=funnel, status=status
+    )
+
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+# ---------------------------------------------------------------------------
+# Task Custom Fields CRUD
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool()
+def otask_custom_fields_create(
+    name: str | None = None,
+    type: str | None = None,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Create a new custom field for tasks.
+
+    ``type`` must be one of: text, number, select, multiselect, date, checkbox.
+    """
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/tasks/custom-fields"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+    if _is_missing(name):
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Missing required field: name",
+            missing_fields=["name"],
+        )
+    if _is_missing(type):
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Missing required field: type",
+            missing_fields=["type"],
+        )
+
+    allowed_types = {"text", "number", "select", "multiselect", "date", "checkbox"}
+    if type not in allowed_types:
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error=f"Invalid type '{type}'; must be one of: {', '.join(sorted(allowed_types))}",
+        )
+
+    body = {"name": name, "type": type}
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_custom_field_update(
+    field_id: int | str,
+    ws_slug: str | None = None,
+    name: str | None = None,
+) -> dict[str, Any]:
+    """Update a task custom field's name."""
+
+    method = "PUT"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/tasks/custom-fields/{field_id}"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, field_id=field_id)
+
+    body = _compact_params({"name": name})
+    if not body:
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Custom field update body must not be empty",
+        )
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_custom_field_delete(
+    field_id: int | str,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Delete a task custom field permanently."""
+
+    method = "DELETE"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/tasks/custom-fields/{field_id}"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, field_id=field_id)
+
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_custom_field_option_create(
+    field_id: int | str,
+    value: str | None = None,
+    ws_slug: str | None = None,
+    color: str | None = None,
+) -> dict[str, Any]:
+    """Create a new option for a select/multiselect custom field."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/tasks/custom-fields/{field_id}/options"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, field_id=field_id)
+
+    if _is_missing(value):
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Missing required field: value",
+            missing_fields=["value"],
+        )
+
+    body = _compact_params({"value": value, "color": color})
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_custom_field_option_delete(
+    field_id: int | str,
+    option_id: int | str,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Delete an option from a select/multiselect custom field."""
+
+    method = "DELETE"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/tasks/custom-fields/{field_id}/options/{option_id}"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(
+        ws_slug=resolved_ws, field_id=field_id, option_id=option_id
+    )
+
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+# ---------------------------------------------------------------------------
+# Tags CRUD
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool()
+def otask_tag_create(
+    name: str | None = None,
+    ws_slug: str | None = None,
+    color: str | None = None,
+) -> dict[str, Any]:
+    """Create a new tag in a workspace."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/tags/create"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+    if _is_missing(name):
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Missing required field: name",
+            missing_fields=["name"],
+        )
+
+    body = _compact_params({"name": name, "color": color})
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_tag_update(
+    tag_id: int | str,
+    ws_slug: str | None = None,
+    name: str | None = None,
+    color: str | None = None,
+) -> dict[str, Any]:
+    """Update a tag's name and/or color."""
+
+    method = "PUT"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/tags/{tag_id}/update"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, tag_id=tag_id)
+
+    body = _compact_params({"name": name, "color": color})
+    if not body:
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Tag update body must not be empty",
+        )
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_tag_delete(
+    tag_id: int | str,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Delete a tag permanently."""
+
+    method = "DELETE"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/tags/{tag_id}/destroy"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, tag_id=tag_id)
+
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+# ---------------------------------------------------------------------------
+# Task meta-operation tools
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool()
+def otask_task_duplicate(
+    task_slug: str,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Duplicate an existing oTask task."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/duplicate"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_task_move(
+    task_slug: str,
+    board_column_id: int | str,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Move an oTask task to a different kanban column."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/move"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+    body = _compact_params({"board_column_id": board_column_id})
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_task_archive(
+    task_slug: str,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Archive an oTask task."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/in-archive"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_task_set_parent(
+    task_slug: str,
+    parent_slug: str,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Set the parent task for an oTask task (create subtask relationship)."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/parent"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+    body = _compact_params({"parent_slug": parent_slug})
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_task_set_reminder(
+    task_slug: str,
+    remind_at: str,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Set a reminder on an oTask task."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/reminder"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+    body = _compact_params({"remind_at": remind_at})
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_task_remove_reminder(
+    task_slug: str,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Remove a reminder from an oTask task."""
+
+    method = "DELETE"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/reminder"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_task_month_calendar(
+    month: str,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Get monthly task calendar for an oTask workspace (format: YYYY-MM)."""
+
+    method = "GET"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/tasks/month-calendar"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+    params = _compact_params({"month": month})
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, params=params or None)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_task_columns_list(
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """List kanban columns/stages for an oTask workspace."""
+
+    method = "GET"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/kanbans"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
 @mcp.tool()
 def otask_raw_request(
     method: str,
