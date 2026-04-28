@@ -12,7 +12,7 @@ if str(SRC) not in sys.path:
 def test_package_imports() -> None:
     import otask_mcp
 
-    assert otask_mcp.__version__ == "0.2.0"
+    assert otask_mcp.__version__ == "0.3.0"
 
 
 def test_server_imports() -> None:

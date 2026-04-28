@@ -391,3 +391,767 @@ def test_api_error_is_returned_with_endpoint_metadata(fake_setup: dict[str, Any]
     assert result["path"] == "/api/v1/ws/main/tasks/create"
     assert result["body"] == {"message": "bad"}
     assert result["endpoint"] == "/api/v1/ws/main/tasks/create"
+
+
+# ---------------------------------------------------------------------------
+# Finance write tools
+# ---------------------------------------------------------------------------
+
+
+def test_payment_create_posts_required_and_optional_fields_omitting_none(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_payment_create(
+        name="Office rent",
+        amount=50000,
+        type="expense",
+        date="2026-05-20",
+        project_id=3,
+        member_id=10,
+        category_id=2,
+        description="Monthly rent payment",
+    )
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/payments/create"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/payments/create",
+        "params": None,
+        "json": {
+            "name": "Office rent",
+            "amount": 50000,
+            "type": "expense",
+            "date": "2026-05-20",
+            "project_id": 3,
+            "member_id": 10,
+            "category_id": 2,
+            "description": "Monthly rent payment",
+        },
+    }
+
+
+def test_payment_create_with_only_name(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_payment_create(name="Simple payment")
+
+    assert result["ok"] is True
+    json_body = last_request(fake_setup)["json"]
+    assert json_body == {"name": "Simple payment"}
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
+def test_payment_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = server.otask_payment_create(**kwargs)
+
+    assert result["ok"] is False
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/payments/create"
+    assert result["missing_fields"] == ["name"]
+    assert "Missing required" in result["error"]
+    assert fake_setup["clients"] == []
+
+
+def test_payment_update_posts_body_omitting_none(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_payment_update(
+        "pay-42",
+        name="Updated payment",
+        amount=75000,
+        description="Updated description",
+    )
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/payments/pay-42/update"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/payments/pay-42/update",
+        "params": None,
+        "json": {
+            "name": "Updated payment",
+            "amount": 75000,
+            "description": "Updated description",
+        },
+    }
+
+
+def test_payment_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_payment_update("pay-42", ws_slug="finance-ws", name="New name")
+
+    assert result["endpoint"] == "/api/v1/ws/finance-ws/payments/pay-42/update"
+
+
+@pytest.mark.parametrize("body_kwargs", [{}, {"name": None, "amount": None}])
+def test_payment_update_rejects_empty_body(fake_setup: dict[str, Any], body_kwargs: dict[str, Any]) -> None:
+    result = server.otask_payment_update("pay-42", **body_kwargs)
+
+    assert result["ok"] is False
+    assert result["error"] == "Payment update body must not be empty"
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/payments/pay-42/update"
+    assert fake_setup["clients"] == []
+
+
+def test_payments_delete_sends_ids_in_json_body(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_payments_delete(payment_ids=[1, 2, 3])
+
+    assert result["ok"] is True
+    assert result["method"] == "DELETE"
+    assert result["endpoint"] == "/api/v1/ws/main/payments/destroy"
+    assert last_request(fake_setup) == {
+        "method": "DELETE",
+        "path": "/api/v1/ws/main/payments/destroy",
+        "params": None,
+        "json": {"ids": [1, 2, 3]},
+    }
+
+
+def test_payments_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_payments_delete(payment_ids=[5], ws_slug="finance-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/finance-ws/payments/destroy"
+
+
+@pytest.mark.parametrize("payment_ids", [None, []])
+def test_payments_delete_rejects_empty_ids(fake_setup: dict[str, Any], payment_ids: list[int] | None) -> None:
+    result = server.otask_payments_delete(payment_ids=payment_ids)
+
+    assert result["ok"] is False
+    assert result["error"] == "payment_ids must not be empty"
+    assert result["method"] == "DELETE"
+    assert result["endpoint"] == "/api/v1/ws/main/payments/destroy"
+    assert fake_setup["clients"] == []
+
+
+def test_payment_category_create_posts_name_and_type(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_payment_category_create(name="Rent", type="expense")
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/payments/categories"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/payments/categories",
+        "params": None,
+        "json": {"name": "Rent", "type": "expense"},
+    }
+
+
+def test_payment_category_create_with_only_name(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_payment_category_create(name="Services")
+
+    assert result["ok"] is True
+    json_body = last_request(fake_setup)["json"]
+    assert json_body == {"name": "Services"}
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
+def test_payment_category_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = server.otask_payment_category_create(**kwargs)
+
+    assert result["ok"] is False
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/payments/categories"
+    assert result["missing_fields"] == ["name"]
+    assert "Missing required" in result["error"]
+    assert fake_setup["clients"] == []
+
+
+# ---------------------------------------------------------------------------
+# Storage write tools
+# ---------------------------------------------------------------------------
+
+
+def test_storage_create_folder_posts_name_and_optional_parent(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_storage_create_folder(name="Documents", parent_slug="parent-1")
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/storages/media/create-folder"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/storages/media/create-folder",
+        "params": None,
+        "json": {"name": "Documents", "parent_id": "parent-1"},
+    }
+
+
+def test_storage_create_folder_without_parent(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_storage_create_folder(name="Root Folder")
+
+    assert result["ok"] is True
+    json_body = last_request(fake_setup)["json"]
+    assert json_body == {"name": "Root Folder"}
+    assert "parent_id" not in json_body
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
+def test_storage_create_folder_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = server.otask_storage_create_folder(**kwargs)
+
+    assert result["ok"] is False
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/storages/media/create-folder"
+    assert result["missing_fields"] == ["name"]
+    assert "Missing required" in result["error"]
+    assert fake_setup["clients"] == []
+
+
+def test_storage_upload_uses_media_upload_endpoint(fake_setup: dict[str, Any], tmp_path: Any) -> None:
+    test_file = tmp_path / "report.pdf"
+    test_file.write_bytes(b"%PDF-1.4 test content")
+
+    result = server.otask_storage_upload(file_path=str(test_file))
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/storages/media/upload"
+    req = last_request(fake_setup)
+    assert req["method"] == "POST"
+    assert req["path"] == "/api/v1/ws/main/storages/media/upload"
+    # Verify files was passed
+    assert req.get("files") is not None
+
+
+def test_storage_upload_uses_folder_endpoint_when_folder_slug_provided(fake_setup: dict[str, Any], tmp_path: Any) -> None:
+    test_file = tmp_path / "doc.txt"
+    test_file.write_text("hello")
+
+    result = server.otask_storage_upload(file_path=str(test_file), folder_slug="folder-5")
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/storages/folder-5/upload"
+    req = last_request(fake_setup)
+    assert req["path"] == "/api/v1/ws/main/storages/folder-5/upload"
+
+
+@pytest.mark.parametrize("file_path", [None, "", "   "])
+def test_storage_upload_validates_file_path_required(fake_setup: dict[str, Any], file_path: str | None) -> None:
+    result = server.otask_storage_upload(file_path=file_path)
+
+    assert result["ok"] is False
+    assert "file_path" in result["error"]
+    assert result["missing_fields"] == ["file_path"]
+
+
+def test_storage_upload_validates_file_exists(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_storage_upload(file_path="/nonexistent/file.txt")
+
+    assert result["ok"] is False
+    assert "File not found" in result["error"]
+
+
+def test_storage_rename_posts_new_name(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_storage_rename(media_slug="media-7", new_name="Updated Name")
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/storages/media/media-7/editname"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/storages/media/media-7/editname",
+        "params": None,
+        "json": {"name": "Updated Name"},
+    }
+
+
+def test_storage_rename_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_storage_rename(media_slug="m1", new_name="New", ws_slug="files-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/files-ws/storages/media/m1/editname"
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {},  # both missing
+        {"media_slug": "m1"},  # new_name missing
+        {"new_name": "New"},  # media_slug missing
+        {"media_slug": "", "new_name": "New"},  # blank media_slug
+        {"media_slug": "m1", "new_name": ""},  # blank new_name
+    ],
+)
+def test_storage_rename_validates_required_fields(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = server.otask_storage_rename(**kwargs)
+
+    assert result["ok"] is False
+    assert "Missing required" in result["error"]
+    assert fake_setup["clients"] == []
+
+
+def test_storage_delete_sends_ids_in_json_body(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_storage_delete(media_ids=[10, 20, 30])
+
+    assert result["ok"] is True
+    assert result["method"] == "DELETE"
+    assert result["endpoint"] == "/api/v1/ws/main/storages/media/destroy"
+    assert last_request(fake_setup) == {
+        "method": "DELETE",
+        "path": "/api/v1/ws/main/storages/media/destroy",
+        "params": None,
+        "json": {"ids": [10, 20, 30]},
+    }
+
+
+def test_storage_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_storage_delete(media_ids=[5], ws_slug="files-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/files-ws/storages/media/destroy"
+
+
+@pytest.mark.parametrize("media_ids", [None, []])
+def test_storage_delete_rejects_empty_ids(fake_setup: dict[str, Any], media_ids: list[int] | None) -> None:
+    result = server.otask_storage_delete(media_ids=media_ids)
+
+    assert result["ok"] is False
+    assert result["error"] == "media_ids must not be empty"
+    assert result["method"] == "DELETE"
+    assert result["endpoint"] == "/api/v1/ws/main/storages/media/destroy"
+    assert fake_setup["clients"] == []
+
+
+# ---------------------------------------------------------------------------
+# Storage write tools — ws_slug missing
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "tool,args,endpoint",
+    [
+        (server.otask_storage_create_folder, {"name": "Folder"}, "/api/v1/ws/{ws_slug}/storages/media/create-folder"),
+        (server.otask_storage_delete, {"media_ids": [1]}, "/api/v1/ws/{ws_slug}/storages/media/destroy"),
+    ],
+)
+def test_storage_write_tools_return_safe_error_when_ws_missing(
+    fake_setup: dict[str, Any], tool: Any, args: dict[str, Any], endpoint: str
+) -> None:
+    fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
+
+    result = tool(**args)
+
+    assert result["ok"] is False
+    assert result["error"] == "ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured"
+    assert result["method"] in ("POST", "DELETE")
+    assert result["endpoint"] == endpoint
+    assert fake_setup["clients"] == []
+
+
+# ---------------------------------------------------------------------------
+# Finance write tools — ws_slug missing
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "tool,args,endpoint",
+    [
+        (server.otask_payment_create, {"name": "Pay"}, "/api/v1/ws/{ws_slug}/payments/create"),
+        (server.otask_payment_update, {"payment_slug": "pay-1", "name": "New"}, "/api/v1/ws/{ws_slug}/payments/{payment_slug}/update"),
+        (server.otask_payments_delete, {"payment_ids": [1]}, "/api/v1/ws/{ws_slug}/payments/destroy"),
+        (server.otask_payment_category_create, {"name": "Cat"}, "/api/v1/ws/{ws_slug}/payments/categories"),
+    ],
+)
+def test_finance_write_tools_return_safe_error_when_ws_missing(
+    fake_setup: dict[str, Any], tool: Any, args: dict[str, Any], endpoint: str
+) -> None:
+    fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
+
+    result = tool(**args)
+
+    assert result["ok"] is False
+    assert result["error"] == "ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured"
+    assert result["method"] in ("POST", "DELETE")
+    assert result["endpoint"] == endpoint
+    assert fake_setup["clients"] == []
+
+
+# ---------------------------------------------------------------------------
+# CRM Write tools
+# ---------------------------------------------------------------------------
+
+
+def test_crm_contact_create_posts_required_and_optional_fields(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_contact_create(
+        name="Иван Петров",
+        email="ivan@example.test",
+        phone="+799****0000",
+        company_id=31,
+        position="Manager",
+    )
+
+    assert result["ok"] is True
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/crm/contacts/create",
+        "params": None,
+        "json": {
+            "name": "Иван Петров",
+            "email": "ivan@example.test",
+            "phone": "+799****0000",
+            "company_id": 31,
+            "position": "Manager",
+        },
+    }
+
+
+def test_crm_contact_create_with_only_name(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_contact_create(name="Елена")
+
+    assert result["ok"] is True
+    json_body = last_request(fake_setup)["json"]
+    assert json_body == {"name": "Елена"}
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
+def test_crm_contact_create_validates_name_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = server.otask_crm_contact_create(**kwargs)
+
+    assert result["ok"] is False
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/crm/contacts/create"
+    assert result["missing_fields"] == ["name"]
+    assert "Missing required" in result["error"]
+    assert fake_setup["clients"] == []
+
+
+def test_crm_contact_update_patches_body_omitting_none(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_contact_update(
+        "contact-42",
+        name="Пётр",
+        email="petr@example.test",
+    )
+
+    assert result["ok"] is True
+    assert result["method"] == "PATCH"
+    assert result["endpoint"] == "/api/v1/ws/main/crm/contacts/contact-42"
+    assert last_request(fake_setup) == {
+        "method": "PATCH",
+        "path": "/api/v1/ws/main/crm/contacts/contact-42",
+        "params": None,
+        "json": {"name": "Пётр", "email": "petr@example.test"},
+    }
+
+
+def test_crm_contact_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_contact_update("contact-1", ws_slug="sales", name="New Name")
+
+    assert result["endpoint"] == "/api/v1/ws/sales/crm/contacts/contact-1"
+
+
+def test_crm_contact_update_rejects_empty_body(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_contact_update("contact-1")
+
+    assert result["ok"] is False
+    assert result["error"] == "CRM contact update body must not be empty"
+    assert result["method"] == "PATCH"
+    assert result["endpoint"] == "/api/v1/ws/main/crm/contacts/contact-1"
+    assert fake_setup["clients"] == []
+
+
+def test_crm_company_create_posts_required_and_optional_fields(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_company_create(
+        name="ООО Ромашка",
+        email="info@romashka.test",
+        phone="+74950000000",
+        website="https://romashka.test",
+        address="Москва, ул. Ленина 1",
+        description="Цветочный бизнес",
+    )
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/crm/companies/create"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/crm/companies/create",
+        "params": None,
+        "json": {
+            "name": "ООО Ромашка",
+            "email": "info@romashka.test",
+            "phone": "+74950000000",
+            "website": "https://romashka.test",
+            "address": "Москва, ул. Ленина 1",
+            "description": "Цветочный бизнес",
+        },
+    }
+
+
+def test_crm_company_create_with_only_name(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_company_create(name="Simple Corp")
+
+    assert result["ok"] is True
+    json_body = last_request(fake_setup)["json"]
+    assert json_body == {"name": "Simple Corp"}
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
+def test_crm_company_create_validates_name_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = server.otask_crm_company_create(**kwargs)
+
+    assert result["ok"] is False
+    assert result["missing_fields"] == ["name"]
+    assert "Missing required" in result["error"]
+    assert fake_setup["clients"] == []
+
+
+def test_crm_deal_create_posts_required_and_optional_fields(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_deal_create(
+        name="Enterprise licence",
+        funnel_id=7,
+        status_id=3,
+        budget=150000,
+        contact_id=21,
+        company_id=31,
+        description="Annual licence deal",
+    )
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/crm/deals"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/crm/deals",
+        "params": None,
+        "json": {
+            "name": "Enterprise licence",
+            "funnel_id": 7,
+            "status_id": 3,
+            "budget": 150000,
+            "contact_id": 21,
+            "company_id": 31,
+            "description": "Annual licence deal",
+        },
+    }
+
+
+def test_crm_deal_create_with_only_name(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_deal_create(name="Simple deal")
+
+    assert result["ok"] is True
+    json_body = last_request(fake_setup)["json"]
+    assert json_body == {"name": "Simple deal"}
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
+def test_crm_deal_create_validates_name_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = server.otask_crm_deal_create(**kwargs)
+
+    assert result["ok"] is False
+    assert result["missing_fields"] == ["name"]
+    assert "Missing required" in result["error"]
+    assert fake_setup["clients"] == []
+
+
+def test_crm_deal_create_returns_helpful_error_on_invalid_status_id(fake_setup: dict[str, Any]) -> None:
+    fake_setup["error"] = OtaskAPIError(
+        status_code=404,
+        method="POST",
+        message="Этап не найден",
+        path="/api/v1/ws/main/crm/deals",
+        body={},
+    )
+    result = server.otask_crm_deal_create(name="Bad deal", funnel_id=1, status_id=999)
+
+    assert result["ok"] is False
+    assert "status_id belongs to the specified funnel_id" in result["error"]
+
+
+def test_crm_deal_update_patches_body_omitting_none(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_deal_update(
+        "deal-42",
+        name="Updated deal",
+        budget=200000,
+    )
+
+    assert result["ok"] is True
+    assert result["method"] == "PATCH"
+    assert result["endpoint"] == "/api/v1/ws/main/crm/deals/deal-42"
+    assert last_request(fake_setup) == {
+        "method": "PATCH",
+        "path": "/api/v1/ws/main/crm/deals/deal-42",
+        "params": None,
+        "json": {"name": "Updated deal", "budget": 200000},
+    }
+
+
+def test_crm_deal_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_deal_update("deal-1", ws_slug="sales", status_id=5)
+
+    assert result["endpoint"] == "/api/v1/ws/sales/crm/deals/deal-1"
+
+
+def test_crm_deal_update_rejects_empty_body(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_deal_update("deal-1")
+
+    assert result["ok"] is False
+    assert result["error"] == "CRM deal update body must not be empty"
+    assert result["method"] == "PATCH"
+    assert fake_setup["clients"] == []
+
+
+# ---------------------------------------------------------------------------
+# Clients write tools
+# ---------------------------------------------------------------------------
+
+
+def test_client_create_posts_required_and_optional_fields(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_client_create(
+        name="Acme Corp",
+        email="info@acme.test",
+        phone="+1234567890",
+        company_name="Acme International",
+        description="Big client",
+    )
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/clients/create"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/clients/create",
+        "params": None,
+        "json": {
+            "name": "Acme Corp",
+            "email": "info@acme.test",
+            "phone": "+1234567890",
+            "company_name": "Acme International",
+            "description": "Big client",
+        },
+    }
+
+
+def test_client_create_with_only_name(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_client_create(name="Simple Client")
+
+    assert result["ok"] is True
+    json_body = last_request(fake_setup)["json"]
+    assert json_body == {"name": "Simple Client"}
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
+def test_client_create_validates_name_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = server.otask_client_create(**kwargs)
+
+    assert result["ok"] is False
+    assert result["missing_fields"] == ["name"]
+    assert "Missing required" in result["error"]
+    assert fake_setup["clients"] == []
+
+
+def test_client_update_posts_body_omitting_none(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_client_update(
+        "client-42",
+        name="Updated Client",
+        email="new@acme.test",
+    )
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/clients/client-42/update"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/clients/client-42/update",
+        "params": None,
+        "json": {"name": "Updated Client", "email": "new@acme.test"},
+    }
+
+
+def test_client_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_client_update("client-1", ws_slug="other-ws", description="New desc")
+
+    assert result["endpoint"] == "/api/v1/ws/other-ws/clients/client-1/update"
+
+
+def test_client_update_rejects_empty_body(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_client_update("client-1")
+
+    assert result["ok"] is False
+    assert result["error"] == "Client update body must not be empty"
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/clients/client-1/update"
+    assert fake_setup["clients"] == []
+
+
+# ---------------------------------------------------------------------------
+# CRM write tools — ws_slug missing
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "tool,args,endpoint",
+    [
+        (server.otask_crm_contact_create, {"name": "Test"}, "/api/v1/ws/{ws_slug}/crm/contacts/create"),
+        (server.otask_crm_contact_update, {"contact_slug": "c-1", "name": "Test"}, "/api/v1/ws/{ws_slug}/crm/contacts/{contact_slug}"),
+        (server.otask_crm_company_create, {"name": "Test"}, "/api/v1/ws/{ws_slug}/crm/companies/create"),
+        (server.otask_crm_deal_create, {"name": "Test"}, "/api/v1/ws/{ws_slug}/crm/deals"),
+        (server.otask_crm_deal_update, {"deal_slug": "d-1", "name": "Test"}, "/api/v1/ws/{ws_slug}/crm/deals/{deal_slug}"),
+    ],
+)
+def test_crm_write_tools_return_safe_error_when_ws_missing(
+    fake_setup: dict[str, Any], tool: Any, args: dict[str, Any], endpoint: str
+) -> None:
+    fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
+
+    result = tool(**args)
+
+    assert result["ok"] is False
+    assert result["error"] == "ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured"
+    assert result["method"] in ("POST", "PATCH")
+    assert result["endpoint"] == endpoint
+    assert fake_setup["clients"] == []
+
+
+# ---------------------------------------------------------------------------
+# Clients write tools — ws_slug missing
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "tool,args,endpoint",
+    [
+        (server.otask_client_create, {"name": "Test"}, "/api/v1/ws/{ws_slug}/clients/create"),
+        (server.otask_client_update, {"client_slug": "cl-1", "name": "Test"}, "/api/v1/ws/{ws_slug}/clients/{client_slug}/update"),
+    ],
+)
+def test_clients_write_tools_return_safe_error_when_ws_missing(
+    fake_setup: dict[str, Any], tool: Any, args: dict[str, Any], endpoint: str
+) -> None:
+    fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
+
+    result = tool(**args)
+
+    assert result["ok"] is False
+    assert result["error"] == "ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured"
+    assert result["method"] == "POST"
+    assert result["endpoint"] == endpoint
+    assert fake_setup["clients"] == []
+
+
+# ---------------------------------------------------------------------------
+# CRM write tools — API error propagation
+# ---------------------------------------------------------------------------
+
+
+def test_crm_contact_create_propagates_api_error(fake_setup: dict[str, Any]) -> None:
+    fake_setup["error"] = OtaskAPIError(status_code=422, method="POST", path="/api/v1/ws/main/crm/contacts/create", body={"message": "duplicate"})
+
+    result = server.otask_crm_contact_create(name="Test")
+
+    assert result["ok"] is False
+    assert result["status_code"] == 422
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/crm/contacts/create"
+
+
+def test_crm_deal_create_propagates_api_error(fake_setup: dict[str, Any]) -> None:
+    fake_setup["error"] = OtaskAPIError(status_code=400, method="POST", path="/api/v1/ws/main/crm/deals", body={"message": "bad"})
+
+    result = server.otask_crm_deal_create(name="Test")
+
+    assert result["ok"] is False
+    assert result["status_code"] == 400
+    assert result["endpoint"] == "/api/v1/ws/main/crm/deals"
+
+
+def test_client_create_propagates_api_error(fake_setup: dict[str, Any]) -> None:
+    fake_setup["error"] = OtaskAPIError(status_code=500, method="POST", path="/api/v1/ws/main/clients/create", body={"message": "server error"})
+
+    result = server.otask_client_create(name="Test")
+
+    assert result["ok"] is False
+    assert result["status_code"] == 500
+    assert result["endpoint"] == "/api/v1/ws/main/clients/create"
