@@ -1155,3 +1155,523 @@ def test_client_create_propagates_api_error(fake_setup: dict[str, Any]) -> None:
     assert result["ok"] is False
     assert result["status_code"] == 500
     assert result["endpoint"] == "/api/v1/ws/main/clients/create"
+
+
+# ---------------------------------------------------------------------------
+# Reports write tools
+# ---------------------------------------------------------------------------
+
+
+def test_report_members_posts_body_omitting_none(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_report_members(
+        date_from="2026-01-01",
+        date_to="2026-05-20",
+        member_ids=[1, 2],
+    )
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/reports/members"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/reports/members",
+        "params": None,
+        "json": {"date_from": "2026-01-01", "date_to": "2026-05-20", "member_ids": [1, 2]},
+    }
+
+
+def test_report_members_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_report_members(ws_slug="other-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/other-ws/reports/members"
+    assert last_request(fake_setup)["json"] == {}
+
+
+def test_report_members_omits_none_params(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_report_members()
+
+    assert result["ok"] is True
+    assert last_request(fake_setup)["json"] == {}
+
+
+def test_report_projects_posts_body_omitting_none(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_report_projects(
+        date_from="2026-01-01",
+        date_to="2026-05-20",
+        project_ids=[5, 6],
+    )
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/reports/projects"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/reports/projects",
+        "params": None,
+        "json": {"date_from": "2026-01-01", "date_to": "2026-05-20", "project_ids": [5, 6]},
+    }
+
+
+def test_report_projects_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_report_projects(ws_slug="other-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/other-ws/reports/projects"
+
+
+def test_report_tasks_posts_body_omitting_none(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_report_tasks(
+        date_from="2026-01-01",
+        date_to="2026-05-20",
+        project_ids=[5],
+        member_ids=[10, 11],
+    )
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/reports/tasks"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/reports/tasks",
+        "params": None,
+        "json": {
+            "date_from": "2026-01-01",
+            "date_to": "2026-05-20",
+            "project_ids": [5],
+            "member_ids": [10, 11],
+        },
+    }
+
+
+def test_report_tasks_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_report_tasks(ws_slug="other-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/other-ws/reports/tasks"
+
+
+def test_report_subtasks_posts_to_task_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_report_subtasks("task-42")
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/reports/tasks/task-42"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/reports/tasks/task-42",
+        "params": None,
+        "json": {},
+    }
+
+
+def test_report_subtasks_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_report_subtasks("task-7", ws_slug="other-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/other-ws/reports/tasks/task-7"
+
+
+# ---------------------------------------------------------------------------
+# Knowledge Base write tools
+# ---------------------------------------------------------------------------
+
+
+def test_article_create_posts_required_and_optional_fields(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_article_create(
+        name="Getting Started",
+        content="# Welcome\nThis is a guide.",
+        parent_id=5,
+    )
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/articles"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/articles",
+        "params": None,
+        "json": {
+            "name": "Getting Started",
+            "content": "# Welcome\nThis is a guide.",
+            "parent_id": 5,
+        },
+    }
+
+
+def test_article_create_with_only_name(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_article_create(name="Simple Article")
+
+    assert result["ok"] is True
+    json_body = last_request(fake_setup)["json"]
+    assert json_body == {"name": "Simple Article"}
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
+def test_article_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = server.otask_article_create(**kwargs)
+
+    assert result["ok"] is False
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/articles"
+    assert result["missing_fields"] == ["name"]
+    assert "Missing required" in result["error"]
+    assert fake_setup["clients"] == []
+
+
+def test_article_update_posts_body_omitting_none(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_article_update(
+        "art-42",
+        name="Updated Title",
+        content="New content here",
+    )
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/articles/art-42/update"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/articles/art-42/update",
+        "params": None,
+        "json": {"name": "Updated Title", "content": "New content here"},
+    }
+
+
+def test_article_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_article_update("art-1", ws_slug="kb-ws", name="New Name")
+
+    assert result["endpoint"] == "/api/v1/ws/kb-ws/articles/art-1/update"
+
+
+def test_article_update_rejects_empty_body(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_article_update("art-1")
+
+    assert result["ok"] is False
+    assert result["error"] == "Article update body must not be empty"
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/articles/art-1/update"
+    assert fake_setup["clients"] == []
+
+
+def test_article_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_article_delete("art-42")
+
+    assert result["ok"] is True
+    assert result["method"] == "DELETE"
+    assert result["endpoint"] == "/api/v1/ws/main/articles/art-42/delete"
+    assert last_request(fake_setup) == {
+        "method": "DELETE",
+        "path": "/api/v1/ws/main/articles/art-42/delete",
+        "params": None,
+    }
+
+
+def test_article_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_article_delete("art-7", ws_slug="kb-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/kb-ws/articles/art-7/delete"
+
+
+# ---------------------------------------------------------------------------
+# Reports & Knowledge Base write tools — ws_slug missing
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "tool,args,endpoint",
+    [
+        (server.otask_report_members, {}, "/api/v1/ws/{ws_slug}/reports/members"),
+        (server.otask_report_projects, {}, "/api/v1/ws/{ws_slug}/reports/projects"),
+        (server.otask_report_tasks, {}, "/api/v1/ws/{ws_slug}/reports/tasks"),
+        (server.otask_report_subtasks, {"task_slug": "t-1"}, "/api/v1/ws/{ws_slug}/reports/tasks/{task_slug}"),
+        (server.otask_article_create, {"name": "Test"}, "/api/v1/ws/{ws_slug}/articles"),
+        (server.otask_article_update, {"article_slug": "a-1", "name": "Test"}, "/api/v1/ws/{ws_slug}/articles/{article_slug}/update"),
+        (server.otask_article_delete, {"article_slug": "a-1"}, "/api/v1/ws/{ws_slug}/articles/{article_slug}/delete"),
+    ],
+)
+def test_new_write_tools_return_safe_error_when_ws_missing(
+    fake_setup: dict[str, Any], tool: Any, args: dict[str, Any], endpoint: str
+) -> None:
+    fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
+
+    result = tool(**args)
+
+    assert result["ok"] is False
+    assert result["error"] == "ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured"
+    assert result["method"] in ("POST", "DELETE")
+    assert result["endpoint"] == endpoint
+    assert fake_setup["clients"] == []
+
+
+# ---------------------------------------------------------------------------
+# Team/Workspace write tools
+# ---------------------------------------------------------------------------
+
+
+def test_member_invite_posts_emails_and_role(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_member_invite(emails=["alice@example.com", "bob@example.com"], role_id=3)
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/members/invite"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/members/invite",
+        "params": None,
+        "json": {"emails": ["alice@example.com", "bob@example.com"], "role_id": 3},
+    }
+
+
+def test_member_invite_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_member_invite(emails=["x@y.z"], ws_slug="other")
+
+    assert result["endpoint"] == "/api/v1/ws/other/members/invite"
+
+
+def test_member_invite_omits_none_role_id(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_member_invite(emails=["x@y.z"])
+
+    assert result["ok"] is True
+    assert last_request(fake_setup)["json"] == {"emails": ["x@y.z"]}
+
+
+def test_member_invite_rejects_empty_emails(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_member_invite(emails=[])
+
+    assert result["ok"] is False
+    assert result["error"] == "emails must not be empty"
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/members/invite"
+    assert fake_setup["clients"] == []
+
+
+def test_member_change_role_posts_member_and_role(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_member_change_role(member_id=42, role_id=5)
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/members/change-role"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/members/change-role",
+        "params": None,
+        "json": {"member_id": 42, "role_id": 5},
+    }
+
+
+def test_member_change_role_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_member_change_role(member_id=1, role_id=2, ws_slug="org-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/org-ws/members/change-role"
+
+
+def test_member_remove_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_member_remove(member_id=99)
+
+    assert result["ok"] is True
+    assert result["method"] == "DELETE"
+    assert result["endpoint"] == "/api/v1/ws/main/members/99/destroy"
+    assert last_request(fake_setup) == {
+        "method": "DELETE",
+        "path": "/api/v1/ws/main/members/99/destroy",
+        "params": None,
+    }
+
+
+def test_member_remove_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_member_remove(member_id=7, ws_slug="team-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/team-ws/members/7/destroy"
+
+
+def test_role_create_posts_name_and_permissions(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_role_create(name="Developer", permissions=["tasks.read", "tasks.write"])
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/roles/create"
+    assert last_request(fake_setup) == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/roles/create",
+        "params": None,
+        "json": {"name": "Developer", "permissions": ["tasks.read", "tasks.write"]},
+    }
+
+
+def test_role_create_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_role_create(name="Admin", ws_slug="org-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/org-ws/roles/create"
+
+
+def test_role_create_omits_none_permissions(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_role_create(name="Viewer")
+
+    assert result["ok"] is True
+    assert last_request(fake_setup)["json"] == {"name": "Viewer"}
+
+
+@pytest.mark.parametrize("kwargs", [{"name": ""}, {"name": " "}])
+def test_role_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = server.otask_role_create(**kwargs)
+
+    assert result["ok"] is False
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/roles/create"
+    assert result["missing_fields"] == ["name"]
+    assert "name is required" in result["error"]
+    assert fake_setup["clients"] == []
+
+
+def test_team_write_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
+    fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
+
+    cases = [
+        (server.otask_member_invite, {"emails": ["a@b.c"]}, "/api/v1/ws/{ws_slug}/members/invite"),
+        (server.otask_member_change_role, {"member_id": 1, "role_id": 2}, "/api/v1/ws/{ws_slug}/members/change-role"),
+        (server.otask_member_remove, {"member_id": 1}, "/api/v1/ws/{ws_slug}/members/{member_id}/destroy"),
+        (server.otask_role_create, {"name": "Role"}, "/api/v1/ws/{ws_slug}/roles/create"),
+    ]
+
+    for tool, args, endpoint in cases:
+        result = tool(**args)
+        assert result["ok"] is False
+        assert result["error"] == "ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured"
+        assert result["method"] in ("POST", "DELETE")
+        assert result["endpoint"] == endpoint
+        assert fake_setup["clients"] == []
+
+
+# ---------------------------------------------------------------------------
+# otask_task_interval_add tests
+# ---------------------------------------------------------------------------
+
+
+def test_task_interval_add_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_task_interval_add(
+        task_slug="abc-1",
+        start_at="2025-01-01T09:00:00",
+        end_at="2025-01-01T17:00:00",
+        comment="Manual entry",
+    )
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/intervals"
+    req = last_request(fake_setup)
+    assert req["method"] == "POST"
+    assert req["path"] == "/api/v1/ws/main/tasks/abc-1/intervals"
+    assert req["json"] == {
+        "start_at": "2025-01-01T09:00:00",
+        "end_at": "2025-01-01T17:00:00",
+        "comment": "Manual entry",
+    }
+
+
+def test_task_interval_add_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_task_interval_add(task_slug="abc-1", ws_slug="org-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/org-ws/tasks/abc-1/intervals"
+
+
+def test_task_interval_add_omits_none_fields(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_task_interval_add(task_slug="abc-1", start_at="2025-01-01T09:00:00")
+
+    assert result["ok"] is True
+    req = last_request(fake_setup)
+    assert req["json"] == {"start_at": "2025-01-01T09:00:00"}
+
+
+def test_task_interval_add_returns_error_on_api_failure(fake_setup: dict[str, Any]) -> None:
+    fake_setup["error"] = OtaskAPIError(status_code=422, method="POST", path="/t", message="Validation error")
+    result = server.otask_task_interval_add(task_slug="abc-1")
+
+    assert result["ok"] is False
+    assert "Validation error" in result["error"]
+
+
+# ---------------------------------------------------------------------------
+# otask_task_file_upload tests
+# ---------------------------------------------------------------------------
+
+
+def test_task_file_upload_uses_expected_endpoint(fake_setup: dict[str, Any], tmp_path: Any) -> None:
+    from pathlib import Path
+
+    test_file = Path(tmp_path) / "doc.txt"
+    test_file.write_text("hello")
+
+    result = server.otask_task_file_upload(task_slug="abc-1", file_path=str(test_file))
+
+    assert result["ok"] is True
+    assert result["method"] == "PUT"
+    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/files/upload"
+    req = last_request(fake_setup)
+    assert req["method"] == "PUT"
+    assert req["path"] == "/api/v1/ws/main/tasks/abc-1/files/upload"
+    assert req["files"] is not None
+
+
+def test_task_file_upload_validates_file_exists(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_task_file_upload(task_slug="abc-1", file_path="/no/such/file.txt")
+
+    assert result["ok"] is False
+    assert "File not found" in result["error"]
+
+
+def test_task_file_upload_uses_explicit_workspace(fake_setup: dict[str, Any], tmp_path: Any) -> None:
+    from pathlib import Path
+
+    test_file = Path(tmp_path) / "report.csv"
+    test_file.write_text("a,b")
+
+    result = server.otask_task_file_upload(task_slug="abc-1", file_path=str(test_file), ws_slug="org-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/org-ws/tasks/abc-1/files/upload"
+
+
+# ---------------------------------------------------------------------------
+# otask_task_delete tests
+# ---------------------------------------------------------------------------
+
+
+def test_task_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_task_delete(task_slug="abc-1")
+
+    assert result["ok"] is True
+    assert result["method"] == "DELETE"
+    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/destroy"
+    req = last_request(fake_setup)
+    assert req["method"] == "DELETE"
+    assert req["path"] == "/api/v1/ws/main/tasks/abc-1/destroy"
+
+
+def test_task_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_task_delete(task_slug="abc-1", ws_slug="org-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/org-ws/tasks/abc-1/destroy"
+
+
+def test_task_delete_returns_error_on_api_failure(fake_setup: dict[str, Any]) -> None:
+    fake_setup["error"] = OtaskAPIError(status_code=404, method="DELETE", path="/t", message="Not found")
+    result = server.otask_task_delete(task_slug="abc-1")
+
+    assert result["ok"] is False
+    assert "Not found" in result["error"]
+
+
+# ---------------------------------------------------------------------------
+# task write tools — missing ws_slug
+# ---------------------------------------------------------------------------
+
+
+def test_task_operation_write_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
+    fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
+
+    cases = [
+        (server.otask_task_interval_add, {"task_slug": "abc-1"}, "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals"),
+        (server.otask_task_file_upload, {"task_slug": "abc-1", "file_path": "/no/such/file"}, "/api/v1/ws/{ws_slug}/tasks/{task_slug}/files/upload"),
+        (server.otask_task_delete, {"task_slug": "abc-1"}, "/api/v1/ws/{ws_slug}/tasks/{task_slug}/destroy"),
+    ]
+
+    for tool, args, endpoint in cases:
+        result = tool(**args)
+        assert result["ok"] is False
+        assert result["error"] == "ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured"
+        assert result["endpoint"] == endpoint
