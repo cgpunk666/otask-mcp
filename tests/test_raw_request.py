@@ -159,7 +159,14 @@ def test_raw_request_api_error_is_normalized(fake_setup: dict[str, Any]) -> None
         "path": "/api/v1/missing",
         "body": {"message": "nope"},
         "endpoint": "/api/v1/missing",
-        "detail": {"method": "GET", "endpoint": "/api/v1/missing", "path": "/api/v1/missing", "body": {"message": "nope"}},
+        "error_code": "not_found",
+        "detail": {
+            "method": "GET",
+            "endpoint": "/api/v1/missing",
+            "path": "/api/v1/missing",
+            "body": {"message": "nope"},
+            "error_code": "not_found",
+        },
     }
 
 
