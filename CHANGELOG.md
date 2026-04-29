@@ -8,9 +8,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Governance and contribution documents.
-- CI quality gates (pytest, ruff, mypy, wheel build).
-- Cookbook and cross-platform setup docs.
+- Placeholder for next release.
+
+## [0.6.0] - 2026-05-21
+
+### Added
+- **44 new tools** — total now 149.
+- Kanban/board/task extensions, member updates, project media/notes/payment ops, import/export helpers.
+- New tools include: `otask_kanban_tags`, `otask_kanban_tasks`, `otask_task_column_create|update|delete`, `otask_member_update|accept|cancel_invite|info`, `otask_project_media*`, `otask_project_note_*`, `otask_tasks_export`, `otask_projects_export`, and others.
+
+### Changed
+- `otask_tag_create` now supports and validates `model_type` (required by oTask API).
+- Added 429 retry/backoff in `OtaskClient` (`Retry-After` or default delay).
+
+### Fixed
+- Removed duplicate tool definitions introduced during bulk patch.
+- Restored stable kanban list tool path (`otask_kanban_list`) and tests.
+- Test suite updated for tag model_type requirement.
+- Quality gates passing: pytest (417), ruff, mypy.
 
 ## [0.5.0] - 2026-05-20
 
