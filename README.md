@@ -5,9 +5,10 @@
 
 ## Что умеет
 
-- Типизированные обёртки для auth / teams / projects / project boards / tasks / CRM / comments / search.
-- Локальный поиск по каталогу endpoint’ов (без сети).
-- Guarded `raw_request` для нестандартных endpoint’ов.
+- **105 типизированных инструментов** для работы со всем функционалом oTask API.
+- Auth, Teams, Members & Roles, Projects CRUD, Boards CRUD, Tasks, Task Timers/Intervals/Files, Task Meta (duplicate, move, archive, reminders, calendar, parent), Comments, CRM (contacts, companies, deals), CRM Funnels & Statuses CRUD, Payments & Finance, Storage, Knowledge Base, Reports, Tags CRUD, Custom Fields, Clients, Search.
+- Локальный поиск по каталогу endpoint'ов (без сети).
+- Guarded `raw_request` для нестандартных endpoint'ов.
 - Runtime reuses one in-process oTask client/token per config to avoid repeated `POST /auth/login` calls and reduce login rate-limit risk.
 
 ## Безопасность по умолчанию
@@ -308,29 +309,82 @@ CRM-инструменты используют read-only endpoint’ы oTask и
 
 ---
 
-## Инструменты (v1)
+## Инструменты (105 total)
 
-- `otask_health`
-- `otask_auth_status`
-- `otask_teams_list`
-- `otask_projects_list`
-- `otask_project_get`
-- `otask_project_boards_list`
-- `otask_project_boards_compact_list`
-- `otask_project_board_tasks_list`
-- `otask_tasks_list`
-- `otask_tasks_compact_list`
-- `otask_crm_funnels_list`
-- `otask_crm_funnel_statuses_list`
-- `otask_crm_deals_list`
-- `otask_crm_deals_compact_list`
-- `otask_crm_contacts_list`
-- `otask_crm_companies_list`
-- `otask_task_get`
-- `otask_task_create`
-- `otask_task_update`
-- `otask_comments_list`
-- `otask_comment_add`
-- `otask_global_search`
-- `otask_endpoint_search`
+### Auth & System (2)
+- `otask_auth_status` — статус авторизации
+- `otask_health` — health check
+
+### Teams & Members (8)
+- `otask_teams_list` — список команд
+- `otask_members_list` / `otask_member_get` — участники
+- `otask_member_invite` / `otask_member_remove` / `otask_member_change_role`
+- `otask_roles_list` / `otask_role_create`
+
+### Projects (12)
+- `otask_projects_list` / `otask_project_get`
+- `otask_project_create` / `otask_project_update` / `otask_project_close` / `otask_project_delete`
+- `otask_project_statistics` / `otask_project_summary` / `otask_project_tasks` / `otask_project_update_tags`
+- `otask_project_boards_list` / `otask_project_boards_compact_list` / `otask_project_board_tasks_list`
+
+### Boards (4)
+- `otask_board_create` / `otask_board_update` / `otask_board_delete` / `otask_board_tasks`
+
+### Tasks (6)
+- `otask_tasks_list` / `otask_tasks_compact_list`
+- `otask_task_create` / `otask_task_get` / `otask_task_update` / `otask_task_delete`
+
+### Task Timers & Intervals (4)
+- `otask_task_timer_start` / `otask_task_timer_stop`
+- `otask_task_intervals` / `otask_task_interval_add`
+
+### Task Files (2)
+- `otask_task_files_list` / `otask_task_file_upload`
+
+### Task Meta (9)
+- `otask_task_duplicate` / `otask_task_move` / `otask_task_archive`
+- `otask_task_set_parent` / `otask_task_set_reminder` / `otask_task_remove_reminder`
+- `otask_task_calendar` / `otask_task_month_calendar` / `otask_task_columns_list`
+
+### Comments (2)
+- `otask_comments_list` / `otask_comment_add`
+
+### CRM (9)
+- `otask_crm_contacts_list` / `otask_crm_contact_create` / `otask_crm_contact_update`
+- `otask_crm_companies_list` / `otask_crm_company_create`
+- `otask_crm_deals_list` / `otask_crm_deals_compact_list`
+- `otask_crm_deal_create` / `otask_crm_deal_get` / `otask_crm_deal_update`
+
+### CRM Funnels & Statuses (8)
+- `otask_crm_funnels_list` / `otask_crm_funnel_create` / `otask_crm_funnel_update` / `otask_crm_funnel_delete`
+- `otask_crm_funnel_statuses_list` / `otask_crm_funnel_status_create` / `otask_crm_funnel_status_update` / `otask_crm_funnel_status_delete`
+
+### Payments & Finance (7)
+- `otask_payments_list` / `otask_payment_create` / `otask_payment_update` / `otask_payments_delete`
+- `otask_payment_categories_list` / `otask_payment_category_create`
+- `otask_payment_analytics`
+
+### Storage (6)
+- `otask_storage_browse` / `otask_storage_upload` / `otask_storage_download`
+- `otask_storage_create_folder` / `otask_storage_rename` / `otask_storage_delete`
+
+### Knowledge Base (5)
+- `otask_articles_list` / `otask_article_get` / `otask_article_create` / `otask_article_update` / `otask_article_delete`
+
+### Reports (4)
+- `otask_report_tasks` / `otask_report_projects` / `otask_report_members` / `otask_report_subtasks`
+
+### Tags (3)
+- `otask_tag_create` / `otask_tag_update` / `otask_tag_delete`
+
+### Custom Fields (5)
+- `otask_custom_fields_create` / `otask_custom_field_update` / `otask_custom_field_delete`
+- `otask_custom_field_option_create` / `otask_custom_field_option_delete`
+
+### Clients (3)
+- `otask_clients_list` / `otask_client_create` / `otask_client_update`
+
+### Search & Utility (4)
+- `otask_global_search` / `otask_endpoint_search`
+- `otask_workspace_statistics`
 - `otask_raw_request` (guarded, disabled by default)
