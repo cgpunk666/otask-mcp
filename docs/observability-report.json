@@ -1,0 +1,36 @@
+{
+  "schema_version": "1",
+  "totals": {
+    "events": 4,
+    "tools": 4,
+    "success": 4,
+    "failure": 0
+  },
+  "counts": {
+    "by_tool": {
+      "otask_task_get": 2,
+      "otask_task_update": 1,
+      "otask_teams_list": 1
+    },
+    "by_event": {
+      "otask.api.request": 4
+    },
+    "by_status": {
+      "ok": 4
+    },
+    "by_error_code": {}
+  },
+  "latency": {
+    "samples": 4,
+    "min_ms": 21,
+    "max_ms": 144,
+    "p50_ms": 34,
+    "p95_ms": 144,
+    "p99_ms": 144
+  },
+  "meta": {
+    "inputs": [
+      "docs/observability-events.sample.jsonl"
+    ]
+  }
+}

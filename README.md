@@ -240,6 +240,7 @@ hermes mcp test otask
 - `docs/quickstart.md`
 - `docs/troubleshooting.md`
 - `docs/release-checklist.md`
+- `docs/release-governance.md`
 
 ## Governance и процессы
 
@@ -254,11 +255,19 @@ hermes mcp test otask
 
 - GitHub Actions:
   - `.github/workflows/ci.yml` (pytest + wheel build)
-  - `.github/workflows/quality.yml` (ruff + mypy + pytest + coverage report generation + live contract smoke)
+  - `.github/workflows/quality.yml` (ruff + mypy + pytest + coverage + observability + live smoke + SLO gate)
   - quality workflow публикует CI-артефакты:
     - `docs/coverage-report.json`
     - `docs/coverage-report.md`
+    - `docs/observability-report.json`
+    - `docs/observability-report.md`
     - `docs/live-contract-smoke-report.json`
+    - `docs/slo-evaluation-report.json`
+    - `docs/release-preflight-report.json`
+- SLO policy gate:
+  - Policy file: `config/slo-policy.json`
+  - Local run: `python scripts/evaluate_slo_policy.py`
+  - CI fails when policy thresholds are violated.
 - Локальные проверки:
 
 ```bash

@@ -15,7 +15,9 @@
 - [ ] Smoke check tested in missing-credential mode
 - [ ] Live contract smoke checked (`python scripts/live_contract_smoke.py --safe --output docs/live-contract-smoke-report.json`) and expected feature-gated 404s reviewed
   - Note: script now prints a concise human summary line and emits a JSON object report (instead of legacy bare list), including `preflight`, `checks`, `counts`, and `exit_code`.
-- [ ] CI artifacts reviewed: `docs/coverage-report.json`, `docs/coverage-report.md`, `docs/live-contract-smoke-report.json`
+- [ ] SLO policy gate checked (`python scripts/evaluate_slo_policy.py`) against `config/slo-policy.json`
+- [ ] Release governance preflight passes (`python scripts/release_preflight.py --release-version <x.y.z>`)
+- [ ] CI artifacts reviewed: `docs/coverage-report.json`, `docs/coverage-report.md`, `docs/observability-report.json`, `docs/observability-report.md`, `docs/live-contract-smoke-report.json`, `docs/slo-evaluation-report.json`, `docs/release-preflight-report.json`
 - [ ] Package install tested: `python -m pip install -e .`
 
 ## Security gates
