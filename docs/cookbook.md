@@ -2,6 +2,8 @@
 
 Ниже — типовые сценарии использования инструментов `otask-mcp` из MCP-клиента.
 
+> Обновлено для v0.6.1: используйте `scripts/live_contract_smoke.py` для раздельной диагностики `expected_feature_unavailable` vs реальных endpoint-сбоев.
+
 ---
 
 ## Проекты
@@ -63,7 +65,7 @@
 ```json
 {
   "project_slug": "redesign-2026",
-  "board_id": 5,
+  "board_slug": "backlog",
   "ws_slug": "my-workspace"
 }
 ```
