@@ -32,6 +32,17 @@ Checklist:
 - Check outbound network access from host machine.
 - Retry with a larger timeout (`OTASK_TIMEOUT=60`).
 
+## Kanban endpoints return 404 but auth works
+
+Cause:
+- In some workspaces/modules, kanban endpoints are feature-gated by plan/permissions.
+- In `v0.6.1+` these are normalized with `error_code: feature_unavailable` for `/kanbans*` routes.
+
+How to verify:
+- Run `python scripts/live_contract_smoke.py`.
+- Treat `expected_feature_unavailable` as expected behavior, not MCP regression.
+- Treat plain `failed` as real contract/transport issue and investigate.
+
 ## Raw request tool not working
 
 Expected by default:

@@ -13,6 +13,7 @@
 
 - [ ] `python -m pytest -q` passes locally
 - [ ] Smoke check tested in missing-credential mode
+- [ ] Live contract smoke checked (`python scripts/live_contract_smoke.py`) and expected feature-gated 404s reviewed
 - [ ] Package install tested: `python -m pip install -e .`
 
 ## Security gates

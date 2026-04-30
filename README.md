@@ -6,6 +6,7 @@
 ## Что умеет
 
 - **149 типизированных инструментов** для работы со всем функционалом oTask API.
+- Релиз **v0.6.1**: hardening ошибок и live contract smoke для feature-gated endpoint'ов.
 - Auth, Teams, Members & Roles, Projects CRUD, Boards CRUD, Tasks, Task Timers/Intervals/Files, Task Meta (duplicate, move, archive, reminders, calendar, parent), Comments, CRM (contacts, companies, deals), CRM Funnels & Statuses CRUD, Payments & Finance, Storage, Knowledge Base, Reports, Tags CRUD, Custom Fields, Clients, Search.
 - Локальный поиск по каталогу endpoint'ов (без сети).
 - Guarded `raw_request` для нестандартных endpoint'ов.
@@ -77,6 +78,12 @@ set +a
 
 ```bash
 python scripts/smoke_otask.py
+```
+
+Для live-контрактной проверки (развести `expected feature_unavailable` и реальные сбои endpoint'ов):
+
+```bash
+python scripts/live_contract_smoke.py
 ```
 
 Ожидаемое поведение:
