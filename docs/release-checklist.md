@@ -13,7 +13,9 @@
 
 - [ ] `python -m pytest -q` passes locally
 - [ ] Smoke check tested in missing-credential mode
-- [ ] Live contract smoke checked (`python scripts/live_contract_smoke.py`) and expected feature-gated 404s reviewed
+- [ ] Live contract smoke checked (`python scripts/live_contract_smoke.py --safe --output docs/live-contract-smoke-report.json`) and expected feature-gated 404s reviewed
+  - Note: script now prints a concise human summary line and emits a JSON object report (instead of legacy bare list), including `preflight`, `checks`, `counts`, and `exit_code`.
+- [ ] CI artifacts reviewed: `docs/coverage-report.json`, `docs/coverage-report.md`, `docs/live-contract-smoke-report.json`
 - [ ] Package install tested: `python -m pip install -e .`
 
 ## Security gates
