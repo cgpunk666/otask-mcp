@@ -1,0 +1,1227 @@
+"""Project/board/report-domain MCP tools registration for oTask."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from mcp.server.fastmcp import FastMCP
+
+
+def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
+    """Register project/board/report-domain tools on the provided FastMCP instance."""
+
+    OtaskAPIError = helpers["OtaskAPIError"]
+    def _compact_collection_response(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_compact_collection_response"](*args, **kwargs)
+    def _compact_params(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_compact_params"](*args, **kwargs)
+    def _config_factory(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_config_factory"](*args, **kwargs)
+    def _do_request(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_do_request"](*args, **kwargs)
+    def _extract_items(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_extract_items"](*args, **kwargs)
+    def _extract_ws_slug_from_endpoint(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_extract_ws_slug_from_endpoint"](*args, **kwargs)
+    def _get_client(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_get_client"](*args, **kwargs)
+    def _is_missing(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_is_missing"](*args, **kwargs)
+    def _missing_ws_error(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_missing_ws_error"](*args, **kwargs)
+    def _normalize_error(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_normalize_error"](*args, **kwargs)
+    def _normalize_success(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_normalize_success"](*args, **kwargs)
+    def _resolve_ws_slug(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_resolve_ws_slug"](*args, **kwargs)
+    def _validation_error(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_validation_error"](*args, **kwargs)
+
+    # ------------------------------------------------------------------
+    # Project/board domain helper functions
+    # ------------------------------------------------------------------
+
+    def _compact_column(column: dict[str, Any]) -> dict[str, Any]:
+        """Project a board/status column into identifiers needed for task creation."""
+
+        return {
+            "id": column.get("id") or column.get("task_column_id") or column.get("board_column_id"),
+            "slug": column.get("slug"),
+            "name": column.get("name") or column.get("title"),
+            "position": column.get("position") or column.get("sort") or column.get("order"),
+        }
+
+
+    def _extract_board_columns(board: dict[str, Any]) -> list[dict[str, Any]]:
+        """Extract columns/statuses from common board payload shapes."""
+
+        columns: list[dict[str, Any]] = []
+        for key in ("columns", "task_columns", "board_columns", "statuses", "task_statuses"):
+            value = board.get(key)
+            if isinstance(value, list):
+                columns.extend(_compact_column(item) for item in value if isinstance(item, dict))
+            elif isinstance(value, dict):
+                nested_items = _extract_items(value, candidate_keys=("columns", "task_columns", "board_columns", "statuses", "items", "data"))
+                columns.extend(_compact_column(item) for item in nested_items)
+        return columns
+
+
+    def _compact_board(board: dict[str, Any]) -> dict[str, Any]:
+        """Project a raw project board into fields needed for task_create."""
+
+        return {
+            "id": board.get("id") or board.get("board_id"),
+            "slug": board.get("slug"),
+            "name": board.get("name") or board.get("title"),
+            "position": board.get("position") or board.get("sort") or board.get("order"),
+            "columns": _extract_board_columns(board),
+        }
+
+    # ------------------------------------------------------------------
+    # Project/board/report tools
+    # ------------------------------------------------------------------
+
+    @mcp_server.tool()
+    def otask_projects_list(
+        ws_slug: str | None = None,
+        status_id: int | str | None = None,
+        sort_field: str | None = None,
+        sort_type: str | None = None,
+        query: str | None = None,
+        is_regular: bool | int | str | None = None,
+        tag_ids: str | list[int] | list[str] | None = None,
+        member_ids: str | list[int] | list[str] | None = None,
+        company_ids: str | list[int] | list[str] | None = None,
+        page: int | None = None,
+        per_page: int | None = None,
+    ) -> dict[str, Any]:
+        """List projects in a workspace with optional filters."""
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/panel/projects"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        params = _compact_params(
+            {
+                "status_id": status_id,
+                "sort_field": sort_field,
+                "sort_type": sort_type,
+                "query": query,
+                "is_regular": is_regular,
+                "tag_ids": tag_ids,
+                "member_ids": member_ids,
+                "company_ids": company_ids,
+                "page": page,
+                "per_page": per_page,
+            }
+        )
+        client = _get_client(config)
+        data, err = _do_request(
+            client,
+            config,
+            method,
+            endpoint,
+            params=params,
+            ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+        )
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_get(project_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
+        """Fetch an oTask project summary by slug."""
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/summary"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_boards_list(project_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
+        """List boards for a project using the catalog-backed read-only endpoint."""
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        if err is not None:
+            # Fallback: oTask API bug — /boards returns 404 for some projects.
+            # Extract boards from the project summary instead.
+            if err.get("status_code") == 404:
+                summary_endpoint = "/api/v1/ws/{ws_slug}/projects/{project_slug}/summary".format(
+                    ws_slug=resolved_ws, project_slug=project_slug
+                )
+                proj_data, proj_err = _do_request(client, config, method, summary_endpoint)
+                if proj_err is None:
+                    proj_obj = proj_data.get("data", proj_data) if isinstance(proj_data, dict) else proj_data
+                    boards = proj_obj.get("boards", []) if isinstance(proj_obj, dict) else []
+                    result = _normalize_success(method=method, endpoint=endpoint, data={"boards": boards})
+                    result["fallback"] = True
+                    return result
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_boards_compact_list(project_slug: str, ws_slug: str | None = None, include_raw: bool = False) -> dict[str, Any]:
+        """List project boards and compact any embedded columns/statuses.
+
+        Use this before ``otask_task_create`` to discover ``board_id`` and, when
+        present in the boards payload, ``board_column_id`` without enabling raw
+        requests.
+        """
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        if err is not None:
+            # Fallback: oTask API bug — /boards returns 404 for some projects.
+            # Extract boards from the project summary instead.
+            if err.get("status_code") == 404:
+                summary_endpoint = "/api/v1/ws/{ws_slug}/projects/{project_slug}/summary".format(
+                    ws_slug=resolved_ws, project_slug=project_slug
+                )
+                proj_data, proj_err = _do_request(client, config, method, summary_endpoint)
+                if proj_err is None:
+                    proj_obj = proj_data.get("data", proj_data) if isinstance(proj_data, dict) else proj_data
+                    boards = proj_obj.get("boards", []) if isinstance(proj_obj, dict) else []
+                    items = [_compact_board(board) for board in boards]
+                    result = _compact_collection_response(method=method, endpoint=endpoint, data=proj_data, items=items, include_raw=include_raw)
+                    result["fallback"] = True
+                    return result
+            return err
+
+        items = [_compact_board(board) for board in _extract_items(data, candidate_keys=("boards", "items", "records", "data"))]
+        return _compact_collection_response(method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw)
+
+
+    @mcp_server.tool()
+    def otask_project_board_tasks_list(project_slug: str, board_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
+        """List tasks for a project board using the catalog-backed read-only endpoint."""
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug, board_slug=board_slug)
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_report_members(
+        date_from: str | None = None,
+        date_to: str | None = None,
+        member_ids: list[int | str] | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Generate a report by members for a given date range."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/reports/members"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        body = _compact_params(
+            {
+                "date_from": date_from,
+                "date_to": date_to,
+                "member_ids": member_ids,
+            }
+        )
+
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_report_projects(
+        date_from: str | None = None,
+        date_to: str | None = None,
+        project_ids: list[int | str] | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Generate a report by projects for a given date range."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/reports/projects"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        body = _compact_params(
+            {
+                "date_from": date_from,
+                "date_to": date_to,
+                "project_ids": project_ids,
+            }
+        )
+
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_report_tasks(
+        date_from: str | None = None,
+        date_to: str | None = None,
+        project_ids: list[int | str] | None = None,
+        member_ids: list[int | str] | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Generate a report by tasks for a given date range."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/reports/tasks"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        body = _compact_params(
+            {
+                "date_from": date_from,
+                "date_to": date_to,
+                "project_ids": project_ids,
+                "member_ids": member_ids,
+            }
+        )
+
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_report_subtasks(
+        task_slug: str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Generate a subtask report for a specific task."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/reports/tasks/{task_slug}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json={})
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    # ---------------------------------------------------------------------------
+    # Project CRUD tools
+    # ---------------------------------------------------------------------------
+
+
+    @mcp_server.tool()
+    def otask_project_create(
+        name: str | None = None,
+        description: str | None = None,
+        status_id: int | str | None = None,
+        member_ids: list[int] | list[str] | None = None,
+        board_id: int | str | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Create a new oTask project in a workspace."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/create"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        if _is_missing(name):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Missing required project create field(s): name",
+                missing_fields=["name"],
+            )
+
+        body = _compact_params(
+            {
+                "name": name,
+                "description": description,
+                "status_id": status_id,
+                "member_ids": member_ids,
+                "board_id": board_id,
+            }
+        )
+
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_update(
+        project_slug: str,
+        ws_slug: str | None = None,
+        name: str | None = None,
+        description: str | None = None,
+    ) -> dict[str, Any]:
+        """Update an oTask project's name and/or description."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-description"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+        body = _compact_params(
+            {
+                "name": name,
+                "description": description,
+            }
+        )
+        if not body:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Project update body must not be empty",
+            )
+
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_close(
+        project_slug: str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Close an oTask project."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/close"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json={})
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_delete(
+        project_slug: str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Delete an oTask project permanently."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/destroy"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json={})
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_statistics(
+        project_slug: str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Fetch statistics for an oTask project."""
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/statistics"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_tasks(
+        project_slug: str,
+        ws_slug: str | None = None,
+        page: int | None = None,
+        per_page: int | None = None,
+    ) -> dict[str, Any]:
+        """List tasks belonging to an oTask project."""
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/tasks"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+        params = _compact_params(
+            {
+                "page": page,
+                "per_page": per_page,
+            }
+        )
+        client = _get_client(config)
+        data, err = _do_request(
+            client,
+            config,
+            method,
+            endpoint,
+            params=params,
+            ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+        )
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_summary(
+        project_slug: str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Fetch a summary of an oTask project."""
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/summary"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_update_tags(
+        project_slug: str,
+        ws_slug: str | None = None,
+        tag_ids: list[int] | list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Update tags on an oTask project."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-tags"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+        body = _compact_params(
+            {
+                "tag_ids": tag_ids,
+            }
+        )
+
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_board_create(
+        project_slug: str,
+        name: str | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Create a new board in an oTask project."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+        if _is_missing(name):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Missing required board create field(s): name",
+                missing_fields=["name"],
+            )
+
+        body = _compact_params(
+            {
+                "name": name,
+            }
+        )
+
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_board_update(
+        project_slug: str,
+        board_slug: str,
+        ws_slug: str | None = None,
+        name: str | None = None,
+    ) -> dict[str, Any]:
+        """Update an oTask board's name."""
+
+        method = "PATCH"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(
+            ws_slug=resolved_ws, project_slug=project_slug, board_slug=board_slug
+        )
+
+        body = _compact_params(
+            {
+                "name": name,
+            }
+        )
+        if not body:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Board update body must not be empty",
+            )
+
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_board_delete(
+        project_slug: str,
+        board_slug: str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Delete an oTask board permanently."""
+
+        method = "DELETE"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(
+            ws_slug=resolved_ws, project_slug=project_slug, board_slug=board_slug
+        )
+
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_board_tasks(
+        project_slug: str,
+        board_slug: str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """List tasks on an oTask board."""
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(
+            ws_slug=resolved_ws, project_slug=project_slug, board_slug=board_slug
+        )
+
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    # ---------------------------------------------------------------------------
+    # Tags CRUD
+    # ---------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
+
+    # ---------------------------------------------------------------------------
+    # Task meta-operation tools
+    # ---------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    # ---------------------------------------------------------------------------
+    # Import / Export
+    # ---------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+    @mcp_server.tool()
+    def otask_projects_export(
+        ws_slug: str | None = None,
+        format: str | None = None,
+    ) -> dict[str, Any]:
+        """Export projects from a workspace."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/export"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        body = _compact_params({"format": format})
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body or None)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_projects_import_example(ws_slug: str | None = None) -> dict[str, Any]:
+        """Download an example CSV for project import."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/example-import"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    # ---------------------------------------------------------------------------
+    # Project Notes, Media, Applications, Payments
+    # ---------------------------------------------------------------------------
+
+
+    @mcp_server.tool()
+    def otask_project_notes(
+        project_slug: str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """List notes attached to a project."""
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_note_create(
+        project_slug: str,
+        ws_slug: str | None = None,
+        name: str | None = None,
+        text: str | None = None,
+    ) -> dict[str, Any]:
+        """Create a note in a project."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/create"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+        body = _compact_params({"name": name, "text": text})
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body or None)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_note_update(
+        project_slug: str,
+        note_slug: str,
+        ws_slug: str | None = None,
+        name: str | None = None,
+        text: str | None = None,
+    ) -> dict[str, Any]:
+        """Update a project note."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/{note_slug}/update"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug, note_slug=note_slug)
+
+        body = _compact_params({"name": name, "text": text})
+        if not body:
+            return _validation_error(method=method, endpoint=endpoint, error="Update body must not be empty")
+
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_note_delete(
+        project_slug: str,
+        note_slug: str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Delete a project note."""
+
+        method = "DELETE"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/{note_slug}/destroy"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug, note_slug=note_slug)
+
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_media(
+        project_slug: str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """List media files in a project."""
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/media"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_media_create_folder(
+        project_slug: str,
+        ws_slug: str | None = None,
+        name: str | None = None,
+        parent_id: int | str | None = None,
+    ) -> dict[str, Any]:
+        """Create a folder inside a project's media storage."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/create-folder"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+        body = _compact_params({"name": name, "parent_id": parent_id})
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body or None)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_media_destroy(
+        project_slug: str,
+        ws_slug: str | None = None,
+        media_ids: list[int | str] | None = None,
+    ) -> dict[str, Any]:
+        """Delete media items from a project."""
+
+        method = "DELETE"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/destroy"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+        body = _compact_params({"ids": media_ids} if media_ids else {})
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body or None)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_applications(
+        project_slug: str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """List applications (custom app tabs) in a project."""
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_payments(
+        project_slug: str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """List payments associated with a project."""
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/payments"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_payment_create(
+        project_slug: str,
+        ws_slug: str | None = None,
+        amount: float | int | None = None,
+        description: str | None = None,
+        date: str | None = None,
+    ) -> dict[str, Any]:
+        """Create a payment in a project."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/payments/create"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+        body = _compact_params({"amount": amount, "description": description, "date": date})
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body or None)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_update_description(
+        project_slug: str,
+        ws_slug: str | None = None,
+        description: str | None = None,
+    ) -> dict[str, Any]:
+        """Update the description of a project."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-description"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+        body = _compact_params({"description": description})
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body or None)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+    @mcp_server.tool()
+    def otask_project_update_pinned(
+        project_slug: str,
+        ws_slug: str | None = None,
+        pinned: bool | int | None = None,
+    ) -> dict[str, Any]:
+        """Pin or unpin a project."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-pinned"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+        body = _compact_params({"pinned": pinned})
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body or None)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    return {"otask_projects_list": otask_projects_list, "otask_project_get": otask_project_get, "otask_project_boards_list": otask_project_boards_list, "otask_project_boards_compact_list": otask_project_boards_compact_list, "otask_project_board_tasks_list": otask_project_board_tasks_list, "otask_report_members": otask_report_members, "otask_report_projects": otask_report_projects, "otask_report_tasks": otask_report_tasks, "otask_report_subtasks": otask_report_subtasks, "otask_project_create": otask_project_create, "otask_project_update": otask_project_update, "otask_project_close": otask_project_close, "otask_project_delete": otask_project_delete, "otask_project_statistics": otask_project_statistics, "otask_project_tasks": otask_project_tasks, "otask_project_summary": otask_project_summary, "otask_project_update_tags": otask_project_update_tags, "otask_board_create": otask_board_create, "otask_board_update": otask_board_update, "otask_board_delete": otask_board_delete, "otask_board_tasks": otask_board_tasks, "otask_projects_export": otask_projects_export, "otask_projects_import_example": otask_projects_import_example, "otask_project_notes": otask_project_notes, "otask_project_note_create": otask_project_note_create, "otask_project_note_update": otask_project_note_update, "otask_project_note_delete": otask_project_note_delete, "otask_project_media": otask_project_media, "otask_project_media_create_folder": otask_project_media_create_folder, "otask_project_media_destroy": otask_project_media_destroy, "otask_project_applications": otask_project_applications, "otask_project_payments": otask_project_payments, "otask_project_payment_create": otask_project_payment_create, "otask_project_update_description": otask_project_update_description, "otask_project_update_pinned": otask_project_update_pinned}
+
