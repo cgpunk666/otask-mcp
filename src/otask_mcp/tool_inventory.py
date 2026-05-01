@@ -1,7 +1,7 @@
 """Deterministic inventory/classification for oTask MCP tools.
 
-This module is pure-static: it parses ``server.py`` source and never performs
-network calls.
+This module is pure-static: it parses source files and never performs network
+calls.
 """
 
 from __future__ import annotations
@@ -90,11 +90,11 @@ def _is_tool_function(node: ast.FunctionDef) -> bool:
 
 
 def extract_tool_names(server_source: str) -> list[str]:
-    """Return @mcp.tool function names in source order."""
+    """Return ``@*.tool()`` function names in source order (top-level or nested)."""
 
     tree = ast.parse(server_source)
     names: list[str] = []
-    for node in tree.body:
+    for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef) and _is_tool_function(node):
             names.append(node.name)
     return names
@@ -191,6 +191,23 @@ def render_inventory_markdown(report: dict[str, Any]) -> str:
 
 
 def build_inventory_from_server_path(server_path: Path) -> dict[str, Any]:
-    source = server_path.read_text(encoding="utf-8")
-    tool_names = extract_tool_names(source)
-    return build_inventory(tool_names)
+    """Build inventory by scanning server.py plus modular tool files.
+
+    Split-wave compatibility: during migration from a monolithic server.py to
+    ``src/otask_mcp/tools/*.py``, this keeps inventory totals stable and
+    deterministic.
+    """
+
+    source_paths: list[Path] = [server_path]
+    tools_dir = server_path.parent / "tools"
+    if tools_dir.is_dir():
+        source_paths.extend(sorted(path for path in tools_dir.glob("*.py") if path.name != "__init__.py"))
+
+    tool_names: list[str] = []
+    for path in source_paths:
+        source = path.read_text(encoding="utf-8")
+        tool_names.extend(extract_tool_names(source))
+
+    report = build_inventory(tool_names)
+    report["meta"]["source"] = [str(path) for path in source_paths]
+    return report
