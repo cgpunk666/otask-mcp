@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 import httpx
@@ -13,6 +14,98 @@ from .endpoints import search_endpoints
 from .structured_logging import ensure_correlation_id, log_tool_event
 
 mcp = FastMCP("otask")
+
+
+_TOOL_PROFILE_PREFIXES: dict[str, tuple[str, ...]] = {
+    "full": ("otask_",),
+    "tasks-only": (
+        "otask_task_",
+        "otask_tasks_",
+        "otask_kanban_",
+        "otask_comment_",
+        "otask_comments_",
+        "otask_custom_field_",
+        "otask_custom_fields_",
+        "otask_tag_",
+        "otask_task_column_",
+        "otask_task_columns",
+    ),
+    "crm-only": ("otask_crm_",),
+    "projects-only": (
+        "otask_project_",
+        "otask_projects_",
+        "otask_board_",
+        "otask_report_",
+    ),
+}
+
+
+def _parse_csv_env_list(raw: str | None) -> set[str]:
+    """Parse comma-separated env var values into a normalized tool-name set."""
+
+    if not raw:
+        return set()
+    return {part.strip() for part in raw.split(",") if part.strip()}
+
+
+def _matches_any_prefix(name: str, prefixes: tuple[str, ...]) -> bool:
+    """Return True if tool name begins with any configured prefix."""
+
+    return any(name.startswith(prefix) for prefix in prefixes)
+
+
+def _resolve_tool_profile_selection(
+    *,
+    available_tool_names: set[str],
+    profile_name: str,
+    include_names: set[str] | None = None,
+    exclude_names: set[str] | None = None,
+) -> set[str]:
+    """Resolve final tool-name allow-list from profile + include/exclude overrides."""
+
+    prefixes = _TOOL_PROFILE_PREFIXES.get(profile_name)
+    if prefixes is None:
+        allowed = ", ".join(sorted(_TOOL_PROFILE_PREFIXES))
+        raise ValueError(
+            f"Unknown OTASK_TOOL_PROFILE '{profile_name}'. Allowed values: {allowed}"
+        )
+
+    selected = {name for name in available_tool_names if _matches_any_prefix(name, prefixes)}
+    if include_names:
+        selected |= include_names & available_tool_names
+    if exclude_names:
+        selected -= exclude_names
+    return selected
+
+
+def apply_tool_profile(
+    mcp_server: FastMCP | None = None,
+    *,
+    profile_name: str | None = None,
+    include_names: set[str] | None = None,
+    exclude_names: set[str] | None = None,
+) -> set[str]:
+    """Filter the FastMCP tool registry in-place before server startup.
+
+    Profile membership is prefix-based via ``_TOOL_PROFILE_PREFIXES``.
+    """
+
+    server = mcp_server or mcp
+    profile_raw = profile_name if profile_name is not None else os.getenv("OTASK_TOOL_PROFILE")
+    resolved_profile_name = (profile_raw or "full").strip() or "full"
+    resolved_include = include_names or _parse_csv_env_list(os.getenv("OTASK_TOOL_INCLUDE"))
+    resolved_exclude = exclude_names or _parse_csv_env_list(os.getenv("OTASK_TOOL_EXCLUDE"))
+
+    tool_names = set(server._tool_manager._tools.keys())
+    keep_names = _resolve_tool_profile_selection(
+        available_tool_names=tool_names,
+        profile_name=resolved_profile_name,
+        include_names=resolved_include,
+        exclude_names=resolved_exclude,
+    )
+    for tool_name in tool_names - keep_names:
+        server.remove_tool(tool_name)
+    return keep_names
 
 
 def _config_factory() -> OtaskConfig:
@@ -5060,4 +5153,5 @@ def otask_endpoint_search(query: str, section: str | None = None, limit: int = 2
 
 def main() -> None:
     """Run the MCP server using stdio transport."""
+    apply_tool_profile(mcp)
     mcp.run()
