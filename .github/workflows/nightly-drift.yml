@@ -1,0 +1,124 @@
+name: Nightly Drift
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+jobs:
+  drift-check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .[dev]
+
+      - name: Capture baseline artifacts
+        shell: bash
+        run: |
+          mkdir -p .nightly-baseline
+          for f in \
+            docs/coverage-report.json \
+            docs/observability-report.json \
+            docs/live-contract-smoke-report.json \
+            docs/slo-evaluation-report.json \
+            docs/release-preflight-report.json
+          do
+            if [[ -f "$f" ]]; then
+              cp "$f" ".nightly-baseline/$(basename "$f")"
+            fi
+          done
+
+      - name: Run nightly drift pipeline
+        shell: bash
+        env:
+          OTASK_USER: ${{ secrets.OTASK_USER }}
+          OTASK_PASSWORD: ${{ secrets.OTASK_PASSWORD }}
+          OTASK_DEFAULT_WS_SLUG: ${{ secrets.OTASK_DEFAULT_WS_SLUG }}
+          OTASK_WS_SLUG: ${{ secrets.OTASK_WS_SLUG }}
+        run: |
+          set +e
+
+          python scripts/generate_coverage_report.py
+          rc_coverage=$?
+
+          python scripts/generate_observability_report.py
+          rc_observability=$?
+
+          if [[ -n "${OTASK_USER:-}" && -n "${OTASK_PASSWORD:-}" && ( -n "${OTASK_DEFAULT_WS_SLUG:-}" || -n "${OTASK_WS_SLUG:-}" ) ]]; then
+            python scripts/live_contract_smoke.py --output docs/live-contract-smoke-report.json
+            rc_live_smoke=$?
+            smoke_mode="full"
+          else
+            python scripts/live_contract_smoke.py --safe --output docs/live-contract-smoke-report.json
+            rc_live_smoke=$?
+            smoke_mode="safe"
+          fi
+
+          python scripts/evaluate_slo_policy.py
+          rc_slo=$?
+
+          python scripts/release_preflight.py --allow-dirty-git --output docs/release-preflight-report.json
+          rc_preflight=$?
+
+          python scripts/generate_drift_summary.py \
+            --baseline-dir .nightly-baseline \
+            --output-json docs/nightly-drift-summary.json \
+            --output-md docs/nightly-drift-summary.md
+          rc_drift=$?
+
+          echo "smoke_mode=${smoke_mode}" >> "$GITHUB_ENV"
+          echo "rc_coverage=${rc_coverage}" >> "$GITHUB_ENV"
+          echo "rc_observability=${rc_observability}" >> "$GITHUB_ENV"
+          echo "rc_live_smoke=${rc_live_smoke}" >> "$GITHUB_ENV"
+          echo "rc_slo=${rc_slo}" >> "$GITHUB_ENV"
+          echo "rc_preflight=${rc_preflight}" >> "$GITHUB_ENV"
+          echo "rc_drift=${rc_drift}" >> "$GITHUB_ENV"
+
+          if [[ $rc_coverage -ne 0 || $rc_observability -ne 0 || $rc_live_smoke -ne 0 || $rc_slo -ne 0 || $rc_preflight -ne 0 || $rc_drift -ne 0 ]]; then
+            exit 1
+          fi
+
+      - name: Upload nightly drift artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-drift-${{ github.run_id }}
+          path: |
+            docs/coverage-report.json
+            docs/coverage-report.md
+            docs/observability-report.json
+            docs/observability-report.md
+            docs/live-contract-smoke-report.json
+            docs/slo-evaluation-report.json
+            docs/release-preflight-report.json
+            docs/nightly-drift-summary.json
+            docs/nightly-drift-summary.md
+          if-no-files-found: error
+
+      - name: Print run summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Nightly drift pipeline"
+            echo ""
+            echo "- smoke_mode: ${smoke_mode:-unknown}"
+            echo "- generate_coverage_report: ${rc_coverage:-na}"
+            echo "- generate_observability_report: ${rc_observability:-na}"
+            echo "- live_contract_smoke: ${rc_live_smoke:-na}"
+            echo "- evaluate_slo_policy: ${rc_slo:-na}"
+            echo "- release_preflight: ${rc_preflight:-na}"
+            echo "- generate_drift_summary: ${rc_drift:-na}"
+          } >> "$GITHUB_STEP_SUMMARY"

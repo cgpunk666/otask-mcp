@@ -256,7 +256,8 @@ hermes mcp test otask
 - GitHub Actions:
   - `.github/workflows/ci.yml` (pytest + wheel build)
   - `.github/workflows/quality.yml` (ruff + mypy + pytest + coverage + observability + live smoke + SLO gate)
-  - quality workflow публикует CI-артефакты:
+  - `.github/workflows/nightly-drift.yml` (nightly drift checks for artifacts/SLO/preflight with safe-vs-full live smoke mode)
+  - quality/nightly workflows публикуют CI-артефакты:
     - `docs/coverage-report.json`
     - `docs/coverage-report.md`
     - `docs/observability-report.json`
@@ -264,10 +265,21 @@ hermes mcp test otask
     - `docs/live-contract-smoke-report.json`
     - `docs/slo-evaluation-report.json`
     - `docs/release-preflight-report.json`
+    - `docs/release-tag-report.json`
+    - `docs/ci-regression-history.jsonl`
+    - `docs/regression-trend-dashboard.json`
+    - `docs/regression-trend-dashboard.md`
 - SLO policy gate:
   - Policy file: `config/slo-policy.json`
   - Local run: `python scripts/evaluate_slo_policy.py`
   - CI fails when policy thresholds are violated.
+- Regression trend dashboard:
+  - Local run: `python scripts/generate_regression_trend_dashboard.py`
+  - Optional history source: `--history docs/ci-regression-history.jsonl` (or a directory of JSON snapshots)
+  - If history is empty, baseline is auto-seeded from `docs/observability-report.json` + `docs/live-contract-smoke-report.json`.
+  - Outputs:
+    - `docs/regression-trend-dashboard.json` (machine-readable)
+    - `docs/regression-trend-dashboard.md` (human-readable)
 - Локальные проверки:
 
 ```bash

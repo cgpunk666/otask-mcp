@@ -1,0 +1,98 @@
+{
+  "generated_at": "2026-05-20T23:39:24.974531+00:00",
+  "ok": true,
+  "artifacts": {
+    "coverage": {
+      "path": "docs/coverage-report.json",
+      "exists": true,
+      "changed_vs_baseline": null,
+      "current_sha256": "f96ee82c366735f8021b0fdcd168bbb158700d4ad5391451a25efe91e5ccace0",
+      "baseline_sha256": null
+    },
+    "observability": {
+      "path": "docs/observability-report.json",
+      "exists": true,
+      "changed_vs_baseline": null,
+      "current_sha256": "c16cd1c12c952780b61a77214a62979ae4d1c78ab710de327a95a4600f58e2ae",
+      "baseline_sha256": null
+    },
+    "live_smoke": {
+      "path": "docs/live-contract-smoke-report.json",
+      "exists": true,
+      "changed_vs_baseline": null,
+      "current_sha256": "e9ad0636264b10aaad57f1d331232df3e6bb3833ab0a31633ba6948d278c4a56",
+      "baseline_sha256": null
+    },
+    "slo": {
+      "path": "docs/slo-evaluation-report.json",
+      "exists": true,
+      "changed_vs_baseline": null,
+      "current_sha256": "492c7d3bce614cb22bb1ef24ea623ee8d3e8c66b3253ab7bed076d87d9514c57",
+      "baseline_sha256": null
+    },
+    "release_preflight": {
+      "path": "docs/release-preflight-report.json",
+      "exists": true,
+      "changed_vs_baseline": null,
+      "current_sha256": "1344937d4ad74e4bf3f1e72372145edb101e5352369404c9edcf2e7a2bcdce13",
+      "baseline_sha256": null
+    }
+  },
+  "metrics": {
+    "coverage": {
+      "coverage_ratio": 0.5583333333333333,
+      "typed_coverage_ratio": 0.959731543624161,
+      "endpoints_total": 240,
+      "uncovered": 0
+    },
+    "observability": {
+      "events": 4,
+      "failure": 0,
+      "p95_latency_ms": 144
+    },
+    "live_smoke": {
+      "pass": 0,
+      "expected_feature_unavailable": 0,
+      "fail": 0,
+      "exit_code": 0
+    },
+    "slo": {
+      "pass": true,
+      "exit_code": 0,
+      "checks": [
+        {
+          "name": "failure_rate",
+          "ok": true,
+          "actual": 0.0,
+          "threshold": 0.05,
+          "detail": "failure=0, events=4"
+        },
+        {
+          "name": "p95_latency_ms",
+          "ok": true,
+          "actual": 144,
+          "threshold": 500,
+          "detail": "from observability-report.latency.p95_ms"
+        },
+        {
+          "name": "expected_feature_unavailable",
+          "ok": true,
+          "actual": 0,
+          "threshold": 3,
+          "detail": "from live-contract-smoke-report.counts.expected_feature_unavailable"
+        }
+      ]
+    },
+    "release_preflight": {
+      "ok": true,
+      "exit_code": 0,
+      "counts": {
+        "total": 4,
+        "failed": 0,
+        "warnings": 0,
+        "passed": 4
+      }
+    }
+  },
+  "violations": []
+}

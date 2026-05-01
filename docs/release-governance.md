@@ -5,6 +5,15 @@ This repository includes an automated release preflight:
 - Script: `scripts/release_preflight.py`
 - Core logic: `src/otask_mcp/release_governance.py`
 - Machine report: `docs/release-preflight-report.json` (default output)
+- Nightly drift summary reports: `docs/nightly-drift-summary.json` and `docs/nightly-drift-summary.md`
+- Regression trend dashboard reports: `docs/regression-trend-dashboard.json` and `docs/regression-trend-dashboard.md`
+- History ledger: `docs/ci-regression-history.jsonl`
+
+And release tagging automation:
+
+- Script: `scripts/release_tag.py`
+- Core logic: `src/otask_mcp/release_tagging.py`
+- Machine report: `docs/release-tag-report.json` (default output)
 
 ## What it validates
 
@@ -62,6 +71,61 @@ Custom JSON output path:
 
 ```bash
 python scripts/release_preflight.py --output /tmp/release-preflight.json
+```
+
+## Regression trend dashboard usage
+
+Generate/refresh trend dashboard from history:
+
+```bash
+python scripts/generate_regression_trend_dashboard.py
+```
+
+Use a custom history source (jsonl file or directory with JSON snapshots):
+
+```bash
+python scripts/generate_regression_trend_dashboard.py --history /path/to/history.jsonl
+```
+
+When history is empty, the script seeds a baseline snapshot from current CI artifacts:
+
+- `docs/observability-report.json`
+- `docs/live-contract-smoke-report.json`
+
+## Release tagging usage (safe by default)
+
+Dry-run validation (default, no side effects):
+
+```bash
+python scripts/release_tag.py
+```
+
+Apply mode (creates annotated tag only when checks pass):
+
+```bash
+python scripts/release_tag.py --apply
+```
+
+Override tag name explicitly (must still match version-derived expectation):
+
+```bash
+python scripts/release_tag.py --tag v0.6.1
+```
+
+Checks performed:
+
+- Derive expected tag from `project.version` as `vX.Y.Z`
+- Validate `pyproject.toml` version matches `src/otask_mcp/__init__.py`
+- Validate `CHANGELOG.md` includes `## [X.Y.Z] - YYYY-MM-DD`
+- Validate chosen tag matches derived expected tag
+- Validate existing tag safety:
+  - if tag already exists on `HEAD` -> no-op success
+  - if tag already exists on another commit -> fail (safe)
+
+Custom report path:
+
+```bash
+python scripts/release_tag.py --output /tmp/release-tag-report.json
 ```
 
 ## JSON output contract (stable keys)
