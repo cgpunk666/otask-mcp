@@ -14,6 +14,8 @@ from .endpoints import search_endpoints
 from .structured_logging import ensure_correlation_id, log_tool_event
 from .tools.clients import register_clients_tools
 from .tools.crm import register_crm_tools
+from .tools.articles import register_articles_tools
+from .tools.accounts import register_accounts_tools
 from .tools.members import register_members_tools
 from .tools.finance import register_finance_tools
 from .tools.storage import register_storage_tools
@@ -640,13 +642,6 @@ def otask_auth_status() -> dict[str, Any]:
     return _normalize_success(method=method, endpoint=endpoint, data=status)
 
 @mcp.tool()
-def otask_teams_list() -> dict[str, Any]:
-    """List oTask teams available to the authenticated user."""
-
-    endpoint = "/api/v1/teams"
-    return _get_json("GET", endpoint)
-
-@mcp.tool()
 def otask_global_search(query: str, ws_slug: str | None = None) -> dict[str, Any]:
     """Search globally inside an oTask workspace."""
 
@@ -677,215 +672,12 @@ def otask_global_search(query: str, ws_slug: str | None = None) -> dict[str, Any
 # ---------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------
-# Knowledge Base tools
-# ---------------------------------------------------------------------------
-
-@mcp.tool()
-def otask_articles_list(ws_slug: str | None = None) -> dict[str, Any]:
-    """List knowledge base articles in a workspace."""
-
-    method = "GET"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/articles"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws)
-    client = _get_client(config)
-    data, err = _do_request(client, config, method, endpoint)
-    if err is not None:
-        return err
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-# ---------------------------------------------------------------------------
 # Reports tools
 # ---------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------
-# Knowledge Base write tools
-# ---------------------------------------------------------------------------
-
-@mcp.tool()
-def otask_article_get(
-    article_slug: str,
-    ws_slug: str | None = None,
-) -> dict[str, Any]:
-    """Fetch a single knowledge base article by slug."""
-
-    method = "GET"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/articles/{article_slug}"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws, article_slug=article_slug)
-    client = _get_client(config)
-    data, err = _do_request(client, config, method, endpoint)
-    if err is not None:
-        return err
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-@mcp.tool()
-def otask_article_create(
-    name: str | None = None,
-    content: str | None = None,
-    parent_id: int | str | None = None,
-    ws_slug: str | None = None,
-) -> dict[str, Any]:
-    """Create a knowledge base article. Only ``name`` is required."""
-
-    method = "POST"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/articles"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws)
-
-    if _is_missing(name):
-        return _validation_error(
-            method=method,
-            endpoint=endpoint,
-            error="Missing required article create field(s): name",
-            missing_fields=["name"],
-        )
-
-    body = _compact_params(
-        {
-            "name": name,
-            "content": content,
-            "parent_id": parent_id,
-        }
-    )
-
-    client = _get_client(config)
-    try:
-        data = client.request(method, endpoint, json=body)
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-@mcp.tool()
-def otask_article_update(
-    article_slug: str,
-    ws_slug: str | None = None,
-    name: str | None = None,
-    content: str | None = None,
-) -> dict[str, Any]:
-    """Update a knowledge base article by slug. At least one of ``name`` or ``content`` is required."""
-
-    method = "POST"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/articles/{article_slug}/update"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws, article_slug=article_slug)
-    body = _compact_params(
-        {
-            "name": name,
-            "content": content,
-        }
-    )
-    if not body:
-        return _validation_error(method=method, endpoint=endpoint, error="Article update body must not be empty")
-
-    client = _get_client(config)
-    try:
-        data = client.request(method, endpoint, json=body)
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-@mcp.tool()
-def otask_article_delete(
-    article_slug: str,
-    ws_slug: str | None = None,
-) -> dict[str, Any]:
-    """Delete a knowledge base article by slug."""
-
-    method = "DELETE"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/articles/{article_slug}/delete"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws, article_slug=article_slug)
-
-    client = _get_client(config)
-    try:
-        data = client.request(method, endpoint)
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-# ---------------------------------------------------------------------------
 # Team/Workspace tools
 # ---------------------------------------------------------------------------
-
-@mcp.tool()
-def otask_roles_list(
-    ws_slug: str | None = None,
-) -> dict[str, Any]:
-    """List roles in a workspace."""
-
-    method = "GET"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/roles"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws)
-    client = _get_client(config)
-    data, err = _do_request(client, config, method, endpoint)
-    if err is not None:
-        return err
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-@mcp.tool()
-def otask_role_create(
-    name: str,
-    ws_slug: str | None = None,
-    permissions: list[str] | None = None,
-) -> dict[str, Any]:
-    """Create a new role in a workspace."""
-
-    method = "POST"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/roles/create"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws)
-    if _is_missing(name):
-        return _validation_error(method=method, endpoint=endpoint, error="name is required", missing_fields=["name"])
-    body = _compact_params({"name": name, "permissions": permissions})
-
-    client = _get_client(config)
-    try:
-        data = client.request(method, endpoint, json=body)
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-@mcp.tool()
-def otask_workspace_statistics(
-    ws_slug: str | None = None,
-) -> dict[str, Any]:
-    """Get workspace statistics."""
-
-    method = "GET"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/statistics"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws)
-    client = _get_client(config)
-    data, err = _do_request(client, config, method, endpoint)
-    if err is not None:
-        return err
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 # ---------------------------------------------------------------------------
 # Board CRUD tools
@@ -902,61 +694,6 @@ def otask_workspace_statistics(
 # ---------------------------------------------------------------------------
 # Users & Members
 # ---------------------------------------------------------------------------
-
-@mcp.tool()
-def otask_user_get() -> dict[str, Any]:
-    """Get current authenticated user profile."""
-
-    method = "GET"
-    config = _config_factory()
-    endpoint = "/api/v1/users"
-
-    client = _get_client(config)
-    try:
-        data = client.request(method, endpoint)
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-@mcp.tool()
-def otask_user_update_settings(
-    settings: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Update current user settings (notification preferences, etc)."""
-
-    method = "POST"
-    config = _config_factory()
-    endpoint = "/api/v1/users/update-settings"
-
-    body = _compact_params(settings or {})
-    client = _get_client(config)
-    try:
-        data = client.request(method, endpoint, json=body or None)
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-@mcp.tool()
-def otask_user_update(
-    name: str | None = None,
-    email: str | None = None,
-) -> dict[str, Any]:
-    """Update current user profile (name, email)."""
-
-    method = "POST"
-    config = _config_factory()
-    endpoint = "/api/v1/users/update"
-
-    body = _compact_params({"name": name, "email": email})
-    if not body:
-        return _validation_error(method=method, endpoint=endpoint, error="Update body must not be empty")
-
-    client = _get_client(config)
-    try:
-        data = client.request(method, endpoint, json=body)
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 @mcp.tool()
 def otask_raw_request(
@@ -1020,6 +757,10 @@ globals().update(_CRM_TOOL_EXPORTS)
 
 _PROJECTS_TOOL_EXPORTS = register_projects_tools(mcp, helpers=globals())
 globals().update(_PROJECTS_TOOL_EXPORTS)
+_ARTICLES_TOOL_EXPORTS = register_articles_tools(mcp, helpers=globals())
+globals().update(_ARTICLES_TOOL_EXPORTS)
+_ACCOUNTS_TOOL_EXPORTS = register_accounts_tools(mcp, helpers=globals())
+globals().update(_ACCOUNTS_TOOL_EXPORTS)
 _CLIENTS_TOOL_EXPORTS = register_clients_tools(mcp, helpers=globals())
 globals().update(_CLIENTS_TOOL_EXPORTS)
 _MEMBERS_TOOL_EXPORTS = register_members_tools(mcp, helpers=globals())
