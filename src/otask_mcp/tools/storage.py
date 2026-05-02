@@ -1,0 +1,251 @@
+"""Autonomous extraction - storage domain tools."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from mcp.server.fastmcp import FastMCP
+
+
+def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
+    """Register storage tools on the provided FastMCP instance."""
+
+    OtaskAPIError = helpers["OtaskAPIError"]
+
+    def _config_factory(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_config_factory"](*args, **kwargs)
+
+    def _do_request(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_do_request"](*args, **kwargs)
+
+    def _get_client(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_get_client"](*args, **kwargs)
+
+    def _is_missing(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_is_missing"](*args, **kwargs)
+
+    def _missing_ws_error(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_missing_ws_error"](*args, **kwargs)
+
+    def _normalize_error(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_normalize_error"](*args, **kwargs)
+
+    def _normalize_success(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_normalize_success"](*args, **kwargs)
+
+    def _resolve_ws_slug(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_resolve_ws_slug"](*args, **kwargs)
+
+    def _validation_error(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_validation_error"](*args, **kwargs)
+
+    @mcp_server.tool()
+    def otask_storage_browse(
+        ws_slug: str | None = None,
+        folder_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Browse storage (root listing or a specific folder's contents)."""
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        if folder_slug:
+            endpoint_template = "/api/v1/ws/{ws_slug}/storages/{folder_slug}"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, folder_slug=folder_slug)
+        else:
+            endpoint_template = "/api/v1/ws/{ws_slug}/storages"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool()
+    def otask_storage_create_folder(
+        name: str | None = None,
+        ws_slug: str | None = None,
+        parent_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Create a folder in storage."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/storages/media/create-folder"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        if _is_missing(name):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Missing required storage folder create field(s): name",
+                missing_fields=["name"],
+            )
+
+        body: dict[str, Any] = {"name": name}
+        if parent_slug is not None:
+            body["parent_id"] = parent_slug
+
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool()
+    def otask_storage_upload(
+        file_path: str | None = None,
+        ws_slug: str | None = None,
+        folder_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Upload a file to storage from a local path."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        if folder_slug:
+            endpoint_template = "/api/v1/ws/{ws_slug}/storages/{folder_slug}/upload"
+        else:
+            endpoint_template = "/api/v1/ws/{ws_slug}/storages/media/upload"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        if folder_slug:
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, folder_slug=folder_slug)
+        else:
+            endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        if _is_missing(file_path):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Missing required storage upload field(s): file_path",
+                missing_fields=["file_path"],
+            )
+
+        # Read file from local filesystem
+        import os
+
+        assert file_path is not None  # guaranteed by _is_missing check above
+        expanded_path = os.path.expanduser(file_path)
+        if not os.path.isfile(expanded_path):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error=f"File not found: {file_path}",
+            )
+
+        filename = os.path.basename(expanded_path)
+        with open(expanded_path, "rb") as fobj:
+            file_bytes = fobj.read()
+
+        files = {"file": (filename, file_bytes)}
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, files=files)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool()
+    def otask_storage_download(
+        media_slug: str | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Download a file from storage (returns download URL or file data)."""
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/storages/media/{media_slug}/download"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        if _is_missing(media_slug):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint_template.format(ws_slug=resolved_ws, media_slug=""),
+                error="Missing required storage download field(s): media_slug",
+                missing_fields=["media_slug"],
+            )
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, media_slug=media_slug)
+
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool()
+    def otask_storage_rename(
+        media_slug: str | None = None,
+        new_name: str | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Rename a file or folder in storage."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/storages/media/{media_slug}/editname"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+
+        # Validate before formatting endpoint to avoid KeyError on media_slug
+        missing: list[str] = []
+        if _is_missing(media_slug):
+            missing.append("media_slug")
+        if _is_missing(new_name):
+            missing.append("new_name")
+        if missing:
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, media_slug=media_slug or "")
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error=f"Missing required storage rename field(s): {', '.join(missing)}",
+                missing_fields=missing,
+            )
+
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, media_slug=media_slug)
+        body = {"name": new_name}
+
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool()
+    def otask_storage_delete(
+        media_ids: list[int] | list[str] | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Delete files/folders from storage (batch)."""
+
+        method = "DELETE"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/storages/media/destroy"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        if not media_ids:
+            return _validation_error(method=method, endpoint=endpoint, error="media_ids must not be empty")
+
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json={"ids": media_ids})
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    return {"otask_storage_browse": otask_storage_browse, "otask_storage_create_folder": otask_storage_create_folder, "otask_storage_upload": otask_storage_upload, "otask_storage_download": otask_storage_download, "otask_storage_rename": otask_storage_rename, "otask_storage_delete": otask_storage_delete}
