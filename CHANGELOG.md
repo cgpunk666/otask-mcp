@@ -7,7 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- No unreleased changes yet.
+### Changed
+- Завершена модульная декомпозиция server-монолита: `src/otask_mcp/server.py` теперь orchestration-layer, доменные инструменты разнесены по `src/otask_mcp/tools/*.py` (`tasks`, `crm`, `projects`, `clients`, `members`, `finance`, `storage`, `articles`, `accounts`, `misc`).
+- Сохранена обратная совместимость и стабильный публичный tool-контракт: `Total tools = 149`.
+- Актуализирована документация по архитектуре и статусу модульной декомпозиции (`README.md`, `docs/server-modularization-plan.md`).
+
+### Quality
+- Проверено quality gates после декомпозиции: `pytest`, `ruff`, `mypy` — green.
+- Выполнен release dry-run (`python -m build`, `python -m twine check dist/*`) без публикации.
 
 ## [0.6.1] - 2026-05-21
 
