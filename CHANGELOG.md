@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- No unreleased changes yet.
+
+## [0.6.2] - 2026-05-21
+
 ### Changed
 - Завершена модульная декомпозиция server-монолита: `src/otask_mcp/server.py` теперь orchestration-layer, доменные инструменты разнесены по `src/otask_mcp/tools/*.py` (`tasks`, `crm`, `projects`, `clients`, `members`, `finance`, `storage`, `articles`, `accounts`, `misc`).
 - Сохранена обратная совместимость и стабильный публичный tool-контракт: `Total tools = 149`.
