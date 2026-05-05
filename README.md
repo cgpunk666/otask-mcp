@@ -61,8 +61,24 @@ cp .env.example .env
   - `OTASK_PASSWORD`
 - Опциональные:
   - `OTASK_BASE_URL` (дефолт `https://api.otask.ru`)
-  - `OTASK_DEFAULT_WS_SLUG`
+  - `OTASK_DEFAULT_WS_SLUG` (рекомендуется — дефолтный workspace для вызовов без `ws_slug`)
   - `OTASK_TIMEOUT` (дефолт `30`)
+
+### Дефолтный workspace (`OTASK_DEFAULT_WS_SLUG`)
+
+Если прописать `OTASK_DEFAULT_WS_SLUG`, инструменты workspace-уровня можно вызывать без явного `ws_slug` в каждом запросе.
+
+Пример в `.env`:
+
+```bash
+OTASK_DEFAULT_WS_SLUG=your-workspace-slug
+```
+
+Поведение:
+- Если `ws_slug` передан в аргументах инструмента — используется он.
+- Если `ws_slug` не передан — используется `OTASK_DEFAULT_WS_SLUG`.
+- Если не задано ни то, ни другое — вернётся безопасная ошибка:
+  `ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured`.
   - `OTASK_ENABLE_RAW_REQUEST` (дефолт `0`)
   - `OTASK_TOOL_PROFILE` (дефолт `full`; варианты: `full`, `tasks-only`, `crm-only`, `projects-only`)
   - `OTASK_TOOL_INCLUDE` (опционально, CSV-список имён tools для принудительного добавления)
