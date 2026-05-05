@@ -269,6 +269,24 @@ def test_project_board_tasks_list_uses_catalog_endpoint(fake_setup: dict[str, An
     assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/main/projects/proj-1/boards/kanban", "params": None}
 
 
+def test_project_board_tasks_list_can_return_compact_filtered_items(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "data": {
+            "tasks": [
+                {"id": 1, "slug": "a", "name": "A", "performers": [{"id": 10977, "full_name": "Andrey"}]},
+                {"id": 2, "slug": "b", "name": "B", "performers": [{"id": 55, "full_name": "Other"}]},
+            ]
+        }
+    }
+
+    result = server.otask_project_board_tasks_list("proj-1", "kanban", performer=10977, strict_performer=True)
+
+    assert result["ok"] is True
+    assert result["data"]["count"] == 1
+    assert [x["slug"] for x in result["data"]["items"]] == ["a"]
+    assert result["filters"] == {"performer": 10977, "strict_performer": True}
+
+
 def test_tasks_list_uses_expected_filters(fake_setup: dict[str, Any]) -> None:
     result = server.otask_tasks_list(
         project="proj-1",
@@ -367,6 +385,80 @@ def test_tasks_compact_list_can_include_raw_response(fake_setup: dict[str, Any])
     assert result["data"]["items"][0]["title"] == "Raw task"
     assert result["data"]["raw"] == fake_setup["response"]
     assert result["data"]["meta"] == {"links": {"next": None}}
+
+
+def test_tasks_compact_list_strict_performer_filters_out_non_assignee(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "data": {
+            "tasks": [
+                {"id": 1, "slug": "a", "name": "Mine", "performers": [{"id": 10977, "full_name": "Andrey"}]},
+                {"id": 2, "slug": "b", "name": "Not mine", "performers": [{"id": 101, "full_name": "Other"}]},
+            ]
+        }
+    }
+
+    result = server.otask_tasks_compact_list(performer=10977, strict_performer=True)
+
+    assert result["ok"] is True
+    assert result["data"]["count"] == 1
+    assert [x["slug"] for x in result["data"]["items"]] == ["a"]
+
+
+def test_tasks_compact_list_auto_paginates_with_max_pages(monkeypatch: pytest.MonkeyPatch) -> None:
+    pages = {
+        1: {"data": {"tasks": [{"id": 1, "slug": "p1"}, {"id": 2, "slug": "p1-2"}]}},
+        2: {"data": {"tasks": [{"id": 3, "slug": "p2"}]}},
+    }
+
+    class PagingClient:
+        def __init__(self, *args, **kwargs):
+            self.calls = []
+
+        def request(self, method: str, path: str, params=None, json=None):
+            self.calls.append({"method": method, "path": path, "params": params, "json": json})
+            page = int((params or {}).get("page", 1))
+            return pages.get(page, {"data": {"tasks": []}})
+
+    monkeypatch.setattr(server, "OtaskClient", PagingClient)
+    monkeypatch.setenv("OTASK_DEFAULT_WS_SLUG", "main")
+
+    result = server.otask_tasks_compact_list(page=1, per_page=2, max_pages=3)
+
+    assert result["ok"] is True
+    assert [x["slug"] for x in result["data"]["items"]] == ["p1", "p1-2", "p2"]
+    assert result["data"]["pagination"]["fetched_pages"] == 2
+    assert result["data"]["pagination"]["requested_max_pages"] == 3
+
+
+def test_tasks_compact_list_enriches_column_and_status_from_alternate_fields(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "data": {
+            "tasks": [
+                {
+                    "id": 1,
+                    "slug": "t-1",
+                    "name": "Task",
+                    "board_status": {"id": 9, "name": "В работе"},
+                    "column_name": "Review",
+                    "performers": [{"id": 10977, "full_name": "Andrey"}],
+                }
+            ]
+        }
+    }
+
+    result = server.otask_tasks_compact_list()
+
+    item = result["data"]["items"][0]
+    assert item["status"] == {"id": 9, "name": "В работе"}
+    assert item["column"] == {"id": None, "name": "Review"}
+
+
+def test_tasks_compact_list_validates_max_pages(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_tasks_compact_list(max_pages=0)
+
+    assert result["ok"] is False
+    assert result["error"] == "max_pages must be >= 1"
+    assert result["field"] == "max_pages"
 
 
 def test_crm_funnels_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:

@@ -59,6 +59,8 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     def _validation_error(*args: Any, **kwargs: Any) -> Any:
         return helpers["_validation_error"](*args, **kwargs)
 
+    board_column_cache: dict[tuple[str, str], int | str] = {}
+
     @mcp_server.tool()
     def otask_tasks_list(
         ws_slug: str | None = None,
@@ -138,14 +140,18 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         created_at_from: str | None = None,
         created_at_to: str | None = None,
         include_raw: bool = False,
+        strict_performer: bool = False,
+        max_pages: int | None = None,
     ) -> dict[str, Any]:
         """List tasks with server-side filters and return lightweight task records.
-    
-        ``date_from`` and ``date_to`` map to oTask deadline filters
-        ``end_at_from`` and ``end_at_to`` to avoid forcing agents to parse large raw
-        JSON payloads locally.
+
+        ``date_from`` and ``date_to`` map to oTask deadline filters.
+
+        Optional optimizations:
+        - ``strict_performer=True``: keep only tasks where ``performer`` is in task performers.
+        - ``max_pages``: auto-fetch several pages in one tool call and merge results.
         """
-    
+
         method = "GET"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
@@ -153,9 +159,9 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
-        params = _compact_params(
+
+        base_params = _compact_params(
             {
-                "page": page,
                 "per_page": per_page,
                 "separate_subtasks": separate_subtasks,
                 "project": project,
@@ -172,29 +178,93 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 "created_at_to": created_at_to,
             }
         )
-    
+
         client = _get_client(config)
-        data, err = _do_request(
-            client,
-            config,
-            method,
-            endpoint,
-            params=params,
-            ws_slug=_extract_ws_slug_from_endpoint(endpoint),
-        )
-        if err is not None:
-            return err
-    
-        items = [_compact_task(task) for task in _extract_task_items(data)]
+
+        # Single-page mode (backward compatible default)
+        pages_to_fetch = 1
+        start_page = page
+        if max_pages is not None:
+            if max_pages <= 0:
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint,
+                    error="max_pages must be >= 1",
+                    field="max_pages",
+                )
+            pages_to_fetch = max_pages
+            if start_page is None:
+                start_page = 1
+
+        all_raw_pages: list[Any] = []
+        all_tasks: list[dict[str, Any]] = []
+        meta_last: dict[str, Any] = {}
+        requested_performer_id = str(performer) if performer is not None else None
+        fetched_pages = 0
+
+        for idx in range(pages_to_fetch):
+            current_page = (start_page + idx) if start_page is not None else None
+            params = _compact_params({**base_params, "page": current_page})
+
+            data, err = _do_request(
+                client,
+                config,
+                method,
+                endpoint,
+                params=params,
+                ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+            )
+            if err is not None:
+                return err
+
+            page_tasks = _extract_task_items(data)
+            raw_page_count = len(page_tasks)
+            fetched_pages += 1
+            if strict_performer and requested_performer_id is not None:
+                filtered: list[dict[str, Any]] = []
+                for task in page_tasks:
+                    compact = _compact_task(task)
+                    performers_compact = compact.get("performers")
+                    if not isinstance(performers_compact, list):
+                        continue
+                    performer_ids = {
+                        str(item.get("id"))
+                        for item in performers_compact
+                        if isinstance(item, dict) and item.get("id") is not None
+                    }
+                    if requested_performer_id in performer_ids:
+                        filtered.append(task)
+                page_tasks = filtered
+
+            all_tasks.extend(page_tasks)
+            meta_last = _extract_response_meta(data)
+            if include_raw:
+                all_raw_pages.append(data)
+
+            # Early stop when requested page size looks capped/short on API side
+            expected_page_size = per_page if isinstance(per_page, int) and per_page > 0 else None
+            if expected_page_size is not None and raw_page_count < expected_page_size:
+                break
+            if raw_page_count == 0:
+                break
+
+        items = [_compact_task(task) for task in all_tasks]
         compact_data: dict[str, Any] = {
             "count": len(items),
             "items": items,
-            "meta": _extract_response_meta(data),
+            "meta": meta_last,
         }
+        if pages_to_fetch > 1:
+            compact_data["pagination"] = {
+                "requested_max_pages": pages_to_fetch,
+                "fetched_pages": fetched_pages,
+                "start_page": start_page,
+            }
         if include_raw:
-            compact_data["raw"] = data
+            compact_data["raw"] = all_raw_pages if pages_to_fetch > 1 else (all_raw_pages[0] if all_raw_pages else None)
+
         result = _normalize_success(method=method, endpoint=endpoint, data=compact_data)
-        result["params"] = params
+        result["params"] = _compact_params({**base_params, "page": page})
         return result
 
     @mcp_server.tool()
@@ -219,14 +289,17 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         config: OtaskConfig, ws_slug: str, board_id: int | str
     ) -> int | str | None:
         """Try to fetch the first board column from the project boards endpoint.
-    
+
         Returns the column id (``id`` field) of the first column found, or ``None``
         if discovery fails (non-critical — the API may still accept the task).
         """
         import logging
-    
+
         logger = logging.getLogger("otask_mcp")
-    
+        cache_key = (ws_slug, str(board_id))
+        if cache_key in board_column_cache:
+            return board_column_cache[cache_key]
+
         try:
             client = _get_client(config)
             # Fetch all boards for the workspace; find the one matching board_id
@@ -240,6 +313,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                         first_col = columns[0]
                         col_id = first_col.get("id")
                         if col_id is not None:
+                            board_column_cache[cache_key] = col_id
                             logger.debug("Auto-discovered board_column_id=%s for board_id=%s", col_id, board_id)
                             return col_id
                     break
