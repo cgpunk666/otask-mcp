@@ -6,7 +6,7 @@
 ## Что умеет
 
 - **149 типизированных инструментов** для работы со всем функционалом oTask API.
-- Релиз **v0.6.1**: hardening ошибок и live contract smoke для feature-gated endpoint'ов.
+- Релиз **v0.6.2**: исправлены enterprise-checks, выровнена version consistency и стабилизирован release preflight для semver-тега.
 - Завершена модульная декомпозиция server-монолита: `server.py` теперь оркестрационный слой, доменные инструменты вынесены в `src/otask_mcp/tools/*.py`.
 - Auth, Teams, Members & Roles, Projects CRUD, Boards CRUD, Tasks, Task Timers/Intervals/Files, Task Meta (duplicate, move, archive, reminders, calendar, parent), Comments, CRM (contacts, companies, deals), CRM Funnels & Statuses CRUD, Payments & Finance, Storage, Knowledge Base, Reports, Tags CRUD, Custom Fields, Clients, Search.
 - Локальный поиск по каталогу endpoint'ов (без сети).

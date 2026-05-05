@@ -69,7 +69,7 @@ python scripts/release_preflight.py
 Pin expected release version:
 
 ```bash
-python scripts/release_preflight.py --release-version 0.6.1
+python scripts/release_preflight.py --release-version 0.6.2
 ```
 
 Allow dirty git state (still reported):
@@ -126,7 +126,7 @@ python scripts/release_tag.py --apply
 Override tag name explicitly (must still match version-derived expectation):
 
 ```bash
-python scripts/release_tag.py --tag v0.6.1
+python scripts/release_tag.py --tag v0.6.2
 ```
 
 Checks performed:

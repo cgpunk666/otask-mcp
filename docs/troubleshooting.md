@@ -36,7 +36,7 @@ Checklist:
 
 Cause:
 - In some workspaces/modules, kanban endpoints are feature-gated by plan/permissions.
-- In `v0.6.1+` these are normalized with `error_code: feature_unavailable` for `/kanbans*` routes.
+- In `v0.6.2+` these are normalized with `error_code: feature_unavailable` for `/kanbans*` routes.
 
 How to verify:
 - Run `python scripts/live_contract_smoke.py`.

@@ -244,7 +244,7 @@ Measurable criteria:
 
 ---
 
-## Cross-wave capability preflight matrix (актуальное состояние для v0.6.1)
+## Cross-wave capability preflight matrix (актуальное состояние для v0.6.2)
 
 Ниже зафиксирован рабочий baseline для текущего состояния репозитория и типового workspace-профиля:
 
