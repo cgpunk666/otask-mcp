@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Extract finance (8) + storage (6) tools from server.py into modular files."""
 
-import ast, json, textwrap
+import ast, textwrap
 from pathlib import Path
 
 SERVER = Path("src/otask_mcp/server.py")
@@ -67,7 +67,7 @@ def build_module(blocks, domain_name):
     helper_lines = []
     for h in helper_names:
         if h == "OtaskAPIError":
-            helper_lines.append(f"    OtaskAPIError = helpers[\"OtaskAPIError\"]")
+            helper_lines.append("    OtaskAPIError = helpers[\"OtaskAPIError\"]")
             helper_lines.append("")
         else:
             helper_lines.append(f"    def {h}(*args: Any, **kwargs: Any) -> Any:")
