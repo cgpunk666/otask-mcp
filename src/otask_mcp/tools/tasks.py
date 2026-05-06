@@ -62,6 +62,63 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     def _validation_error(*args: Any, **kwargs: Any) -> Any:
         return helpers["_validation_error"](*args, **kwargs)
 
+    def _compact_member_candidate(member: dict[str, Any]) -> dict[str, Any]:
+        user = member.get("user") if isinstance(member.get("user"), dict) else None
+        candidate_id = (
+            member.get("user_id")
+            or member.get("member_id")
+            or member.get("id")
+            or (user.get("id") if user else None)
+        )
+        name = (
+            member.get("name")
+            or member.get("full_name")
+            or member.get("full_name_short")
+            or (user.get("name") if user else None)
+            or (user.get("full_name") if user else None)
+            or (user.get("full_name_short") if user else None)
+        )
+        email = member.get("email") or (user.get("email") if user else None)
+        slug = member.get("slug") or (user.get("slug") if user else None)
+        return {
+            "user_id": candidate_id,
+            "name": name,
+            "email": email,
+            "slug": slug,
+        }
+
+    def _candidate_match_value(candidate: dict[str, Any]) -> str:
+        parts = [candidate.get("name"), candidate.get("email"), candidate.get("slug")]
+        normalized = [str(part).strip().casefold() for part in parts if part is not None and str(part).strip()]
+        return " ".join(normalized)
+
+    def _candidate_exact_values(candidate: dict[str, Any]) -> set[str]:
+        values = {
+            str(candidate.get("user_id")).strip().casefold() if candidate.get("user_id") is not None else "",
+            str(candidate.get("name")).strip().casefold() if candidate.get("name") else "",
+            str(candidate.get("email")).strip().casefold() if candidate.get("email") else "",
+            str(candidate.get("slug")).strip().casefold() if candidate.get("slug") else "",
+        }
+        return {value for value in values if value}
+
+    def _score_candidate(candidate: dict[str, Any], needle: str) -> tuple[int, str, str]:
+        exact_values = _candidate_exact_values(candidate)
+        if needle in exact_values:
+            rank = 0
+        else:
+            text = _candidate_match_value(candidate)
+            if text.startswith(needle):
+                rank = 1
+            elif needle in text:
+                rank = 2
+            else:
+                rank = 3
+        return (
+            rank,
+            str(candidate.get("name") or "").casefold(),
+            str(candidate.get("email") or "").casefold(),
+        )
+
     board_column_cache: dict[tuple[str, str], int | str] = {}
 
     @mcp_server.tool()
@@ -277,6 +334,238 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         return result
 
     @mcp_server.tool()
+    def otask_tasks_for_member(
+        performer: int | str,
+        project: str | int | None = None,
+        board: str | int | None = None,
+        open_only: bool = False,
+        strict_performer: bool = True,
+        max_items: int = 200,
+        include_subtasks: bool = False,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Scenario-first task lookup for a member with optional project/board scoping."""
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        if _is_missing(performer):
+            return _validation_error(method=method, endpoint=endpoint, error="performer must not be empty", field="performer")
+        if max_items < 1:
+            return _validation_error(method=method, endpoint=endpoint, error="max_items must be >= 1", field="max_items")
+
+        max_items = min(max_items, 500)
+
+        performer_query = str(performer).strip()
+        performer_id: int | str | None
+        member_resolution: dict[str, Any] | None = None
+        if isinstance(performer, int) or performer_query.isdigit():
+            performer_id = performer if isinstance(performer, int) else int(performer_query)
+        else:
+            members_endpoint = f"/api/v1/ws/{resolved_ws}/members"
+            client = _get_client(config)
+            members_data, members_err = _do_request(
+                client,
+                config,
+                "GET",
+                members_endpoint,
+                params={"search": performer_query},
+                ws_slug=resolved_ws,
+            )
+            if members_err is not None:
+                return members_err
+
+            raw_members = _extract_items(members_data, candidate_keys=("members", "items", "records", "data"))
+            candidates = [_compact_member_candidate(member) for member in raw_members]
+            needle = performer_query.casefold()
+            ranked_matches = [candidate for candidate in candidates if _score_candidate(candidate, needle)[0] < 3]
+            ranked_matches.sort(key=lambda candidate: _score_candidate(candidate, needle))
+
+            if not ranked_matches:
+                return _validation_error(
+                    method=method,
+                    endpoint=members_endpoint,
+                    error=f"member not found for performer '{performer_query}'",
+                    field="performer",
+                )
+            top_rank = _score_candidate(ranked_matches[0], needle)[0]
+            top_matches = [candidate for candidate in ranked_matches if _score_candidate(candidate, needle)[0] == top_rank]
+            if len(top_matches) > 1:
+                return _validation_error(
+                    method=method,
+                    endpoint=members_endpoint,
+                    error=f"performer '{performer_query}' is ambiguous",
+                    field="performer",
+                    matches=top_matches,
+                )
+
+            resolved = top_matches[0]
+            performer_id = resolved.get("user_id")
+            if performer_id is None:
+                return _validation_error(
+                    method=method,
+                    endpoint=members_endpoint,
+                    error=f"resolved member '{performer_query}' has no user_id",
+                    field="performer",
+                )
+            member_resolution = {
+                "query": performer_query,
+                "user_id": performer_id,
+                "name": resolved.get("name"),
+                "email": resolved.get("email"),
+                "slug": resolved.get("slug"),
+            }
+
+        status_filter: int | str | None = "active" if open_only else None
+
+        if project is not None and board is not None:
+            board_endpoint = f"/api/v1/ws/{resolved_ws}/projects/{project}/boards/{board}"
+            board_params = _compact_params(
+                {
+                    "performer": performer_id,
+                    "separate_subtasks": include_subtasks,
+                    "status_id": status_filter,
+                }
+            )
+            client = _get_client(config)
+            data, err = _do_request(
+                client,
+                config,
+                method,
+                board_endpoint,
+                params=board_params,
+                ws_slug=resolved_ws,
+            )
+            if err is not None:
+                return err
+
+            raw_tasks = _extract_task_items(data)
+            items = [_compact_task(task) for task in raw_tasks]
+            if strict_performer:
+                wanted = str(performer_id)
+                items = [
+                    item
+                    for item in items
+                    if isinstance(item.get("performers"), list)
+                    and wanted
+                    in {
+                        str(x.get("id"))
+                        for x in item.get("performers", [])
+                        if isinstance(x, dict) and x.get("id") is not None
+                    }
+                ]
+
+            limited_items = items[:max_items]
+            by_project: dict[str, int] = {}
+            by_column: dict[str, int] = {}
+            for item in limited_items:
+                project_name = (
+                    item.get("project", {}).get("name")
+                    if isinstance(item.get("project"), dict)
+                    else None
+                ) or "(none)"
+                by_project[project_name] = by_project.get(project_name, 0) + 1
+                column_name = item.get("column_name") or "(none)"
+                by_column[str(column_name)] = by_column.get(str(column_name), 0) + 1
+
+            out = _normalize_success(
+                method=method,
+                endpoint=board_endpoint,
+                data={
+                    "count": len(limited_items),
+                    "items": limited_items,
+                    "meta": _extract_response_meta(data),
+                    "pagination": {
+                        **_extract_compact_pagination(data),
+                        "truncated": len(items) > len(limited_items),
+                    },
+                    "aggregates": {"by_project": by_project, "by_column": by_column},
+                },
+            )
+            out["filters"] = {
+                "performer": performer_id,
+                "project": project,
+                "board": board,
+                "open_only": open_only,
+                "strict_performer": strict_performer,
+                "include_subtasks": include_subtasks,
+                "max_items": max_items,
+            }
+            if member_resolution is not None:
+                out["member_resolution"] = member_resolution
+            return out
+
+        per_page = min(max_items, 100)
+        max_pages = max(1, (max_items + per_page - 1) // per_page)
+        compact = otask_tasks_compact_list(
+            ws_slug=resolved_ws,
+            page=1,
+            per_page=per_page,
+            separate_subtasks=include_subtasks,
+            project=project,
+            performer=performer_id,
+            status_id=status_filter,
+            strict_performer=strict_performer,
+            max_pages=max_pages,
+            include_raw=False,
+        )
+        if not compact.get("ok"):
+            return compact
+
+        data_obj = compact.get("data")
+        data_dict: dict[str, Any] = data_obj if isinstance(data_obj, dict) else {}
+        items_any = data_dict.get("items")
+        items_compact: list[dict[str, Any]] = [item for item in items_any if isinstance(item, dict)] if isinstance(items_any, list) else []
+        limited_items = items_compact[:max_items]
+        by_project_compact: dict[str, int] = {}
+        by_column_compact: dict[str, int] = {}
+        for item in limited_items:
+            project_name = (
+                item.get("project", {}).get("name")
+                if isinstance(item.get("project"), dict)
+                else None
+            ) or "(none)"
+            by_project_compact[project_name] = by_project_compact.get(project_name, 0) + 1
+            column_name = item.get("column_name") or "(none)"
+            by_column_compact[str(column_name)] = by_column_compact.get(str(column_name), 0) + 1
+
+        pagination_payload = data_dict.get("pagination")
+        pagination_data: dict[str, Any] = {"truncated": len(items_compact) > len(limited_items)}
+        if isinstance(pagination_payload, dict):
+            for key, value in pagination_payload.items():
+                if isinstance(key, str):
+                    pagination_data[key] = value
+
+        out = _normalize_success(
+            method=method,
+            endpoint=endpoint,
+            data={
+                "count": len(limited_items),
+                "items": limited_items,
+                "meta": data_dict.get("meta", {}),
+                "pagination": pagination_data,
+                "aggregates": {"by_project": by_project_compact, "by_column": by_column_compact},
+            },
+        )
+        out["filters"] = {
+            "performer": performer_id,
+            "project": project,
+            "board": board,
+            "open_only": open_only,
+            "strict_performer": strict_performer,
+            "include_subtasks": include_subtasks,
+            "max_items": max_items,
+        }
+        if member_resolution is not None:
+            out["member_resolution"] = member_resolution
+        return out
+
+    @mcp_server.tool()
     def otask_task_get(task_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
         """Fetch an oTask task by slug."""
     
@@ -329,6 +618,186 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         except Exception:
             logger.debug("Could not auto-discover board_column_id for board_id=%s", board_id, exc_info=True)
         return None
+
+    def _task_done_flag(task: dict[str, Any]) -> bool:
+        """Best-effort done/completed detector across common oTask payload shapes."""
+
+        for key in ("is_done", "done", "completed", "is_completed", "closed"):
+            value = task.get(key)
+            if isinstance(value, bool):
+                return value
+
+        status_value = (
+            task.get("status")
+            or task.get("task_status")
+            or task.get("board_status")
+            or task.get("stage")
+            or task.get("state")
+        )
+        if isinstance(status_value, dict):
+            status_text = str(
+                status_value.get("name")
+                or status_value.get("title")
+                or status_value.get("slug")
+                or ""
+            ).strip().casefold()
+            if status_text:
+                done_tokens = (
+                    "done",
+                    "completed",
+                    "complete",
+                    "closed",
+                    "finish",
+                    "finished",
+                    "готово",
+                    "заверш",
+                    "закры",
+                    "сделано",
+                    "выполн",
+                )
+                return any(token in status_text for token in done_tokens)
+        return False
+
+    def _compact_tree_node(task: dict[str, Any], *, include_raw: bool) -> dict[str, Any]:
+        """Build deterministic tree-node payload for task hierarchy scenarios."""
+
+        compact_task = _compact_task(task)
+        node: dict[str, Any] = {
+            "id": compact_task.get("id"),
+            "slug": compact_task.get("slug"),
+            "title": compact_task.get("title"),
+            "status_name": compact_task.get("status_name"),
+            "column_name": compact_task.get("column_name"),
+            "done": _task_done_flag(task),
+            "children": [],
+        }
+        if include_raw:
+            node["task"] = task
+        return node
+
+    def _summarize_tree_counts(node: dict[str, Any]) -> dict[str, int]:
+        """Return total/open/done counters for the already-built tree."""
+
+        total = 1
+        done = 1 if bool(node.get("done")) else 0
+        children = node.get("children")
+        if isinstance(children, list):
+            for child in children:
+                if not isinstance(child, dict):
+                    continue
+                child_counts = _summarize_tree_counts(child)
+                total += child_counts["total"]
+                done += child_counts["done"]
+        return {"total": total, "done": done, "open": max(total - done, 0)}
+
+    @mcp_server.tool()
+    def otask_task_tree(
+        task_slug: str,
+        depth: int = 2,
+        compact: bool = True,
+        include_done: bool = True,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Build a bounded task/subtask tree with compact deterministic output."""
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/list/get-children"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        if _is_missing(task_slug):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="task_slug must not be empty",
+                field="task_slug",
+            )
+        if depth < 1:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="depth must be >= 1",
+                field="depth",
+            )
+        max_depth = 6
+        if depth > max_depth:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error=f"depth must be <= {max_depth}",
+                field="depth",
+            )
+
+        client = _get_client(config)
+        root_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
+        try:
+            root_data = client.request("GET", root_endpoint)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method="GET", endpoint=root_endpoint)
+
+        root_task: dict[str, Any] | None = None
+        if isinstance(root_data, dict):
+            if any(key in root_data for key in ("id", "slug", "name", "title")):
+                root_task = root_data
+            else:
+                nested_items = _extract_task_items(root_data)
+                if nested_items:
+                    root_task = nested_items[0]
+                else:
+                    data_value = root_data.get("data")
+                    if isinstance(data_value, dict):
+                        root_task = data_value
+
+        if root_task is None:
+            return _validation_error(
+                method="GET",
+                endpoint=root_endpoint,
+                error="Root task payload is missing or unsupported",
+            )
+
+        visited: set[str] = set()
+
+        def _visit(node_task: dict[str, Any], remaining_depth: int) -> dict[str, Any]:
+            node_slug = str(node_task.get("slug") or node_task.get("id") or "")
+            node = _compact_tree_node(node_task, include_raw=not compact)
+            if remaining_depth <= 1 or not node_slug:
+                return node
+
+            if node_slug in visited:
+                return node
+            visited.add(node_slug)
+
+            try:
+                children_data = client.request(method, endpoint, json={"task_slug": node_slug})
+            except OtaskAPIError:
+                visited.discard(node_slug)
+                return node
+
+            child_tasks = _extract_task_items(children_data)
+            children_nodes: list[dict[str, Any]] = []
+            for child_task in child_tasks:
+                if not include_done and _task_done_flag(child_task):
+                    continue
+                children_nodes.append(_visit(child_task, remaining_depth - 1))
+
+            children_nodes.sort(key=lambda item: (str(item.get("slug") or ""), str(item.get("id") or "")))
+            node["children"] = children_nodes
+            visited.discard(node_slug)
+            return node
+
+        tree = _visit(root_task, depth)
+        counters = _summarize_tree_counts(tree)
+        payload = {
+            "root": tree,
+            "depth": depth,
+            "compact": compact,
+            "include_done": include_done,
+            "counters": counters,
+        }
+        return _normalize_success(method=method, endpoint=endpoint, data=payload)
 
     @mcp_server.tool()
     def otask_task_create(

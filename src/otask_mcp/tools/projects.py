@@ -82,6 +82,34 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
             "columns": _extract_board_columns(board),
         }
 
+
+    def _column_identity(compact_task: dict[str, Any]) -> tuple[str, str | None]:
+        """Return stable ``(column_key, column_name)`` used for deterministic grouping."""
+
+        column = compact_task.get("column")
+        if isinstance(column, dict):
+            if column.get("id") is not None:
+                return (f"id:{column['id']}", column.get("name"))
+            if column.get("name"):
+                return (f"name:{column['name']}", column.get("name"))
+
+        column_name = compact_task.get("column_name")
+        if isinstance(column_name, str) and column_name.strip():
+            return (f"name:{column_name}", column_name)
+
+        status = compact_task.get("status")
+        if isinstance(status, dict):
+            if status.get("id") is not None:
+                return (f"status-id:{status['id']}", status.get("name"))
+            if status.get("name"):
+                return (f"status-name:{status['name']}", status.get("name"))
+
+        status_name = compact_task.get("status_name")
+        if isinstance(status_name, str) and status_name.strip():
+            return (f"status-name:{status_name}", status_name)
+
+        return ("unassigned", None)
+
     # ------------------------------------------------------------------
     # Project/board/report tools
     # ------------------------------------------------------------------
@@ -281,6 +309,107 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         result = _normalize_success(method=method, endpoint=endpoint, data=payload)
         result["filters"] = _compact_params({"performer": performer, "strict_performer": strict_performer})
         return result
+
+
+    @mcp_server.tool()
+    def otask_board_snapshot(
+        project: str,
+        board: str,
+        performer: int | str | None = None,
+        strict_performer: bool = False,
+        group_by_column: bool = True,
+        max_items: int | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Return a compact one-call board snapshot, optionally grouped by column."""
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project, board_slug=board)
+
+        if max_items is not None and max_items <= 0:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="max_items must be a positive integer when provided",
+                invalid_fields=["max_items"],
+            )
+
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+
+        requested_performer_id = str(performer) if performer is not None else None
+        compact_items: list[dict[str, Any]] = []
+        for task in _extract_task_items(data):
+            compact = _compact_task(task)
+            if strict_performer and requested_performer_id is not None:
+                performer_ids = {
+                    str(item.get("id"))
+                    for item in (compact.get("performers") or [])
+                    if isinstance(item, dict) and item.get("id") is not None
+                }
+                if requested_performer_id not in performer_ids:
+                    continue
+            compact_items.append(compact)
+
+        compact_items.sort(
+            key=lambda item: (
+                str(item.get("column_name") or ""),
+                str(item.get("slug") or ""),
+                str(item.get("id") or ""),
+            )
+        )
+
+        total_before_limit = len(compact_items)
+        truncated = False
+        if max_items is not None and total_before_limit > max_items:
+            compact_items = compact_items[:max_items]
+            truncated = True
+
+        payload: dict[str, Any] = {
+            "project": project,
+            "board": board,
+            "count": len(compact_items),
+            "total_before_limit": total_before_limit,
+            "truncated": truncated,
+            "max_items": max_items,
+            "filters": _compact_params(
+                {
+                    "performer": performer,
+                    "strict_performer": strict_performer,
+                    "group_by_column": group_by_column,
+                }
+            ),
+        }
+
+        if group_by_column:
+            grouped: dict[str, dict[str, Any]] = {}
+            order: list[str] = []
+            for item in compact_items:
+                column_key, column_name = _column_identity(item)
+                bucket = grouped.get(column_key)
+                if bucket is None:
+                    bucket = {
+                        "column_key": column_key,
+                        "column_name": column_name,
+                        "count": 0,
+                        "items": [],
+                    }
+                    grouped[column_key] = bucket
+                    order.append(column_key)
+                bucket["items"].append(item)
+                bucket["count"] += 1
+            payload["columns"] = [grouped[key] for key in order]
+        else:
+            payload["items"] = compact_items
+
+        return _normalize_success(method=method, endpoint=endpoint, data=payload)
 
 
     @mcp_server.tool()
@@ -1267,5 +1396,5 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    return {"otask_projects_list": otask_projects_list, "otask_project_get": otask_project_get, "otask_project_boards_list": otask_project_boards_list, "otask_project_boards_compact_list": otask_project_boards_compact_list, "otask_project_board_tasks_list": otask_project_board_tasks_list, "otask_report_members": otask_report_members, "otask_report_projects": otask_report_projects, "otask_report_tasks": otask_report_tasks, "otask_report_subtasks": otask_report_subtasks, "otask_project_create": otask_project_create, "otask_project_update": otask_project_update, "otask_project_close": otask_project_close, "otask_project_delete": otask_project_delete, "otask_project_statistics": otask_project_statistics, "otask_project_tasks": otask_project_tasks, "otask_project_summary": otask_project_summary, "otask_project_update_tags": otask_project_update_tags, "otask_board_create": otask_board_create, "otask_board_update": otask_board_update, "otask_board_delete": otask_board_delete, "otask_board_tasks": otask_board_tasks, "otask_projects_export": otask_projects_export, "otask_projects_import_example": otask_projects_import_example, "otask_project_notes": otask_project_notes, "otask_project_note_create": otask_project_note_create, "otask_project_note_update": otask_project_note_update, "otask_project_note_delete": otask_project_note_delete, "otask_project_media": otask_project_media, "otask_project_media_create_folder": otask_project_media_create_folder, "otask_project_media_destroy": otask_project_media_destroy, "otask_project_applications": otask_project_applications, "otask_project_payments": otask_project_payments, "otask_project_payment_create": otask_project_payment_create, "otask_project_update_description": otask_project_update_description, "otask_project_update_pinned": otask_project_update_pinned}
+    return {"otask_projects_list": otask_projects_list, "otask_project_get": otask_project_get, "otask_project_boards_list": otask_project_boards_list, "otask_project_boards_compact_list": otask_project_boards_compact_list, "otask_project_board_tasks_list": otask_project_board_tasks_list, "otask_board_snapshot": otask_board_snapshot, "otask_report_members": otask_report_members, "otask_report_projects": otask_report_projects, "otask_report_tasks": otask_report_tasks, "otask_report_subtasks": otask_report_subtasks, "otask_project_create": otask_project_create, "otask_project_update": otask_project_update, "otask_project_close": otask_project_close, "otask_project_delete": otask_project_delete, "otask_project_statistics": otask_project_statistics, "otask_project_tasks": otask_project_tasks, "otask_project_summary": otask_project_summary, "otask_project_update_tags": otask_project_update_tags, "otask_board_create": otask_board_create, "otask_board_update": otask_board_update, "otask_board_delete": otask_board_delete, "otask_board_tasks": otask_board_tasks, "otask_projects_export": otask_projects_export, "otask_projects_import_example": otask_projects_import_example, "otask_project_notes": otask_project_notes, "otask_project_note_create": otask_project_note_create, "otask_project_note_update": otask_project_note_update, "otask_project_note_delete": otask_project_note_delete, "otask_project_media": otask_project_media, "otask_project_media_create_folder": otask_project_media_create_folder, "otask_project_media_destroy": otask_project_media_destroy, "otask_project_applications": otask_project_applications, "otask_project_payments": otask_project_payments, "otask_project_payment_create": otask_project_payment_create, "otask_project_update_description": otask_project_update_description, "otask_project_update_pinned": otask_project_update_pinned}
 
