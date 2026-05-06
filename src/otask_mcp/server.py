@@ -45,6 +45,24 @@ _TOOL_PROFILE_PREFIXES: dict[str, tuple[str, ...]] = {
         "otask_board_",
         "otask_report_",
     ),
+    "ops": (
+        "otask_task_",
+        "otask_tasks_",
+        "otask_kanban_",
+        "otask_comment_",
+        "otask_comments_",
+        "otask_custom_field_",
+        "otask_custom_fields_",
+        "otask_tag_",
+        "otask_task_column_",
+        "otask_task_columns",
+        "otask_project_",
+        "otask_projects_",
+        "otask_board_",
+        "otask_member_",
+        "otask_members_",
+        "otask_report_",
+    ),
 }
 
 def _parse_csv_env_list(raw: str | None) -> set[str]:

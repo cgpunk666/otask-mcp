@@ -80,7 +80,7 @@ OTASK_DEFAULT_WS_SLUG=your-workspace-slug
 - Если не задано ни то, ни другое — вернётся безопасная ошибка:
   `ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured`.
   - `OTASK_ENABLE_RAW_REQUEST` (дефолт `0`)
-  - `OTASK_TOOL_PROFILE` (дефолт `full`; варианты: `full`, `tasks-only`, `crm-only`, `projects-only`)
+  - `OTASK_TOOL_PROFILE` (дефолт `full`; варианты: `full`, `tasks-only`, `crm-only`, `projects-only`, `ops`)
   - `OTASK_TOOL_INCLUDE` (опционально, CSV-список имён tools для принудительного добавления)
   - `OTASK_TOOL_EXCLUDE` (опционально, CSV-список имён tools для удаления)
 
@@ -96,6 +96,7 @@ OTASK_DEFAULT_WS_SLUG=your-workspace-slug
 - `tasks-only`: `otask_task_`, `otask_tasks_`, `otask_kanban_`, `otask_comment_`, `otask_comments_`, `otask_custom_field_`, `otask_custom_fields_`, `otask_tag_`, `otask_task_column_`, `otask_task_columns`
 - `crm-only`: `otask_crm_`
 - `projects-only`: `otask_project_`, `otask_projects_`, `otask_board_`, `otask_report_`
+- `ops`: task+project+member сценарии (R1-R3/W1-W3 baseline): `otask_task_`, `otask_tasks_`, `otask_kanban_`, `otask_comment_`, `otask_comments_`, `otask_custom_field_`, `otask_custom_fields_`, `otask_tag_`, `otask_task_column_`, `otask_task_columns`, `otask_project_`, `otask_projects_`, `otask_board_`, `otask_member_`, `otask_members_`, `otask_report_`
 
 Override-логика:
 - сначала выбирается профиль (`OTASK_TOOL_PROFILE`),
@@ -118,17 +119,22 @@ OTASK_TOOL_INCLUDE=otask_global_search
 # 4) Проектный агент, но убрать report-tools
 OTASK_TOOL_PROFILE=projects-only
 OTASK_TOOL_EXCLUDE=otask_report_members,otask_report_projects,otask_report_tasks
+
+# 5) Ops-агент (scenario-first) и точечно убрать write-tool
+OTASK_TOOL_PROFILE=ops
+OTASK_TOOL_EXCLUDE=otask_task_delete
 ```
 
 Рекомендации для операторов агентов:
 - task-триаж / исполнение: `tasks-only`
 - CRM-пайплайн: `crm-only`
 - PM/координация проектов: `projects-only`
+- операционный scenario-first агент: `ops`
 - универсальный ассистент или миграция с legacy-конфига: `full`
 
 Короткий troubleshooting:
 - Ошибка вида `Unknown OTASK_TOOL_PROFILE '...'` означает опечатку в профиле.
-- Допустимые значения: `full`, `tasks-only`, `crm-only`, `projects-only`.
+- Допустимые значения: `full`, `tasks-only`, `crm-only`, `projects-only`, `ops`.
 
 3. Подгрузи переменные в текущую сессию:
 
@@ -389,11 +395,15 @@ python -m pytest -q
 
 ## For AI agents
 
-Use a scenario-first routing path for task discovery:
+Use a scenario-first routing path for task discovery (Wave 2/3):
 
-1. Resolve member identity first (`otask_members_list` with `search`) and get a concrete `member_id`.
-2. Run a *scoped* compact query (`otask_tasks_compact_list`) with filters like `project`, `performer`, `status_id`, `date_from/date_to` (optionally `strict_performer=true`, `max_pages`).
-3. Call `otask_task_get` only for a small set of candidate tasks that need full details.
+1. Resolve member identity first with `otask_member_resolve` (fallback: `otask_members_list` + `search`) and get a concrete `member_id`.
+2. For assignee-centric triage use `otask_tasks_for_member` (R1).
+3. For board-state questions use `otask_board_snapshot` (R2).
+4. For epic/subtask drill-down use `otask_task_tree` (R3).
+5. Call `otask_task_get` only for a small set of candidate tasks that need full details.
+
+Recommended profile for this flow: `OTASK_TOOL_PROFILE=ops`.
 
 Avoid workspace-wide raw scans as a default strategy:
 - `otask_tasks_list` and `otask_task_list_get*` are advanced/debug raw endpoints.

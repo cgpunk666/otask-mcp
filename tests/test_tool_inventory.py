@@ -36,8 +36,9 @@ def test_classify_domain_prefix_and_special_cases() -> None:
 
 
 def test_classify_profiles_matches_multiple_prefix_groups() -> None:
-    assert classify_profiles("otask_task_create") == ("full", "tasks-only")
+    assert classify_profiles("otask_task_create") == ("full", "ops", "tasks-only")
     assert classify_profiles("otask_crm_deals_list") == ("crm-only", "full")
+    assert classify_profiles("otask_member_resolve") == ("full", "ops")
     assert classify_profiles("otask_health") == ("full",)
 
 
@@ -59,6 +60,7 @@ def test_build_inventory_counts_are_deterministic() -> None:
     assert report["domains"]["projects"] == 1
     assert report["domains"]["reporting"] == 1
     assert report["profiles"]["full"] == 5
+    assert report["profiles"]["ops"] == 3
     assert report["profiles"]["projects-only"] == 2
     assert report["profiles"]["crm-only"] == 1
     assert report["profiles"]["tasks-only"] == 1

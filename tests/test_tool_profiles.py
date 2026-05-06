@@ -68,6 +68,15 @@ def test_apply_tool_profile_projects_only_filters_by_prefix() -> None:
     assert _tool_names(app) == {"otask_projects_list"}
 
 
+def test_apply_tool_profile_ops_filters_to_operations_set() -> None:
+    app = _build_test_mcp()
+
+    kept = server.apply_tool_profile(app, profile_name="ops")
+
+    assert kept == {"otask_task_create", "otask_projects_list"}
+    assert _tool_names(app) == {"otask_task_create", "otask_projects_list"}
+
+
 def test_apply_tool_profile_include_exclude_overrides() -> None:
     app = _build_test_mcp()
 

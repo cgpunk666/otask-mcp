@@ -5,7 +5,7 @@
 - [ ] No secrets in tracked files (`.env`, logs, screenshots, etc.)
 - [ ] `.env.example` exists and has placeholders only
 - [ ] `README.md` includes install, env setup, smoke check, troubleshooting, security notes
-- [ ] Tool-profile docs checked: migration-safe default `OTASK_TOOL_PROFILE=full`, scoped profiles (`tasks-only`/`crm-only`/`projects-only`), and include/exclude override examples are accurate
+- [ ] Tool-profile docs checked: migration-safe default `OTASK_TOOL_PROFILE=full`, scoped profiles (`tasks-only`/`crm-only`/`projects-only`/`ops`), and include/exclude override examples are accurate
 - [ ] `docs/quickstart.md` updated
 - [ ] `docs/client-config-examples.md` updated
 - [ ] `docs/troubleshooting.md` updated
@@ -23,6 +23,7 @@
 - [ ] CI artifacts reviewed: `docs/coverage-report.json`, `docs/coverage-report.md`, `docs/observability-report.json`, `docs/observability-report.md`, `docs/live-contract-smoke-report.json`, `docs/slo-evaluation-report.json`, `docs/release-preflight-report.json`, `docs/release-tag-report.json`
 - [ ] Nightly drift workflow green (`.github/workflows/nightly-drift.yml`), drift summary reviewed: `docs/nightly-drift-summary.json` / `docs/nightly-drift-summary.md`
 - [ ] Package install tested: `python -m pip install -e .`
+- [ ] Scenario contract/perf gate checks reviewed (`tests/test_scenario_contracts.py`): compact contract fixtures, payload-size budgets, and call-budget guideline (R1 target <= 3 calls).
 
 ## Security gates
 

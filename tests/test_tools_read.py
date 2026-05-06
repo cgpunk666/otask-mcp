@@ -682,6 +682,157 @@ def test_tasks_compact_list_validates_max_pages(fake_setup: dict[str, Any]) -> N
     assert result["field"] == "max_pages"
 
 
+def test_tasks_digest_sections_present_and_bounded(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "data": {
+            "tasks": [
+                {
+                    "id": 1,
+                    "slug": "overdue-review",
+                    "name": "Overdue in review",
+                    "end_at": "2000-01-01T00:00:00Z",
+                    "status": {"name": "Review"},
+                    "performers": [],
+                    "updated_at": "2000-01-01T00:00:00Z",
+                },
+                {
+                    "id": 2,
+                    "slug": "no-owner",
+                    "name": "No performer",
+                    "status": {"name": "Todo"},
+                    "performers": [],
+                },
+                {
+                    "id": 3,
+                    "slug": "in-review",
+                    "name": "In review",
+                    "column_name": "Code Review",
+                    "performers": [{"id": 10, "full_name": "A"}],
+                },
+                {
+                    "id": 4,
+                    "slug": "stale",
+                    "name": "Stale task",
+                    "performers": [{"id": 11, "full_name": "B"}],
+                    "updated_at": "2001-01-01T00:00:00Z",
+                },
+                {
+                    "id": 5,
+                    "slug": "in-review-2",
+                    "name": "Also in review",
+                    "status": {"name": "QA Review"},
+                    "performers": [{"id": 13, "full_name": "D"}],
+                },
+                {
+                    "id": 6,
+                    "slug": "future",
+                    "name": "Future",
+                    "end_at": "2999-01-01T00:00:00Z",
+                    "performers": [{"id": 12, "full_name": "C"}],
+                },
+            ]
+        }
+    }
+
+    result = getattr(server, "otask_tasks_digest")(limit_per_section=2)
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/tasks"
+    assert result["data"]["limit_per_section"] == 2
+    for section_name in ("overdue", "no_performer", "in_review", "stale"):
+        assert section_name in result["data"]
+        section = result["data"][section_name]
+        assert isinstance(section["count"], int)
+        assert len(section["items"]) <= 2
+
+    assert result["data"]["overdue"]["count"] == 1
+    assert result["data"]["in_review"]["count"] >= 2
+    assert result["data"]["in_review"]["truncated"] is True
+
+
+def test_tasks_digest_validates_limit(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_tasks_digest(limit_per_section=0)
+
+    assert result["ok"] is False
+    assert result["error"] == "limit_per_section must be >= 1"
+    assert result["field"] == "limit_per_section"
+
+
+def test_workspace_overview_shape_counts_and_samples(monkeypatch: pytest.MonkeyPatch) -> None:
+    server._reset_shared_client()
+    responses = [
+        {
+            "data": {
+                "members": [
+                    {"id": 1, "name": "Alice", "email": "alice@example.com", "slug": "alice"},
+                    {"id": 2, "name": "Bob", "email": "bob@example.com", "slug": "bob"},
+                ],
+                "meta": {"total": 7},
+            }
+        },
+        {
+            "data": {
+                "projects": [
+                    {"id": 10, "slug": "p1", "name": "P1", "archived": False},
+                    {"id": 11, "slug": "p2", "name": "P2", "archived": True},
+                ],
+                "meta": {"total": 9},
+            }
+        },
+        {
+            "data": {
+                "tasks": [
+                    {"id": 101, "slug": "t1", "name": "Done", "is_done": True, "performers": [{"id": 1, "full_name": "Alice"}]},
+                    {"id": 102, "slug": "t2", "name": "Open overdue", "end_at": "2000-01-01T00:00:00Z", "performers": []},
+                    {"id": 103, "slug": "t3", "name": "Open", "performers": [{"id": 2, "full_name": "Bob"}]},
+                ]
+            }
+        },
+    ]
+
+    class SequenceClient:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            self.calls: list[dict[str, Any]] = []
+
+        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+            self.calls.append({"method": method, "path": path, "params": params, **kwargs})
+            return responses[len(self.calls) - 1]
+
+        def close(self) -> None:
+            return None
+
+    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="main")
+    monkeypatch.setattr(server, "_config_factory", lambda: config)
+    created: list[SequenceClient] = []
+
+    def shared_factory(factory_config: OtaskConfig | None = None) -> SequenceClient:
+        client = SequenceClient()
+        created.append(client)
+        return client
+
+    monkeypatch.setattr(server, "_client_factory", shared_factory)
+    monkeypatch.setattr(server, "_DEFAULT_CLIENT_FACTORY", shared_factory)
+
+    result = server.otask_workspace_overview(sample_limit=2)
+
+    assert result["ok"] is True
+    assert result["data"]["members_summary"]["count"] == 7
+    assert result["data"]["projects_summary"]["count"] == 9
+    assert result["data"]["tasks_summary"] == {"count": 3, "done": 1, "open": 2, "overdue": 1, "no_performer": 1}
+    assert result["data"]["sample_limit"] == 2
+    assert len(result["data"]["samples"]["members"]) == 2
+    assert len(result["data"]["samples"]["projects"]) == 2
+    assert len(result["data"]["samples"]["tasks"]) == 2
+
+
+def test_workspace_overview_validates_sample_limit(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_workspace_overview(sample_limit=0)
+
+    assert result["ok"] is False
+    assert result["error"] == "sample_limit must be >= 1"
+    assert result["field"] == "sample_limit"
+
+
 def test_crm_funnels_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
     result = server.otask_crm_funnels_list(ws_slug="sales")
 

@@ -4,6 +4,18 @@
 
 > Обновлено для v0.6.2: используйте `scripts/live_contract_smoke.py` для раздельной диагностики `expected_feature_unavailable` vs реальных endpoint-сбоев; для релизной проверки запускайте `scripts/release_preflight.py`.
 
+Для scenario-first агента (Wave 2/3) рекомендуется профиль:
+
+```bash
+OTASK_TOOL_PROFILE=ops
+```
+
+Если нужно точечно убрать рискованные write-tools:
+
+```bash
+OTASK_TOOL_EXCLUDE=otask_task_delete,otask_project_delete
+```
+
 ---
 
 ## Проекты

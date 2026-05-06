@@ -1,0 +1,54 @@
+{
+  "ok": true,
+  "method": "GET",
+  "endpoint": "/api/v1/ws/main/projects/proj-1/boards/kanban",
+  "data": {
+    "project": "proj-1",
+    "board": "kanban",
+    "count": 2,
+    "total_before_limit": 2,
+    "truncated": false,
+    "max_items": 50,
+    "filters": {
+      "group_by_column": true,
+      "strict_performer": false
+    },
+    "columns": [
+      {
+        "column_key": "name:Backlog",
+        "column_name": "Backlog",
+        "count": 1,
+        "items": [
+          {
+            "id": 10,
+            "slug": "design-spec",
+            "title": "Design spec",
+            "column_name": "Backlog",
+            "status_name": "Open",
+            "performers": []
+          }
+        ]
+      },
+      {
+        "column_key": "name:In progress",
+        "column_name": "In progress",
+        "count": 1,
+        "items": [
+          {
+            "id": 11,
+            "slug": "api-impl",
+            "title": "API implementation",
+            "column_name": "In progress",
+            "status_name": "In progress",
+            "performers": [
+              {
+                "id": 42,
+                "name": "Alex Doe"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

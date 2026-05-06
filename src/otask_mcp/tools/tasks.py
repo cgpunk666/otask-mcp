@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
@@ -689,6 +690,214 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 total += child_counts["total"]
                 done += child_counts["done"]
         return {"total": total, "done": done, "open": max(total - done, 0)}
+
+    def _sort_compact_tasks(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return sorted(
+            items,
+            key=lambda item: (
+                str(item.get("end_at") or ""),
+                str(item.get("status_name") or ""),
+                str(item.get("column_name") or ""),
+                str(item.get("title") or ""),
+                str(item.get("slug") or ""),
+                str(item.get("id") or ""),
+            ),
+        )
+
+    def _parse_dt(value: Any) -> datetime | None:
+        if not isinstance(value, str) or not value.strip():
+            return None
+        try:
+            dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        if dt.tzinfo is None:
+            return dt.replace(tzinfo=UTC)
+        return dt.astimezone(UTC)
+
+    def _task_has_performer(task: dict[str, Any]) -> bool:
+        compact = _compact_task(task)
+        performers = compact.get("performers")
+        return isinstance(performers, list) and len(performers) > 0
+
+    def _task_in_review(task: dict[str, Any]) -> bool:
+        compact = _compact_task(task)
+        haystack = f"{compact.get('status_name') or ''} {compact.get('column_name') or ''}".casefold()
+        return any(token in haystack for token in ("review", "qa", "verify", "verification", "провер", "ревью", "тест"))
+
+    def _task_is_stale(task: dict[str, Any], *, now_utc: datetime) -> bool:
+        stale_before = now_utc - timedelta(days=14)
+        for key in ("updated_at", "localtz_updated_at", "created_at", "localtz_created_at"):
+            dt = _parse_dt(task.get(key))
+            if dt is not None:
+                return dt <= stale_before
+        return False
+
+    def _build_digest_section(tasks: list[dict[str, Any]], *, limit: int, include_raw: bool) -> dict[str, Any]:
+        compact_items = _sort_compact_tasks([_compact_task(task) for task in tasks])
+        limited = compact_items[:limit]
+        section: dict[str, Any] = {"count": len(compact_items), "items": limited, "truncated": len(compact_items) > limit}
+        if include_raw:
+            section["raw"] = tasks[:limit]
+        return section
+
+    @mcp_server.tool()
+    def otask_tasks_digest(
+        ws_slug: str | None = None,
+        limit_per_section: int = 20,
+        project: str | int | None = None,
+        performer: str | int | None = None,
+        include_raw: bool = False,
+    ) -> dict[str, Any]:
+        """Return bounded digest slices for overdue/unassigned/review/stale tasks."""
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        if limit_per_section < 1:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="limit_per_section must be >= 1",
+                field="limit_per_section",
+            )
+        limit_per_section = min(limit_per_section, 100)
+
+        params = _compact_params({"project": project, "performer": performer, "per_page": 100, "separate_subtasks": True})
+        client = _get_client(config)
+        data, err = _do_request(
+            client,
+            config,
+            method,
+            endpoint,
+            params=params,
+            ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+        )
+        if err is not None:
+            return err
+
+        tasks = _extract_task_items(data)
+        now_utc = datetime.now(UTC)
+        overdue = [
+            task for task in tasks if (dt := _parse_dt(task.get("end_at") or task.get("localtz_end_at"))) is not None and dt < now_utc
+        ]
+        no_performer = [task for task in tasks if not _task_has_performer(task)]
+        in_review = [task for task in tasks if _task_in_review(task)]
+        stale = [task for task in tasks if _task_is_stale(task, now_utc=now_utc)]
+
+        payload = {
+            "scope": _compact_params({"project": project, "performer": performer}),
+            "limit_per_section": limit_per_section,
+            "total_tasks_scanned": len(tasks),
+            "overdue": _build_digest_section(overdue, limit=limit_per_section, include_raw=include_raw),
+            "no_performer": _build_digest_section(no_performer, limit=limit_per_section, include_raw=include_raw),
+            "in_review": _build_digest_section(in_review, limit=limit_per_section, include_raw=include_raw),
+            "stale": _build_digest_section(stale, limit=limit_per_section, include_raw=include_raw),
+        }
+        return _normalize_success(method=method, endpoint=endpoint, data=payload)
+
+    @mcp_server.tool()
+    def otask_workspace_overview(
+        ws_slug: str | None = None,
+        include_samples: bool = True,
+        sample_limit: int = 10,
+    ) -> dict[str, Any]:
+        """Return bounded, deterministic workspace summary with optional samples."""
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        if sample_limit < 1:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="sample_limit must be >= 1",
+                field="sample_limit",
+            )
+        sample_limit = min(sample_limit, 50)
+
+        client = _get_client(config)
+        members_endpoint = f"/api/v1/ws/{resolved_ws}/members"
+        projects_endpoint = f"/api/v1/ws/{resolved_ws}/panel/projects"
+        tasks_endpoint = f"/api/v1/ws/{resolved_ws}/tasks"
+
+        members_data, members_err = _do_request(client, config, method, members_endpoint, params={"per_page": sample_limit}, ws_slug=resolved_ws)
+        if members_err is not None:
+            return members_err
+        projects_data, projects_err = _do_request(client, config, method, projects_endpoint, params={"per_page": sample_limit}, ws_slug=resolved_ws)
+        if projects_err is not None:
+            return projects_err
+        tasks_data, tasks_err = _do_request(client, config, method, tasks_endpoint, params={"per_page": 100}, ws_slug=resolved_ws)
+        if tasks_err is not None:
+            return tasks_err
+
+        member_items = _extract_items(members_data, candidate_keys=("members", "items", "records", "data"))
+        project_items = _extract_items(projects_data, candidate_keys=("projects", "items", "records", "data"))
+        task_items = _extract_task_items(tasks_data)
+        now_utc = datetime.now(UTC)
+
+        done_count = sum(1 for task in task_items if _task_done_flag(task))
+        overdue_count = sum(
+            1
+            for task in task_items
+            if (dt := _parse_dt(task.get("end_at") or task.get("localtz_end_at"))) is not None and dt < now_utc
+        )
+        no_performer_count = sum(1 for task in task_items if not _task_has_performer(task))
+
+        members_total = _extract_compact_pagination(members_data).get("total") or len(member_items)
+        projects_total = _extract_compact_pagination(projects_data).get("total") or len(project_items)
+
+        payload: dict[str, Any] = {
+            "members_summary": {"count": members_total},
+            "projects_summary": {
+                "count": projects_total,
+                "active": sum(1 for project in project_items if not bool(project.get("archived") or project.get("is_archive"))),
+                "archived": sum(1 for project in project_items if bool(project.get("archived") or project.get("is_archive"))),
+            },
+            "tasks_summary": {
+                "count": len(task_items),
+                "done": done_count,
+                "open": max(len(task_items) - done_count, 0),
+                "overdue": overdue_count,
+                "no_performer": no_performer_count,
+            },
+        }
+
+        if include_samples:
+            payload["sample_limit"] = sample_limit
+            payload["samples"] = {
+                "members": [
+                    {
+                        "user_id": member.get("user_id") or member.get("id"),
+                        "name": member.get("name") or member.get("full_name"),
+                        "email": member.get("email"),
+                        "slug": member.get("slug"),
+                    }
+                    for member in member_items[:sample_limit]
+                ],
+                "projects": [
+                    {
+                        "id": project.get("id"),
+                        "slug": project.get("slug"),
+                        "name": project.get("name") or project.get("title"),
+                        "archived": bool(project.get("archived") or project.get("is_archive")),
+                    }
+                    for project in project_items[:sample_limit]
+                ],
+                "tasks": _sort_compact_tasks([_compact_task(task) for task in task_items])[:sample_limit],
+            }
+
+        return _normalize_success(method=method, endpoint=endpoint, data=payload)
 
     @mcp_server.tool()
     def otask_task_tree(
@@ -2055,6 +2264,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             or name.startswith("otask_tag_")
             or name.startswith("otask_task_column_")
             or name.startswith("otask_task_columns")
+            or name.startswith("otask_workspace_")
         )
     }
     return exported
