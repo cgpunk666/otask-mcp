@@ -7,18 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- `otask_tasks_compact_list`: новые optional параметры оптимизации `strict_performer` и `max_pages`.
-- `otask_project_board_tasks_list`: optional compact/filter режим (`performer`, `strict_performer`, `include_raw`) без ломки default raw-контракта.
+_No unreleased changes yet._
+
+## [0.7.0] - 2026-05-21
+
+### Added — Wave 1: Agent-first contract hardening
+- `otask_member_resolve`: единый резолв исполнителя по name/email/slug/id с ranked matching (exact > prefix > contains) и deterministic payload (`resolved`, `matches`, `ambiguous`).
+- `otask_tasks_compact_list`: стабильный `pagination` блок (`page`, `per_page`, `total`, `last_page`, `has_more`, `fetched_pages`) с нормализацией variant API meta shapes.
+- Compact-ответ обогащён flat BC-полями `column_name` / `status_name` (nullable).
+- Agent guidance: raw-list tool descriptions помечены debug/advanced, рекомендация compact/scenario-first пути.
+- README секция "For AI agents" с routing: member resolve → scoped compact list → targeted task_get.
+
+### Added — Wave 2: Core scenario tools
+- `otask_tasks_for_member` (R1): один инструмент для "задачи исполнителя X" с `strict_performer`, `max_items`, `open_only`, project/board scoping, lightweight aggregates (`by_project`, `by_column`).
+- `otask_board_snapshot` (R2): one-call срез доски проекта с `group_by_column`, performer filtering, bounded payload, `total_before_limit`/`truncated`.
+- `otask_task_tree` (R3): компактное дерево задачи/эпика с `depth` control (1–6), `include_done`, summary counters (`total/open/done`).
+
+### Added — Wave 3: Digest, overview, profiles, gates
+- `otask_tasks_digest` (R4): bounded digest по секциям `overdue`/`no_performer`/`in_review`/`stale` с `limit_per_section` и `truncated`.
+- `otask_workspace_overview` (R5): сводка workspace (members/projects/tasks counts + optional compact samples).
+- `ops` tool profile для scenario-first R1–R6/W1–W3.
+- Contract fixtures scaffold (`tests/fixtures/scenario_contracts/`) для golden JSON shape validation.
+- `test_scenario_contracts.py`: shape invariants, payload budget gates, call-budget guidance (R1 ≤ 3 calls).
+- Release checklist обновлён scenario contract/perf checks.
 
 ### Changed
-- Улучшена нормализация compact-задач: fallback для `status`/`column` из альтернативных полей (`board_status`, `task_status`, `column_name`, и др.).
-- Для `otask_task_create` добавлен in-memory cache auto-discovery `board_column_id` (меньше повторных запросов к `/boards`).
-- Cookbook пополнен best-practice пайплайном для project/board-scoped выборки задач вместо workspace-wide dump.
+- `otask_tasks_compact_list`: параметры `strict_performer` и `max_pages` с early-stop и bounded auto-pagination.
+- `otask_project_board_tasks_list`: optional compact/filter режим без ломки default raw-контракта.
+- Улучшена compact-нормализация: fallback для `status`/`column` из альтернативных полей + `_coerce_compact_ref`.
+- `otask_task_create`: in-memory cache auto-discovery `board_column_id`.
+- `_build_digest_section` теперь всегда возвращает `truncated: bool` для предсказуемого контракта.
+- Cookbook: scenario-first best-practice pipeline, debug/raw routing notes.
+- Release governance docs синхронизированы с v0.7 profile.
 
 ### Quality
-- Добавлены тесты для strict performer фильтрации, auto-pagination (`max_pages`), enriched status/column, и board-scoped compact filtering.
-- Проверено: `pytest`, `ruff`, `mypy` — green.
+- Новые тесты для: member resolve (exact/ambiguous/not-found/validation), tasks_for_member (performer/scoping/max_items), board_snapshot (baseline/grouped/strict performer), task_tree (depth/done/counters), digest (sections/bounded/validation), overview (shape/counts), contract fixtures (shape invariants/payload budget).
+- Quality gates green: `pytest`, `ruff`, `mypy`.
+- Backward compatibility сохранена: все legacy tool-контракты без breaking changes.
 
 ## [0.6.2] - 2026-05-21
 
