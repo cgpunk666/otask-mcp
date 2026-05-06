@@ -413,6 +413,50 @@ def _extract_response_meta(data: Any) -> dict[str, Any]:
                 meta[key] = nested_data[key]
     return meta
 
+
+def _extract_compact_pagination(data: Any) -> dict[str, Any]:
+    """Extract normalized pagination keys from common oTask response/meta shapes."""
+
+    if not isinstance(data, dict):
+        return {}
+
+    pools: list[dict[str, Any]] = [data]
+    nested_data = data.get("data")
+    if isinstance(nested_data, dict):
+        pools.append(nested_data)
+
+    for pool in tuple(pools):
+        meta = pool.get("meta")
+        if isinstance(meta, dict):
+            pools.append(meta)
+        pagination = pool.get("pagination")
+        if isinstance(pagination, dict):
+            pools.append(pagination)
+
+    aliases: dict[str, tuple[str, ...]] = {
+        "page": ("page", "current_page"),
+        "per_page": ("per_page", "page_size"),
+        "total": ("total", "total_count", "count"),
+        "last_page": ("last_page", "pages", "total_pages"),
+        "has_more": ("has_more", "has_next", "more"),
+    }
+
+    normalized: dict[str, Any] = {}
+    for out_key, candidates in aliases.items():
+        for pool in pools:
+            for candidate in candidates:
+                if candidate in pool:
+                    normalized[out_key] = pool[candidate]
+                    break
+            if out_key in normalized:
+                break
+
+    links = data.get("links")
+    if "has_more" not in normalized and isinstance(links, dict) and "next" in links:
+        normalized["has_more"] = links.get("next") is not None
+
+    return normalized
+
 def _coerce_compact_ref(value: Any) -> dict[str, Any] | None:
     """Return ``{'id', 'name'}`` for dict/str/int values, else ``None``."""
 
@@ -473,6 +517,8 @@ def _compact_task(task: dict[str, Any]) -> dict[str, Any]:
         "localtz_end_at": task.get("localtz_end_at"),
         "status": status,
         "column": column,
+        "column_name": column.get("name") if isinstance(column, dict) else None,
+        "status_name": status.get("name") if isinstance(status, dict) else None,
         "performers": performers,
         "project": _pick_name(task.get("project")),
         "priority": _pick_name(task.get("priority")),

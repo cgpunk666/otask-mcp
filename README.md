@@ -387,6 +387,20 @@ python -m pytest -q
 
 ---
 
+## For AI agents
+
+Use a scenario-first routing path for task discovery:
+
+1. Resolve member identity first (`otask_members_list` with `search`) and get a concrete `member_id`.
+2. Run a *scoped* compact query (`otask_tasks_compact_list`) with filters like `project`, `performer`, `status_id`, `date_from/date_to` (optionally `strict_performer=true`, `max_pages`).
+3. Call `otask_task_get` only for a small set of candidate tasks that need full details.
+
+Avoid workspace-wide raw scans as a default strategy:
+- `otask_tasks_list` and `otask_task_list_get*` are advanced/debug raw endpoints.
+- Use raw payload tools only when compact/scenario endpoints are insufficient.
+
+---
+
 ## Работа с project boards для создания задач
 
 Use catalog-backed read-only board endpoints before `otask_task_create` so agents can discover safe `board_id` / `board_column_id` values without enabling `otask_raw_request`:
