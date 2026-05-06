@@ -63,63 +63,6 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     def _validation_error(*args: Any, **kwargs: Any) -> Any:
         return helpers["_validation_error"](*args, **kwargs)
 
-    def _compact_member_candidate(member: dict[str, Any]) -> dict[str, Any]:
-        user = member.get("user") if isinstance(member.get("user"), dict) else None
-        candidate_id = (
-            member.get("user_id")
-            or member.get("member_id")
-            or member.get("id")
-            or (user.get("id") if user else None)
-        )
-        name = (
-            member.get("name")
-            or member.get("full_name")
-            or member.get("full_name_short")
-            or (user.get("name") if user else None)
-            or (user.get("full_name") if user else None)
-            or (user.get("full_name_short") if user else None)
-        )
-        email = member.get("email") or (user.get("email") if user else None)
-        slug = member.get("slug") or (user.get("slug") if user else None)
-        return {
-            "user_id": candidate_id,
-            "name": name,
-            "email": email,
-            "slug": slug,
-        }
-
-    def _candidate_match_value(candidate: dict[str, Any]) -> str:
-        parts = [candidate.get("name"), candidate.get("email"), candidate.get("slug")]
-        normalized = [str(part).strip().casefold() for part in parts if part is not None and str(part).strip()]
-        return " ".join(normalized)
-
-    def _candidate_exact_values(candidate: dict[str, Any]) -> set[str]:
-        values = {
-            str(candidate.get("user_id")).strip().casefold() if candidate.get("user_id") is not None else "",
-            str(candidate.get("name")).strip().casefold() if candidate.get("name") else "",
-            str(candidate.get("email")).strip().casefold() if candidate.get("email") else "",
-            str(candidate.get("slug")).strip().casefold() if candidate.get("slug") else "",
-        }
-        return {value for value in values if value}
-
-    def _score_candidate(candidate: dict[str, Any], needle: str) -> tuple[int, str, str]:
-        exact_values = _candidate_exact_values(candidate)
-        if needle in exact_values:
-            rank = 0
-        else:
-            text = _candidate_match_value(candidate)
-            if text.startswith(needle):
-                rank = 1
-            elif needle in text:
-                rank = 2
-            else:
-                rank = 3
-        return (
-            rank,
-            str(candidate.get("name") or "").casefold(),
-            str(candidate.get("email") or "").casefold(),
-        )
-
     board_column_cache: dict[tuple[str, str], int | str] = {}
 
     @mcp_server.tool()
@@ -368,49 +311,30 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         if isinstance(performer, int) or performer_query.isdigit():
             performer_id = performer if isinstance(performer, int) else int(performer_query)
         else:
-            members_endpoint = f"/api/v1/ws/{resolved_ws}/members"
-            client = _get_client(config)
-            members_data, members_err = _do_request(
-                client,
-                config,
-                "GET",
-                members_endpoint,
-                params={"search": performer_query},
-                ws_slug=resolved_ws,
-            )
-            if members_err is not None:
-                return members_err
-
-            raw_members = _extract_items(members_data, candidate_keys=("members", "items", "records", "data"))
-            candidates = [_compact_member_candidate(member) for member in raw_members]
-            needle = performer_query.casefold()
-            ranked_matches = [candidate for candidate in candidates if _score_candidate(candidate, needle)[0] < 3]
-            ranked_matches.sort(key=lambda candidate: _score_candidate(candidate, needle))
-
-            if not ranked_matches:
+            from ..tools._member_resolver import resolve_member as _resolve_member
+            try:
+                result = _resolve_member(performer_query, resolved_ws, config=config)
+            except ValueError as exc:
+                return _validation_error(method=method, endpoint=endpoint, error=str(exc), field="performer")
+            if "error" in result:
+                return result["error"]
+            if result.get("ambiguous"):
                 return _validation_error(
-                    method=method,
-                    endpoint=members_endpoint,
+                    method=method, endpoint=endpoint,
+                    error=f"performer '{performer_query}' is ambiguous",
+                    field="performer", matches=result.get("matches", []),
+                )
+            resolved = result.get("resolved")
+            if not resolved:
+                return _validation_error(
+                    method=method, endpoint=endpoint,
                     error=f"member not found for performer '{performer_query}'",
                     field="performer",
                 )
-            top_rank = _score_candidate(ranked_matches[0], needle)[0]
-            top_matches = [candidate for candidate in ranked_matches if _score_candidate(candidate, needle)[0] == top_rank]
-            if len(top_matches) > 1:
-                return _validation_error(
-                    method=method,
-                    endpoint=members_endpoint,
-                    error=f"performer '{performer_query}' is ambiguous",
-                    field="performer",
-                    matches=top_matches,
-                )
-
-            resolved = top_matches[0]
             performer_id = resolved.get("user_id")
             if performer_id is None:
                 return _validation_error(
-                    method=method,
-                    endpoint=members_endpoint,
+                    method=method, endpoint=endpoint,
                     error=f"resolved member '{performer_query}' has no user_id",
                     field="performer",
                 )
