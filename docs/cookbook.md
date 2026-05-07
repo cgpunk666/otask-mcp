@@ -2,7 +2,9 @@
 
 Ниже — типовые сценарии использования инструментов `otask-mcp` из MCP-клиента.
 
-> Обновлено для v0.6.2: используйте `scripts/live_contract_smoke.py` для раздельной диагностики `expected_feature_unavailable` vs реальных endpoint-сбоев; для релизной проверки запускайте `scripts/release_preflight.py`.
+> Обновлено для v0.8.2: добавлены рецепты для Agent Onboarding, Subtask Creation, Safe Task Update, Financial Overview, Resolve Performer, Workspace Discovery, Task Triage Dashboard, Enriched Payment List, Tool Discovery и Core Profile.
+>
+> Для v0.6.2+: используйте `scripts/live_contract_smoke.py` для раздельной диагностики `expected_feature_unavailable` vs реальных endpoint-сбоев; для релизной проверки запускайте `scripts/release_preflight.py`.
 
 Для scenario-first агента (Wave 2/3) рекомендуется профиль:
 
@@ -573,6 +575,211 @@ Raw list-инструменты (`otask_tasks_list`, `otask_task_list_get*`) о�
 {
   "ws_slug": "my-workspace"
 }
+```
+
+---
+
+## v0.7–0.8.2: Новые возможности
+
+### Agent Onboarding — первичное обнаружение workspace
+
+Агент при запуске должен обнаружить рабочее пространство и получить его обзор. Пайплайн:
+
+```
+otask_help("all") → otask_member_resolve(query="John") → otask_workspace_overview(ws_slug="marketing")
+```
+
+Инструмент: `otask_workspace_overview`
+
+```json
+{
+  "ws_slug": "my-workspace",
+  "include_samples": true,
+  "sample_limit": 10
+}
+```
+
+Возвращает сводку: проекты, задачи, участники, CRM-сделки. Идеально для первого контакта агента с workspace.
+
+---
+
+### Workspace Discovery — найти slug по имени
+
+Если известен только название workspace, а slug нужен для остальных инструментов:
+
+Инструмент: `otask_member_resolve` (для поиска участника) или глобальный поиск
+
+```json
+{
+  "query": "Marketing",
+  "ws_slug": null
+}
+```
+
+Альтернатива — использовать `otask_teams_list` для получения списка доступных workspace и их slug.
+
+---
+
+### Resolve Performer — найти user_id по имени
+
+Позволяет найти `member_id` / `performer` по имени, email или слагу с релевантным ранжированием (exact > prefix > contains).
+
+Инструмент: `otask_member_resolve`
+
+```json
+{
+  "query": "John",
+  "ws_slug": "my-workspace"
+}
+```
+
+Возвращает список подходящих участников с ранжированием по релевантности.
+
+---
+
+### Create Subtask — создание подзадачи в один вызов
+
+Создаёт подзадачу, автоматически наследуя проект от родительской задачи.
+
+Инструмент: `otask_task_set_parent` + `otask_task_create` (двухшаговый)
+
+**Шаг 1 — создать задачу:**
+
+```json
+{
+  "name": "Fix button",
+  "priority_id": 3,
+  "ws_slug": "my-workspace"
+}
+```
+
+**Шаг 2 — привязать к родителю:**
+
+```json
+{
+  "task_slug": "TASK-1002",
+  "parent_slug": "ui-redesign",
+  "ws_slug": "my-workspace"
+}
+```
+
+> Совет: задача автоматически унаследует `project_id` от родителя при привязке через `otask_task_set_parent`.
+
+---
+
+### Safe Task Update — merge-обновление без сброса полей
+
+Позволяет обновить только нужные поля задачи, не затрагивая остальные. Возвращает `_meta.changed_fields` и `_meta.previous_values` для аудита.
+
+Инструмент: `otask_task_update`
+
+```json
+{
+  "task_slug": "my-task",
+  "ws_slug": "my-workspace",
+  "json_body": {
+    "priority_id": 3,
+    "performers": [42]
+  }
+}
+```
+
+> Совет: `json_body` — merge-объект. Поля, не указанные в теле, не сбрасываются. Используйте `otask_task_get` до обновления, чтобы увидеть текущее состояние.
+
+---
+
+### Financial Overview — агрегация платежей
+
+Получение сводной финансовой информации за период: доходы, расходы, чистая прибыль, разбивка по категориям, burn rate.
+
+Инструмент: `otask_payment_analytics`
+
+```json
+{
+  "date_from": "2026-01-01",
+  "date_to": "2026-05-31",
+  "ws_slug": "my-workspace"
+}
+```
+
+Возвращает: total_income, total_expense, net, by_category, burn_rate.
+
+---
+
+### Task Triage Dashboard — просроченные/неназначенные/устаревшие задачи
+
+Быстрый обзор проблемных задач по исполнителю. Возвращает ограниченные срезы: overdue, unassigned, review, stale.
+
+Инструмент: `otask_tasks_digest`
+
+```json
+{
+  "performer": "John",
+  "ws_slug": "my-workspace",
+  "limit_per_section": 20
+}
+```
+
+Возвращает четыре секции:
+- **overdue** — задачи с просроченным дедлайном
+- **unassigned** — задачи без исполнителя
+- **review** — задачи на ревью
+- **stale** — задачи без активности > 7 дней
+
+---
+
+### Enriched Payment List — платежи с названиями категорий
+
+Получение списка платежей с включёнными названиями категорий (вместо только category_id).
+
+Инструмент: `otask_payments_list`
+
+```json
+{
+  "date_from": "2026-01-01",
+  "ws_slug": "my-workspace",
+  "per_page": 50
+}
+```
+
+> Совет: для агрегации по категориям используйте `otask_payment_analytics`. Для получения названий категорий — `otask_payment_categories_list`.
+
+---
+
+### Tool Discovery — найти нужные инструменты по сценарию
+
+Позволяет агенту быстро найти релевантные инструменты для конкретного сценария.
+
+Инструмент: `otask_endpoint_search`
+
+```json
+{
+  "query": "create subtask",
+  "limit": 10
+}
+```
+
+Возвращает: summary, подходящие инструменты, примеры использования, tips.
+
+---
+
+### Core Profile Setup — лёгкая конфигурация агента
+
+Профиль `core` включает ~30 инструментов для повседневных агентских workflow.
+
+```bash
+OTASK_TOOL_PROFILE=core
+```
+
+Сравнение профилей:
+- **core** (~30 инструментов) — базовые CRUD: проекты, задачи, комментарии, файлы
+- **ops** (~60 инструментов) — core + CRM, финансы, хранилище, аналитика
+- **full** (~90+ инструментов) — все доступные инструменты
+
+```bash
+# Комбинирование с исключениями
+OTASK_TOOL_PROFILE=core
+OTASK_TOOL_EXCLUDE=otask_task_delete,otask_project_delete
 ```
 
 ---
