@@ -276,12 +276,47 @@ def _error_code_for_endpoint(status_code: int | None, endpoint: str, *, body: An
     return "request_failed"
 
 def _normalize_error(error: OtaskAPIError, *, method: str, endpoint: str) -> dict[str, Any]:
-    """Wrap a normalized client error with endpoint metadata."""
+    """Wrap a normalized client error with endpoint metadata.
+
+    Adds contextual ``hint`` and ``alternative_tool`` fields for common
+    error codes so agents can self-correct instead of assuming MCP is broken.
+    """
 
     error_code = _error_code_for_endpoint(error.status_code, endpoint, body=error.body)
     message = error.message
     if error_code == "feature_unavailable":
         message = "Feature unavailable in current oTask plan/workspace"
+
+    hint: str | None = None
+    alternative_tool: str | None = None
+
+    if error.status_code == 403:
+        hint = (
+            "This endpoint may require owner/admin role. "
+            "Try otask_workspace_overview for accessible summary."
+        )
+        alternative_tool = "otask_workspace_overview"
+    elif error.status_code == 404 and "/ws/" in endpoint:
+        hint = (
+            "Workspace not found. Use UUID slug (not human name). "
+            "Check otask_teams_list for available slugs."
+        )
+        alternative_tool = "otask_teams_list"
+    elif error.status_code == 422:
+        body_text = str(error.body).casefold()
+        required_hints = ("required", "обязател", "не найден")
+        if any(h in body_text for h in required_hints):
+            hint = (
+                "API requires specific fields. "
+                "Use otask_task_patch with merge=True for safe partial updates."
+            )
+            alternative_tool = "otask_task_patch"
+
+    extra: dict[str, Any] = {}
+    if hint is not None:
+        extra["hint"] = hint
+    if alternative_tool is not None:
+        extra["alternative_tool"] = alternative_tool
 
     return _make_error(
         message,
@@ -298,6 +333,7 @@ def _normalize_error(error: OtaskAPIError, *, method: str, endpoint: str) -> dic
         path=error.path,
         body=error.body,
         error_code=error_code,
+        **extra,
     )
 
 def _missing_ws_error(*, method: str, endpoint: str) -> dict[str, Any]:

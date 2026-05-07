@@ -731,7 +731,12 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         include_samples: bool = True,
         sample_limit: int = 10,
     ) -> dict[str, Any]:
-        """Return bounded, deterministic workspace summary with optional samples."""
+        """Return bounded, deterministic workspace summary with optional samples.
+
+        The response includes ``reference_data`` with hardcoded lookup tables
+        (task priorities, project priorities, payment types) that the oTask API
+        does not expose via dedicated endpoints.
+        """
 
         method = "GET"
         config = _config_factory()
@@ -794,6 +799,23 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 "open": max(len(task_items) - done_count, 0),
                 "overdue": overdue_count,
                 "no_performer": no_performer_count,
+            },
+            "reference_data": {
+                "task_priorities": [
+                    {"id": 1, "name": "Низкий"},
+                    {"id": 2, "name": "Средний"},
+                    {"id": 3, "name": "Высокий"},
+                    {"id": 4, "name": "Критический"},
+                ],
+                "project_priorities": [
+                    {"id": 100, "name": "Низкий"},
+                    {"id": 200, "name": "Средний"},
+                    {"id": 300, "name": "Высокий"},
+                ],
+                "payment_types": [
+                    {"id": 100, "name": "Доход"},
+                    {"id": 200, "name": "Расход"},
+                ],
             },
         }
 
@@ -944,6 +966,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         priority_id: int | str | None = None,
         project_id: int | str | None = None,
         custom_fields: dict[str, Any] | list[Any] | None = None,
+        performers: list[int] | list[str] | None = None,
     ) -> dict[str, Any]:
         """Create an oTask task after validating required fields locally.
     
@@ -954,6 +977,8 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         automatically (fetched via the project boards endpoint).
     
         ``project_id`` accepts either a UUID string or an integer.
+        ``priority_id``: 1=low, 2=medium, 3=high, 4=critical.
+        ``performers``: array of user_id integers from ``otask_members_list``.
         """
     
         method = "POST"
@@ -989,6 +1014,9 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 # Looks like a UUID — pass it through as-is
                 pass
     
+        # Normalize: treat empty performers list as not provided
+        normalized_performers = performers if performers else None
+
         body = _compact_params(
             {
                 "name": name,
@@ -1000,6 +1028,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 "priority_id": priority_id,
                 "project_id": normalized_project_id,
                 "custom_fields": custom_fields,
+                "performers": normalized_performers,
             }
         )
     
@@ -1019,6 +1048,181 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 result["task_url"] = f"{config.base_url}/{resolved_ws}/tasks/{slug}"
     
         return result
+
+    @mcp_server.tool()
+    def otask_task_patch(
+        task_slug: str,
+        name: str | None = None,
+        description: str | None = None,
+        priority_id: int | str | None = None,
+        performers: list[int] | list[str] | None = None,
+        end_at: str | None = None,
+        board_column_id: int | str | None = None,
+        merge: bool = True,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Apply a partial update to an oTask task with automatic merge.
+
+        When ``merge=True`` (default), reads the current task state first,
+        then merges only the fields you provide, and sends the complete body
+        to the API. This prevents accidental resets of priority, deadline,
+        or performers.
+
+        When ``merge=False``, sends only the provided fields directly.
+
+        **priority_id**: 1=low, 2=medium, 3=high, 4=critical.
+        **performers**: array of user_id integers from ``otask_members_list``.
+        """
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+
+        # Validate: at least one updatable field must be provided
+        provided_fields = _compact_params(
+            {
+                "name": name,
+                "description": description,
+                "priority_id": priority_id,
+                "performers": performers,
+                "end_at": end_at,
+                "board_column_id": board_column_id,
+            }
+        )
+        if not provided_fields:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="At least one field to patch must be provided (name, description, priority_id, performers, end_at, or board_column_id)",
+            )
+
+        client = _get_client(config)
+
+        if merge:
+            # Step 1: GET current task state
+            get_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
+            try:
+                current_data = client.request("GET", get_endpoint)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method="GET", endpoint=get_endpoint)
+
+            # Step 2: Extract current values from the response
+            # API returns task in data.data or data directly
+            task_obj: dict[str, Any]
+            if isinstance(current_data, dict):
+                inner = current_data.get("data")
+                if isinstance(inner, dict):
+                    task_obj = inner
+                else:
+                    task_obj = current_data
+            else:
+                task_obj = {}
+
+            # Extract current performers as list of ids
+            current_performers_raw = task_obj.get("performers")
+            current_performers: list[int] = []
+            if isinstance(current_performers_raw, list):
+                for p in current_performers_raw:
+                    if isinstance(p, dict) and p.get("id") is not None:
+                        pid = p["id"]
+                        if isinstance(pid, int):
+                            current_performers.append(pid)
+                        elif isinstance(pid, str) and pid.isdigit():
+                            current_performers.append(int(pid))
+
+            # Extract current priority_id
+            current_priority_raw = task_obj.get("priority")
+            current_priority_id: int | str | None = None
+            if isinstance(current_priority_raw, dict):
+                current_priority_id = current_priority_raw.get("id")
+            elif current_priority_raw is not None:
+                current_priority_id = current_priority_raw
+
+            # Extract current board_column_id
+            current_column_raw = task_obj.get("board_column")
+            current_column_id: int | str | None = None
+            if isinstance(current_column_raw, dict):
+                current_column_id = current_column_raw.get("id")
+            elif current_column_raw is not None:
+                current_column_id = current_column_raw
+
+            # Build previous_values for meta
+            previous_values: dict[str, Any] = {}
+            if "name" in provided_fields:
+                previous_values["name"] = task_obj.get("name")
+            if "description" in provided_fields:
+                previous_values["description"] = task_obj.get("description")
+            if "priority_id" in provided_fields:
+                previous_values["priority_id"] = current_priority_id
+            if "performers" in provided_fields:
+                previous_values["performers"] = current_performers
+            if "end_at" in provided_fields:
+                previous_values["end_at"] = task_obj.get("end_at")
+            if "board_column_id" in provided_fields:
+                previous_values["board_column_id"] = current_column_id
+
+            # Step 3: Build merged body (current values + overrides)
+            merged_performers = performers if performers is not None else current_performers
+            # Normalize performers to list of ints
+            normalized_performers: list[int] = []
+            for p in merged_performers:
+                if isinstance(p, int):
+                    normalized_performers.append(p)
+                elif isinstance(p, str) and p.isdigit():
+                    normalized_performers.append(int(p))
+
+            body: dict[str, Any] = {
+                "name": name if name is not None else task_obj.get("name"),
+                "description": description if description is not None else task_obj.get("description"),
+                "priority_id": priority_id if priority_id is not None else current_priority_id,
+                "performers": normalized_performers,
+                "end_at": end_at if end_at is not None else task_obj.get("end_at"),
+                "board_column_id": board_column_id if board_column_id is not None else current_column_id,
+            }
+
+            # Include project_id and board_id from current task if present
+            if task_obj.get("project_id") is not None:
+                body["project_id"] = task_obj["project_id"]
+            elif isinstance(task_obj.get("project"), dict) and task_obj["project"].get("id") is not None:
+                body["project_id"] = task_obj["project"]["id"]
+
+            if task_obj.get("board_id") is not None:
+                body["board_id"] = task_obj["board_id"]
+
+            # Remove None values from the body
+            body = _compact_params(body)
+
+            # Step 4: Send the merged update
+            try:
+                data = client.request(method, endpoint, json=body)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+
+            result = _normalize_success(method=method, endpoint=endpoint, data=data)
+            result["_meta"] = {
+                "changed_fields": list(provided_fields.keys()),
+                "previous_values": previous_values,
+                "merge": True,
+            }
+            return result
+
+        else:
+            # merge=False: send only provided fields directly
+            body = provided_fields
+            try:
+                data = client.request(method, endpoint, json=body)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+            result = _normalize_success(method=method, endpoint=endpoint, data=data)
+            result["_meta"] = {
+                "changed_fields": list(provided_fields.keys()),
+                "merge": False,
+            }
+            return result
 
     @mcp_server.tool()
     def otask_task_update(task_slug: str, json_body: dict[str, Any] | None = None, ws_slug: str | None = None) -> dict[str, Any]:
@@ -1613,10 +1817,12 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     @mcp_server.tool()
     def otask_task_set_parent(
         task_slug: str,
-        parent_slug: str,
+        parent_slug: str | None = None,
+        parent_id: int | str | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Set the parent task for an oTask task (create subtask relationship)."""
+        """Set the parent task for an oTask task (create subtask relationship).
+        Accept parent_slug or parent_id; resolves slug to id automatically."""
     
         method = "POST"
         config = _config_factory()
@@ -1625,7 +1831,35 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
-        body = _compact_params({"parent_slug": parent_slug})
+    
+        # Resolve parent identifier to an integer id
+        if parent_id is not None:
+            resolved_parent_id = int(parent_id)
+        elif parent_slug is not None:
+            # parent_slug might be a digit-string that is actually an id
+            if parent_slug.isdigit():
+                resolved_parent_id = int(parent_slug)
+            else:
+                # Fetch task by slug to extract its numeric id
+                lookup_endpoint = "/api/v1/ws/{ws_slug}/tasks/{parent_slug}".format(
+                    ws_slug=resolved_ws, parent_slug=parent_slug
+                )
+                client = _get_client(config)
+                try:
+                    task_data = client.request("GET", lookup_endpoint)
+                except OtaskAPIError as exc:
+                    return _normalize_error(exc, method="GET", endpoint=lookup_endpoint)
+                # API returns the task object — extract id
+                if isinstance(task_data, dict) and "id" in task_data:
+                    resolved_parent_id = int(task_data["id"])
+                elif isinstance(task_data, dict) and "data" in task_data and isinstance(task_data["data"], dict) and "id" in task_data["data"]:
+                    resolved_parent_id = int(task_data["data"]["id"])
+                else:
+                    return {"ok": False, "error": f"Could not resolve parent_slug '{parent_slug}' to a task id", "method": method, "endpoint": endpoint}
+        else:
+            return {"ok": False, "error": "Either parent_slug or parent_id is required", "method": method, "endpoint": endpoint}
+    
+        body = _compact_params({"parent_id": resolved_parent_id})
     
         client = _get_client(config)
         try:

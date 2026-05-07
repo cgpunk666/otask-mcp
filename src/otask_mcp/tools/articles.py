@@ -86,7 +86,8 @@ def register_articles_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         parent_id: int | str | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Create a knowledge base article. Only ``name`` is required."""
+        """Create a knowledge base article. Only ``name`` is required.
+        Note: the API field is 'title'; parameter 'name' is automatically mapped."""
 
         method = "POST"
         config = _config_factory()
@@ -106,7 +107,7 @@ def register_articles_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
 
         body = _compact_params(
             {
-                "name": name,
+                "title": name,
                 "content": content,
                 "parent_id": parent_id,
             }
@@ -137,7 +138,7 @@ def register_articles_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         endpoint = endpoint_template.format(ws_slug=resolved_ws, article_slug=article_slug)
         body = _compact_params(
             {
-                "name": name,
+                "title": name,
                 "content": content,
             }
         )

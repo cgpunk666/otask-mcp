@@ -824,6 +824,13 @@ def test_workspace_overview_shape_counts_and_samples(monkeypatch: pytest.MonkeyP
     assert len(result["data"]["samples"]["projects"]) == 2
     assert len(result["data"]["samples"]["tasks"]) == 2
 
+    # reference_data
+    ref = result["data"]["reference_data"]
+    assert len(ref["task_priorities"]) == 4
+    assert ref["task_priorities"][0] == {"id": 1, "name": "Низкий"}
+    assert len(ref["project_priorities"]) == 3
+    assert len(ref["payment_types"]) == 2
+
 
 def test_workspace_overview_validates_sample_limit(fake_setup: dict[str, Any]) -> None:
     result = server.otask_workspace_overview(sample_limit=0)
@@ -2208,3 +2215,280 @@ def test_task_meta_read_tools_return_safe_error_when_ws_missing(fake_setup: dict
         assert result["ok"] is False
         assert "ws_slug is required" in result["error"]
         assert fake_setup["clients"] == []
+
+
+# ---------------------------------------------------------------------------
+# Article tools: name→title API field mapping
+# ---------------------------------------------------------------------------
+
+
+def test_article_create_sends_title_in_body_not_name(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_article_create(name="My Article", content="Some text", parent_id=5)
+
+    assert result["ok"] is True
+    req = last_request(fake_setup)
+    assert req["json"] == {"title": "My Article", "content": "Some text", "parent_id": 5}
+    assert "name" not in req["json"]
+
+
+def test_article_create_sends_title_only_when_name_provided(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_article_create(name="Solo Title")
+
+    assert result["ok"] is True
+    req = last_request(fake_setup)
+    assert req["json"] == {"title": "Solo Title"}
+    assert "name" not in req["json"]
+
+
+def test_article_update_sends_title_in_body_not_name(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_article_update(article_slug="art-1", name="Updated Title", content="Updated text")
+
+    assert result["ok"] is True
+    req = last_request(fake_setup)
+    assert req["json"] == {"title": "Updated Title", "content": "Updated text"}
+    assert "name" not in req["json"]
+
+
+def test_article_update_sends_title_only(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_article_update(article_slug="art-2", name="New Title")
+
+    assert result["ok"] is True
+    req = last_request(fake_setup)
+    assert req["json"] == {"title": "New Title"}
+    assert "name" not in req["json"]
+
+
+# ---------------------------------------------------------------------------
+# Task set_parent: resolves parent_slug to parent_id
+# ---------------------------------------------------------------------------
+
+
+def test_task_set_parent_with_parent_id_sends_int(fake_setup: dict[str, Any]) -> None:
+    """When parent_id is provided directly, body should contain {"parent_id": <int>}."""
+    result = server.otask_task_set_parent(task_slug="child-1", parent_id=42)
+
+    assert result["ok"] is True
+    req = last_request(fake_setup)
+    assert req["json"] == {"parent_id": 42}
+
+
+def test_task_set_parent_with_parent_slug_resolves_to_id(fake_setup: dict[str, Any]) -> None:
+    """When parent_slug is given, tool should GET the parent task to resolve its id."""
+    # The response is returned for both the GET (resolve) and POST (set parent) calls.
+    fake_setup["response"] = {"id": 99, "name": "Parent task"}
+
+    result = server.otask_task_set_parent(task_slug="child-1", parent_slug="parent-slug")
+
+    assert result["ok"] is True
+    # Two clients are created: one for GET (resolve slug), one for POST (set parent)
+    clients = fake_setup["clients"]
+    assert len(clients) >= 2
+    get_client = clients[-2]
+    post_client = clients[-1]
+    assert len(get_client.requests) == 1
+    assert get_client.requests[0]["method"] == "GET"
+    assert "parent-slug" in get_client.requests[0]["path"]
+    assert len(post_client.requests) == 1
+    assert post_client.requests[0]["method"] == "POST"
+    assert post_client.requests[0]["json"] == {"parent_id": 99}
+
+
+def test_task_set_parent_with_digit_slug_uses_as_id(fake_setup: dict[str, Any]) -> None:
+    """A digit-only parent_slug should be treated as an id without a GET lookup."""
+    result = server.otask_task_set_parent(task_slug="child-1", parent_slug="55")
+
+    assert result["ok"] is True
+    client = fake_setup["clients"][-1]
+    # Only one request — no lookup needed
+    assert len(client.requests) == 1
+    assert client.requests[0]["json"] == {"parent_id": 55}
+
+
+def test_task_set_parent_with_neither_returns_error(fake_setup: dict[str, Any]) -> None:
+    """When neither parent_slug nor parent_id is provided, return a validation error."""
+    result = server.otask_task_set_parent(task_slug="child-1")
+
+    assert result["ok"] is False
+    assert "required" in result["error"]
+
+
+# ---------------------------------------------------------------------------
+# otask_task_patch tests
+# ---------------------------------------------------------------------------
+
+
+def test_task_patch_merge_true_gets_then_posts_merged_fields(monkeypatch: pytest.MonkeyPatch) -> None:
+    """merge=True: GET current task, merge provided fields, POST complete body."""
+    responses = [
+        # 1st request: GET current task
+        {
+            "data": {
+                "id": 7,
+                "slug": "task-7",
+                "name": "Old name",
+                "description": "Old desc",
+                "end_at": "2026-05-20T12:00:00Z",
+                "priority": {"id": 2, "name": "Medium"},
+                "performers": [{"id": 10117, "full_name": "Alice"}, {"id": 42, "full_name": "Bob"}],
+                "project": {"id": 3, "name": "Project X"},
+                "board_id": 10,
+                "board_column": {"id": 5, "name": "In Progress"},
+            }
+        },
+        # 2nd request: POST update with merged body
+        {"data": {"id": 7, "slug": "task-7", "name": "New name"}, "success": True},
+    ]
+
+    class SequenceClient:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            self.calls: list[dict[str, Any]] = []
+
+        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+            self.calls.append({"method": method, "path": path, "params": params, **kwargs})
+            return responses[len(self.calls) - 1]
+
+        def close(self) -> None:
+            return None
+
+    created: list[SequenceClient] = []
+    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="main")
+
+    def config_factory() -> OtaskConfig:
+        return config
+
+    def client_factory(cfg: OtaskConfig | None = None) -> SequenceClient:
+        client = SequenceClient(cfg)
+        created.append(client)
+        return client
+
+    server._reset_shared_client()
+    monkeypatch.setattr(server, "_config_factory", config_factory)
+    monkeypatch.setattr(server, "_client_factory", client_factory)
+    monkeypatch.setattr(server, "_DEFAULT_CLIENT_FACTORY", client_factory)
+
+    task_patch = getattr(server, "otask_task_patch")
+    result = task_patch(
+        task_slug="task-7",
+        name="New name",
+        priority_id=3,
+    )
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/tasks/task-7/update"
+
+    # Should have made two requests: GET then POST
+    assert len(created[0].calls) == 2
+
+    # First call: GET current task
+    get_call = created[0].calls[0]
+    assert get_call["method"] == "GET"
+    assert get_call["path"] == "/api/v1/ws/main/tasks/task-7"
+
+    # Second call: POST update with merged body
+    post_call = created[0].calls[1]
+    assert post_call["method"] == "POST"
+    assert post_call["path"] == "/api/v1/ws/main/tasks/task-7/update"
+    post_body = post_call["json"]
+
+    # Overridden fields
+    assert post_body["name"] == "New name"
+    assert post_body["priority_id"] == 3
+
+    # Preserved from current task
+    assert post_body["description"] == "Old desc"
+    assert post_body["end_at"] == "2026-05-20T12:00:00Z"
+    assert post_body["performers"] == [10117, 42]
+    assert post_body["board_column_id"] == 5
+    assert post_body["project_id"] == 3
+    assert post_body["board_id"] == 10
+
+    # _meta checks
+    assert result["_meta"]["merge"] is True
+    assert sorted(result["_meta"]["changed_fields"]) == ["name", "priority_id"]
+    assert result["_meta"]["previous_values"]["name"] == "Old name"
+    assert result["_meta"]["previous_values"]["priority_id"] == 2
+
+    server._reset_shared_client()
+
+
+def test_task_patch_merge_false_posts_only_provided_fields(fake_setup: dict[str, Any]) -> None:
+    """merge=False: POST only the provided fields, no GET."""
+    task_patch = getattr(server, "otask_task_patch")
+    result = task_patch(
+        task_slug="abc-1",
+        name="Updated name",
+        description="New desc",
+        merge=False,
+    )
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/update"
+
+    # Only one POST request (no GET)
+    client = fake_setup["clients"][-1]
+    assert len(client.requests) == 1
+    assert client.requests[0]["method"] == "POST"
+    assert client.requests[0]["json"] == {"name": "Updated name", "description": "New desc"}
+
+    # _meta checks
+    assert result["_meta"]["merge"] is False
+    assert sorted(result["_meta"]["changed_fields"]) == ["description", "name"]
+    assert "previous_values" not in result["_meta"]
+
+
+def test_task_patch_no_fields_returns_validation_error(fake_setup: dict[str, Any]) -> None:
+    """No updatable fields provided → validation error."""
+    task_patch = getattr(server, "otask_task_patch")
+    result = task_patch(task_slug="abc-1")
+
+    assert result["ok"] is False
+    assert "At least one field" in result["error"]
+    assert result["method"] == "POST"
+
+    # No client should have been created (validation fails before _get_client)
+    assert len(fake_setup["clients"]) == 0
+
+
+def test_task_patch_merge_true_includes_changed_fields_and_previous_values(fake_setup: dict[str, Any]) -> None:
+    """merge=True returns _meta with changed_fields and previous_values."""
+    # First request (GET) returns current task
+    # Second request (POST) returns updated task
+    fake_setup["response"] = {
+        "data": {
+            "id": 5,
+            "slug": "task-5",
+            "name": "Original",
+            "description": "Old description",
+            "end_at": "2026-06-01T00:00:00Z",
+            "priority": {"id": 1, "name": "Low"},
+            "performers": [{"id": 10, "full_name": "User A"}],
+        }
+    }
+
+    task_patch = getattr(server, "otask_task_patch")
+    result = task_patch(
+        task_slug="task-5",
+        end_at="2026-06-15T00:00:00Z",
+        performers=[10, 20],
+    )
+
+    assert result["ok"] is True
+    meta = result["_meta"]
+    assert meta["merge"] is True
+    assert sorted(meta["changed_fields"]) == ["end_at", "performers"]
+    assert meta["previous_values"]["end_at"] == "2026-06-01T00:00:00Z"
+    assert meta["previous_values"]["performers"] == [10]
+
+
+def test_task_patch_missing_ws_returns_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Missing workspace slug → _missing_ws_error."""
+    config = OtaskConfig(user="user", password="pw", base_url="https://api.test")
+    monkeypatch.setattr(server, "_config_factory", lambda: config)
+
+    task_patch = getattr(server, "otask_task_patch")
+    result = task_patch(task_slug="abc-1", name="test")
+
+    assert result["ok"] is False
+    assert "ws_slug is required" in result["error"]
