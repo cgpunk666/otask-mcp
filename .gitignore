@@ -1,5 +1,27 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
 .venv/
 .env
+
+# Internal / development-only
+think/
+tests/
+config/slo-policy.json
+
+# CI-generated reports
+docs/ci-regression-history.jsonl
+docs/coverage-report.*
+docs/live-contract-smoke-report.json
+docs/nightly-drift-summary.*
+docs/observability-*
+docs/regression-trend-dashboard.*
+docs/release-preflight-report.json
+docs/release-tag-report.json
+docs/slo-evaluation-report.json
+docs/tool-inventory.json
+
+# One-time extraction scripts
+scripts/_extract_split*.py
