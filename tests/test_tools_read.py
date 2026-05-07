@@ -2492,3 +2492,63 @@ def test_task_patch_missing_ws_returns_error(monkeypatch: pytest.MonkeyPatch) ->
 
     assert result["ok"] is False
     assert "ws_slug is required" in result["error"]
+
+
+# ── otask_help tests ─────────────────────────────────────────────────────────
+
+
+def test_help_exact_topic() -> None:
+    result = server.otask_help(topic="payments")
+
+    assert result["topic"] == "payments"
+    assert result["guide"]["summary"] == "List, create, and analyze payments."
+    assert "otask_payments_list" in result["guide"]["tools"]
+    assert len(result["guide"]["tips"]) >= 1
+    assert "payments" in result["available_topics"]
+
+
+def test_help_exact_topic_normalizes_whitespace() -> None:
+    result = server.otask_help(topic="  Create Subtask  ")
+
+    assert result["topic"] == "create-subtask"
+    assert result["guide"]["summary"] == "Create a subtask and link it to a parent task."
+
+
+def test_help_all_topics() -> None:
+    result = server.otask_help(topic="all")
+
+    assert result["topic"] == "all"
+    assert len(result["guide"]) >= 10
+    # Each entry has summary and tools
+    for name, entry in result["guide"].items():
+        assert "summary" in entry
+        assert "tools" in entry
+    assert result["available_topics"] == list(result["guide"].keys())
+
+
+def test_help_fuzzy_match() -> None:
+    result = server.otask_help(topic="board")
+
+    # "board" is a substring of "boards"
+    assert result["topic"] == "boards"
+    assert result["guide"]["summary"] == "Work with kanban boards and columns."
+    assert "otask_board_snapshot" in result["guide"]["tools"]
+
+
+def test_help_fuzzy_match_reverse() -> None:
+    # A longer input that contains a topic key as substring
+    result = server.otask_help(topic="crm-deal-flow")
+
+    assert result["topic"] == "crm-deal"
+    assert result["guide"] is not None
+
+
+def test_help_unknown_returns_available() -> None:
+    result = server.otask_help(topic="nonexistent-xyz")
+
+    assert result["topic"] == "nonexistent-xyz"
+    assert result["guide"] is None
+    assert len(result["available_topics"]) >= 10
+    assert "payments" in result["available_topics"]
+    assert "boards" in result["available_topics"]
+

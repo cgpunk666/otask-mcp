@@ -52,6 +52,37 @@ TOOL_PROFILE_PREFIXES: dict[str, tuple[str, ...]] = {
     ),
 }
 
+_CORE_TOOLS: frozenset[str] = frozenset({
+    "otask_task_get",
+    "otask_tasks_list",
+    "otask_tasks_compact_list",
+    "otask_tasks_for_member",
+    "otask_task_tree",
+    "otask_tasks_digest",
+    "otask_task_calendar",
+    "otask_task_month_calendar",
+    "otask_task_create",
+    "otask_task_patch",
+    "otask_task_update",
+    "otask_task_delete",
+    "otask_task_move",
+    "otask_task_set_parent",
+    "otask_task_timer_start",
+    "otask_task_timer_stop",
+    "otask_comment_add",
+    "otask_comments_list",
+    "otask_project_get",
+    "otask_projects_list",
+    "otask_project_tasks",
+    "otask_board_snapshot",
+    "otask_member_resolve",
+    "otask_members_list",
+    "otask_workspace_overview",
+    "otask_tag_create",
+    "otask_tag_update",
+    "otask_global_search",
+})
+
 DOMAIN_PREFIXES: list[tuple[str, str]] = [
     ("crm", "otask_crm_"),
     ("projects", "otask_project_"),
@@ -90,7 +121,17 @@ SPECIAL_DOMAIN: dict[str, str] = {
     "otask_health": "system",
     "otask_raw_request": "escape-hatch",
     "otask_teams_list": "workspace",
+    "otask_help": "system",
 }
+
+WRITE_SUFFIXES: tuple[str, ...] = (
+    "_create", "_update", "_delete", "_destroy", "_remove", "_cancel",
+    "_invite", "_accept", "_change_role", "_add", "_start", "_stop",
+    "_move", "_archive", "_duplicate", "_set_parent", "_set_reminder",
+    "_remove_reminder", "_disable_recurring", "_update_recurring",
+    "_update_picture", "_file_upload", "_download", "_upload", "_rename",
+    "_create_folder", "_submit", "_patch",
+)
 
 
 @dataclass(frozen=True)
@@ -137,7 +178,25 @@ def classify_profiles(tool_name: str) -> tuple[str, ...]:
         for profile, prefixes in TOOL_PROFILE_PREFIXES.items()
         if any(tool_name.startswith(prefix) for prefix in prefixes)
     ]
+    if tool_name in _CORE_TOOLS:
+        matches.append("core")
     return tuple(sorted(matches))
+
+
+def classify_operation(tool_name: str) -> str:
+    """Return 'write' or 'read' based on tool name suffix."""
+
+    if tool_name.endswith(WRITE_SUFFIXES):
+        return "write"
+    return "read"
+
+
+def domain_tag(tool_name: str) -> str:
+    """Return a tag like '[tasks/read]' for a tool."""
+
+    domain = classify_domain(tool_name)
+    operation = classify_operation(tool_name)
+    return f"[{domain}/{operation}]"
 
 
 def build_inventory(tool_names: list[str]) -> dict[str, Any]:
@@ -150,6 +209,7 @@ def build_inventory(tool_names: list[str]) -> dict[str, Any]:
 
     domain_counts: dict[str, int] = {}
     profile_counts: dict[str, int] = {name: 0 for name in sorted(TOOL_PROFILE_PREFIXES)}
+    profile_counts["core"] = 0
     for row in rows:
         domain_counts[row.domain] = domain_counts.get(row.domain, 0) + 1
         for profile in row.profiles:

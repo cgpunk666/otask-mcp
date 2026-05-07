@@ -7,7 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-_No unreleased changes yet._
+## [0.8.1] - 2026-05-21
+
+### Added — Tool Discovery
+- `otask_help(topic)`: one-shot workflow guide for agents. 12 topics (assign-performer, create-subtask, update-task, create-project, manage-priorities, payments, articles, crm-deal, boards, members, tasks-overview, workspace-setup) + "all" listing. Returns summary, relevant tools, example call, and tips. Fuzzy matching on topic name.
+- Domain tags `[domain/read|write]` prefixed to all tool descriptions (e.g. `[tasks/write] Create a task...`). Agents see category + operation type at a glance.
+- `core` tool profile: curated set of ~28 everyday tools (task CRUD, comments, projects, members, overview, search, help). Set `OTASK_TOOL_PROFILE=core` for lightweight agent setups.
+
+### Quality
+- 553 tests passing (+31 from v0.8.0).
+- `ruff check`, `mypy` clean on 25 source files.
+- New test files: `tests/test_tool_inventory.py` (domain tags), expanded `tests/test_tool_profiles.py` (core profile).
 
 ## [0.8.0] - 2026-05-21
 

@@ -11,6 +11,7 @@ from mcp.server.fastmcp import FastMCP
 from .client import OtaskAPIError, OtaskClient
 from .config import OtaskConfig
 from .structured_logging import ensure_correlation_id, log_tool_event
+from .tool_inventory import domain_tag as _domain_tag
 from .tools.clients import register_clients_tools
 from .tools.crm import register_crm_tools
 from .tools.articles import register_articles_tools
@@ -65,6 +66,45 @@ _TOOL_PROFILE_PREFIXES: dict[str, tuple[str, ...]] = {
     ),
 }
 
+_CORE_TOOLS: frozenset[str] = frozenset({
+    # Task read
+    "otask_task_get",
+    "otask_tasks_list",
+    "otask_tasks_compact_list",
+    "otask_tasks_for_member",
+    "otask_task_tree",
+    "otask_tasks_digest",
+    "otask_task_calendar",
+    "otask_task_month_calendar",
+    # Task write
+    "otask_task_create",
+    "otask_task_patch",
+    "otask_task_update",
+    "otask_task_delete",
+    "otask_task_move",
+    "otask_task_set_parent",
+    "otask_task_timer_start",
+    "otask_task_timer_stop",
+    # Comments
+    "otask_comment_add",
+    "otask_comments_list",
+    # Projects
+    "otask_project_get",
+    "otask_projects_list",
+    "otask_project_tasks",
+    "otask_board_snapshot",
+    # Members
+    "otask_member_resolve",
+    "otask_members_list",
+    # Overview
+    "otask_workspace_overview",
+    # Tags
+    "otask_tag_create",
+    "otask_tag_update",
+    # Search
+    "otask_global_search",
+})
+
 def _parse_csv_env_list(raw: str | None) -> set[str]:
     """Parse comma-separated env var values into a normalized tool-name set."""
 
@@ -86,14 +126,18 @@ def _resolve_tool_profile_selection(
 ) -> set[str]:
     """Resolve final tool-name allow-list from profile + include/exclude overrides."""
 
-    prefixes = _TOOL_PROFILE_PREFIXES.get(profile_name)
-    if prefixes is None:
-        allowed = ", ".join(sorted(_TOOL_PROFILE_PREFIXES))
-        raise ValueError(
-            f"Unknown OTASK_TOOL_PROFILE '{profile_name}'. Allowed values: {allowed}"
-        )
+    if profile_name == "core":
+        selected = available_tool_names & _CORE_TOOLS
+    else:
+        prefixes = _TOOL_PROFILE_PREFIXES.get(profile_name)
+        if prefixes is None:
+            allowed_values = sorted(set(_TOOL_PROFILE_PREFIXES) | {"core"})
+            allowed = ", ".join(allowed_values)
+            raise ValueError(
+                f"Unknown OTASK_TOOL_PROFILE '{profile_name}'. Allowed values: {allowed}"
+            )
 
-    selected = {name for name in available_tool_names if _matches_any_prefix(name, prefixes)}
+        selected = {name for name in available_tool_names if _matches_any_prefix(name, prefixes)}
     if include_names:
         selected |= include_names & available_tool_names
     if exclude_names:
@@ -109,7 +153,8 @@ def apply_tool_profile(
 ) -> set[str]:
     """Filter the FastMCP tool registry in-place before server startup.
 
-    Profile membership is prefix-based via ``_TOOL_PROFILE_PREFIXES``.
+    Profile membership is prefix-based via ``_TOOL_PROFILE_PREFIXES``,
+    except for the ``core`` profile which uses an explicit tool-name allowlist.
     """
 
     server = mcp_server or mcp
@@ -119,6 +164,15 @@ def apply_tool_profile(
     resolved_exclude = exclude_names or _parse_csv_env_list(os.getenv("OTASK_TOOL_EXCLUDE"))
 
     tool_names = set(server._tool_manager._tools.keys())
+
+    # Apply domain tags to all tool descriptions before filtering
+    for tool_name in list(server._tool_manager._tools.keys()):
+        tool = server._tool_manager._tools[tool_name]
+        tag = _domain_tag(tool_name)
+        current_desc = tool.description or ""
+        if not current_desc.startswith("["):
+            tool.description = f"{tag} {current_desc}"
+
     keep_names = _resolve_tool_profile_selection(
         available_tool_names=tool_names,
         profile_name=resolved_profile_name,
