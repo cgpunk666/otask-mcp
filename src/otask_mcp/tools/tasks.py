@@ -1049,6 +1049,207 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     
         return result
 
+    # ------------------------------------------------------------------
+    # otask_task_create_subtask  –  one-shot create + link parent
+    # ------------------------------------------------------------------
+
+    @mcp_server.tool()
+    def otask_task_create_subtask(
+        name: str | None = None,
+        parent_slug: str | None = None,
+        board_column_id: int | str | None = None,
+        board_id: int | str | None = None,
+        end_at: str | None = None,
+        ws_slug: str | None = None,
+        comment: str | None = None,
+        description: str | None = None,
+        priority_id: int | str | None = None,
+        project_id: int | str | None = None,
+        custom_fields: dict[str, Any] | list[Any] | None = None,
+        performers: list[int] | list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Create a subtask and link it to a parent task in one call.
+
+        Combines task creation + parent linking. ``name`` and ``parent_slug`` are required.
+        The child task inherits the parent's project if ``project_id`` is not specified.
+        """
+
+        method = "POST"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/create"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        # --- Validate required fields ---
+        if _is_missing(name):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Missing required field(s): name",
+                missing_fields=["name"],
+            )
+        if _is_missing(parent_slug):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Missing required field(s): parent_slug",
+                missing_fields=["parent_slug"],
+            )
+
+        project_inherited = False
+
+        # --- If project_id not given, inherit from parent task ---
+        resolved_project_id = project_id
+        if project_id is None:
+            parent_lookup = "/api/v1/ws/{ws_slug}/tasks/{slug}".format(
+                ws_slug=resolved_ws, slug=parent_slug
+            )
+            client = _get_client(config)
+            try:
+                parent_data = client.request("GET", parent_lookup)
+            except OtaskAPIError:
+                parent_data = None
+            if isinstance(parent_data, dict):
+                _pid = (
+                    parent_data.get("project_id")
+                    or (parent_data.get("project", {}).get("id") if isinstance(parent_data.get("project"), dict) else None)
+                    or (parent_data.get("data", {}).get("project_id") if isinstance(parent_data.get("data"), dict) else None)
+                    or (
+                        parent_data.get("data", {}).get("project", {}).get("id")
+                        if isinstance(parent_data.get("data"), dict) and isinstance(parent_data.get("data", {}).get("project"), dict)
+                        else None
+                    )
+                )
+                if _pid is not None:
+                    resolved_project_id = _pid
+                    project_inherited = True
+
+        # --- Normalize project_id (UUID or integer) ---
+        normalized_project_id = resolved_project_id
+        if resolved_project_id is not None and isinstance(resolved_project_id, str):
+            try:
+                normalized_project_id = int(resolved_project_id)
+            except ValueError:
+                pass
+
+        # --- Auto-discover board_column_id when board_id is given without one ---
+        resolved_board_column_id = board_column_id
+        if board_id is not None and board_column_id is None:
+            resolved_board_column_id = _auto_discover_board_column_id(
+                config, resolved_ws, board_id
+            )
+
+        # Normalize: treat empty performers list as not provided
+        normalized_performers = performers if performers else None
+
+        body = _compact_params(
+            {
+                "name": name,
+                "board_column_id": resolved_board_column_id,
+                "board_id": board_id,
+                "end_at": end_at,
+                "comment": comment,
+                "description": description,
+                "priority_id": priority_id,
+                "project_id": normalized_project_id,
+                "custom_fields": custom_fields,
+                "performers": normalized_performers,
+            }
+        )
+
+        # --- Step 1: Create the task ---
+        client = _get_client(config)
+        try:
+            create_data = client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+
+        # Extract slug / id of created task
+        child_slug: str | None = None
+        child_id: int | str | None = None
+        if isinstance(create_data, dict):
+            inner = create_data.get("data")
+            if isinstance(inner, dict):
+                child_slug = inner.get("slug")
+                child_id = inner.get("id")
+            if child_slug is None:
+                child_slug = create_data.get("slug")
+            if child_id is None:
+                child_id = create_data.get("id")
+
+        if not child_slug:
+            # Creation succeeded but no slug — return what we have
+            result = _normalize_success(method=method, endpoint=endpoint, data=create_data)
+            result["parent_linked"] = False
+            result["error"] = "could not link: no child slug returned from create"
+            return result
+
+        # --- Step 2: Resolve parent_slug → parent_id ---
+        assert parent_slug is not None  # validated above
+        resolved_parent_id: int | None = None
+        if parent_slug.isdigit():
+            resolved_parent_id = int(parent_slug)
+        else:
+            parent_lookup = "/api/v1/ws/{ws_slug}/tasks/{slug}".format(
+                ws_slug=resolved_ws, slug=parent_slug
+            )
+            client2 = _get_client(config)
+            try:
+                task_data = client2.request("GET", parent_lookup)
+            except OtaskAPIError as exc:
+                # Partial success: created but cannot resolve parent
+                return {
+                    "ok": True,
+                    "child": {"slug": child_slug, "name": name, "id": child_id},
+                    "parent_linked": False,
+                    "error": f"could not link: parent lookup failed: {exc}",
+                    "_meta": {"project_inherited": project_inherited},
+                }
+            if isinstance(task_data, dict) and "id" in task_data:
+                resolved_parent_id = int(task_data["id"])
+            elif (
+                isinstance(task_data, dict)
+                and isinstance(task_data.get("data"), dict)
+                and "id" in task_data["data"]
+            ):
+                resolved_parent_id = int(task_data["data"]["id"])
+
+        if resolved_parent_id is None:
+            return {
+                "ok": True,
+                "child": {"slug": child_slug, "name": name, "id": child_id},
+                "parent_linked": False,
+                "error": f"could not link: could not resolve parent_slug '{parent_slug}' to id",
+                "_meta": {"project_inherited": project_inherited},
+            }
+
+        # --- Step 3: Link child → parent ---
+        link_endpoint = "/api/v1/ws/{ws_slug}/tasks/{child_slug}/parent".format(
+            ws_slug=resolved_ws, child_slug=child_slug
+        )
+        link_body = _compact_params({"parent_id": resolved_parent_id})
+        client3 = _get_client(config)
+        try:
+            client3.request("POST", link_endpoint, json=link_body)
+        except OtaskAPIError as exc:
+            return {
+                "ok": True,
+                "child": {"slug": child_slug, "name": name, "id": child_id},
+                "parent_linked": False,
+                "error": f"could not link: {exc}",
+                "_meta": {"project_inherited": project_inherited},
+            }
+
+        return {
+            "ok": True,
+            "child": {"slug": child_slug, "name": name, "id": child_id},
+            "parent_linked": True,
+            "parent_slug": parent_slug,
+            "_meta": {"project_inherited": project_inherited},
+        }
+
     @mcp_server.tool()
     def otask_task_patch(
         task_slug: str,

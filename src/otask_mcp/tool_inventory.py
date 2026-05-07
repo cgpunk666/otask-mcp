@@ -62,6 +62,7 @@ _CORE_TOOLS: frozenset[str] = frozenset({
     "otask_task_calendar",
     "otask_task_month_calendar",
     "otask_task_create",
+    "otask_task_create_subtask",
     "otask_task_patch",
     "otask_task_update",
     "otask_task_delete",
@@ -78,6 +79,7 @@ _CORE_TOOLS: frozenset[str] = frozenset({
     "otask_member_resolve",
     "otask_members_list",
     "otask_workspace_overview",
+    "otask_workspace_resolve",
     "otask_tag_create",
     "otask_tag_update",
     "otask_global_search",
@@ -121,6 +123,7 @@ SPECIAL_DOMAIN: dict[str, str] = {
     "otask_health": "system",
     "otask_raw_request": "escape-hatch",
     "otask_teams_list": "workspace",
+    "otask_workspace_resolve": "workspace",
     "otask_help": "system",
 }
 

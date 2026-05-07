@@ -57,6 +57,81 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool()
+    def otask_workspace_resolve(
+        query: str,
+    ) -> dict[str, Any]:
+        """Resolve a workspace slug by human-readable name.
+
+        Searches available teams/workspaces. Returns the matching workspace
+        with its UUID slug, name, and match confidence.
+        Use this when you know a workspace name but not its UUID slug.
+        """
+
+        method = "GET"
+        config = _config_factory()
+        endpoint = "/api/v1/teams"
+
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+
+        # Extract workspace list from response
+        workspaces: list[dict[str, Any]]
+        if isinstance(data, list):
+            workspaces = data
+        elif isinstance(data, dict) and "data" in data and isinstance(data["data"], list):
+            workspaces = data["data"]
+        else:
+            workspaces = []
+
+        # Build candidate list with slug and name
+        candidates: list[dict[str, str]] = []
+        for ws in workspaces:
+            slug = ws.get("slug") or ws.get("uuid") or ""
+            name = ws.get("name") or ""
+            if slug:
+                candidates.append({"slug": str(slug), "name": str(name)})
+
+        # Ranked matching
+        q_lower = query.lower()
+        ranked: list[dict[str, Any]] = []
+        for c in candidates:
+            n_lower = c["name"].lower()
+            if n_lower == q_lower:
+                ranked.append({**c, "matched_by": "exact", "_rank": 3})
+            elif n_lower.startswith(q_lower):
+                ranked.append({**c, "matched_by": "prefix", "_rank": 2})
+            elif q_lower in n_lower:
+                ranked.append({**c, "matched_by": "contains", "_rank": 1})
+
+        ranked.sort(key=lambda x: x["_rank"], reverse=True)
+
+        # Strip internal rank before returning
+        top_matches = [{k: v for k, v in m.items() if k != "_rank"} for m in ranked[:5]]
+        available = [{"slug": c["slug"], "name": c["name"]} for c in candidates]
+
+        if not ranked:
+            return {
+                "ok": False,
+                "error": f"No workspace matching '{query}'",
+                "available": available,
+            }
+
+        best = top_matches[0]
+        return {
+            "ok": True,
+            "resolved": {
+                "slug": best["slug"],
+                "name": best["name"],
+                "matched_by": best["matched_by"],
+            },
+            "matches": top_matches,
+            "ambiguous": len(ranked) > 1,
+            "available": available,
+        }
+
+    @mcp_server.tool()
     def otask_roles_list(
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -177,6 +252,7 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
 
     return {
         "otask_teams_list": otask_teams_list,
+        "otask_workspace_resolve": otask_workspace_resolve,
         "otask_roles_list": otask_roles_list,
         "otask_role_create": otask_role_create,
         "otask_workspace_statistics": otask_workspace_statistics,
