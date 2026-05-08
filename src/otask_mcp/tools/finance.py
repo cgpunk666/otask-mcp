@@ -45,6 +45,9 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
     def _normalize_success(*args: Any, **kwargs: Any) -> Any:
         return helpers["_normalize_success"](*args, **kwargs)
 
+    def _paginate_all(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_paginate_all"](*args, **kwargs)
+
     def _resolve_ws_slug(*args: Any, **kwargs: Any) -> Any:
         return helpers["_resolve_ws_slug"](*args, **kwargs)
 
@@ -63,6 +66,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         per_page: int | None = None,
         include_category_name: bool = False,
         max_items: int | None = None,
+        auto_paginate: bool = False,
     ) -> dict[str, Any]:
         """List payments with optional filters (date range, project, member, category).
 
@@ -92,6 +96,54 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             }
         )
         client = _get_client(config)
+
+        # --- auto_paginate path: delegate to paginate_all helper ---
+        if auto_paginate:
+            pag_params = _compact_params(
+                {
+                    "project_id": project_id,
+                    "member_id": member_id,
+                    "category_id": category_id,
+                    "date_from": date_from,
+                    "date_to": date_to,
+                }
+            )
+            effective_page_size = per_page if isinstance(per_page, int) and per_page > 0 else 50
+
+            pag_result, pag_err = _paginate_all(
+                _do_request,
+                client,
+                config,
+                method,
+                endpoint,
+                params=pag_params,
+                page_size=effective_page_size,
+                max_pages=20,
+                data_key="data",
+                ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+            )
+            if pag_err is not None:
+                return pag_err
+
+            pag_payments = pag_result.get("items", []) if pag_result else []
+            pages_fetched = pag_result.get("pages_fetched", 0) if pag_result else 0
+            truncated = pag_result.get("truncated", False) if pag_result else False
+
+            # Apply max_items
+            max_items_applied_pag: int | None = None
+            if max_items is not None and len(pag_payments) > max_items:
+                pag_payments = pag_payments[:max_items]
+                max_items_applied_pag = max_items
+
+            result = _normalize_success(method=method, endpoint=endpoint, data=pag_payments)
+            result["_meta"] = {
+                "pages_fetched": pages_fetched,
+                "truncated": truncated,
+                "max_items_applied": max_items_applied_pag,
+            }
+            result["params"] = _compact_params({**params, "auto_paginate": True})
+            return result
+
         data, err = _do_request(
             client,
             config,
