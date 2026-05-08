@@ -5,10 +5,15 @@ from __future__ import annotations
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations as _TA
 
 
 def register_clients_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
     """Register clients tools on the provided FastMCP instance."""
+
+    def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
+        return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
+
 
     def _compact_params(*args: Any, **kwargs: Any) -> Any:
         return helpers["_compact_params"](*args, **kwargs)
@@ -46,7 +51,7 @@ def register_clients_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
     OtaskAPIError = helpers["OtaskAPIError"]
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_clients_list(
         ws_slug: str | None = None,
         page: int | None = None,
@@ -54,6 +59,7 @@ def register_clients_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         search: str | None = None,
     ) -> dict[str, Any]:
         """List clients with optional pagination and search filters."""
+
 
         method = "GET"
         config = _config_factory()
@@ -82,7 +88,7 @@ def register_clients_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann())
     def otask_client_create(
         name: str | None = None,
         email: str | None = None,
@@ -126,7 +132,7 @@ def register_clients_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_client_update(
         client_slug: str,
         ws_slug: str | None = None,
@@ -164,7 +170,7 @@ def register_clients_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_clients_export(
         ws_slug: str | None = None,
         format: str | None = None,

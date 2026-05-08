@@ -7,6 +7,7 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 
 from ..endpoints import search_endpoints
+from mcp.types import ToolAnnotations as _TA
 
 # ── Help topics for the otask_help tool ──────────────────────────────────────
 
@@ -177,6 +178,10 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
 def register_misc_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
     """Register misc tools on the provided FastMCP instance."""
 
+    def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
+        return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
+
+
     OtaskAPIError = helpers["OtaskAPIError"]
 
     def _compact_params(*args: Any, **kwargs: Any) -> Any:
@@ -209,12 +214,13 @@ def register_misc_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     def _validation_error(*args: Any, **kwargs: Any) -> Any:
         return helpers["_validation_error"](*args, **kwargs)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_health() -> dict[str, Any]:
         """Return a placeholder health check for the oTask MCP server."""
+
         return {"ok": True, "status": "ok", "service": "otask-mcp"}
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_auth_status() -> dict[str, Any]:
         """Report oTask auth/configuration status without exposing secrets."""
 
@@ -255,7 +261,7 @@ def register_misc_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         status.update({"authenticated": True, "login": safe_login_fields})
         return _normalize_success(method=method, endpoint=endpoint, data=status)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_global_search(query: str, ws_slug: str | None = None) -> dict[str, Any]:
         """Search globally inside an oTask workspace."""
 
@@ -273,7 +279,7 @@ def register_misc_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann())
     def otask_raw_request(
         method: str,
         path: str,
@@ -324,7 +330,7 @@ def register_misc_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             return _normalize_error(exc, method=method_upper, endpoint=path)
         return _normalize_success(method=method_upper, endpoint=path, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_endpoint_search(
         query: str, section: str | None = None, limit: int = 20
     ) -> dict[str, Any]:
@@ -333,7 +339,7 @@ def register_misc_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         data = search_endpoints(query=query, section=section, limit=limit)
         return _normalize_success(method="LOCAL", endpoint="otask_endpoints.json", data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_help(topic: str) -> dict[str, Any]:
         """Get usage guidance for common oTask workflows.
 

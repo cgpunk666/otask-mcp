@@ -5,10 +5,15 @@ from __future__ import annotations
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations as _TA
 
 
 def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
     """Register project/board/report-domain tools on the provided FastMCP instance."""
+
+    def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
+        return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
+
 
     OtaskAPIError = helpers["OtaskAPIError"]
     def _compact_collection_response(*args: Any, **kwargs: Any) -> Any:
@@ -48,6 +53,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
 
     def _compact_column(column: dict[str, Any]) -> dict[str, Any]:
         """Project a board/status column into identifiers needed for task creation."""
+
 
         return {
             "id": column.get("id") or column.get("task_column_id") or column.get("board_column_id"),
@@ -114,7 +120,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
     # Project/board/report tools
     # ------------------------------------------------------------------
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_projects_list(
         ws_slug: str | None = None,
         status_id: int | str | None = None,
@@ -165,7 +171,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_project_get(project_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
         """Fetch an oTask project summary by slug."""
 
@@ -183,7 +189,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_project_boards_list(project_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
         """List boards for a project using the catalog-backed read-only endpoint."""
 
@@ -214,7 +220,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_project_boards_compact_list(project_slug: str, ws_slug: str | None = None, include_raw: bool = False) -> dict[str, Any]:
         """List project boards and compact any embedded columns/statuses.
 
@@ -253,7 +259,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _compact_collection_response(method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_project_board_tasks_list(
         project_slug: str,
         board_slug: str,
@@ -311,7 +317,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return result
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_board_snapshot(
         project: str,
         board: str,
@@ -412,7 +418,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=payload)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_report_members(
         date_from: str | None = None,
         date_to: str | None = None,
@@ -445,7 +451,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_report_projects(
         date_from: str | None = None,
         date_to: str | None = None,
@@ -478,7 +484,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_report_tasks(
         date_from: str | None = None,
         date_to: str | None = None,
@@ -513,7 +519,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_report_subtasks(
         task_slug: str,
         ws_slug: str | None = None,
@@ -565,7 +571,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
     # ---------------------------------------------------------------------------
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann())
     def otask_project_create(
         name: str | None = None,
         description: str | None = None,
@@ -610,7 +616,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_project_update(
         project_slug: str,
         ws_slug: str | None = None,
@@ -648,7 +654,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_project_close(
         project_slug: str,
         ws_slug: str | None = None,
@@ -671,7 +677,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
     def otask_project_delete(
         project_slug: str,
         ws_slug: str | None = None,
@@ -694,7 +700,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_project_statistics(
         project_slug: str,
         ws_slug: str | None = None,
@@ -716,7 +722,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_project_tasks(
         project_slug: str,
         ws_slug: str | None = None,
@@ -753,7 +759,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_project_summary(
         project_slug: str,
         ws_slug: str | None = None,
@@ -775,7 +781,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_project_update_tags(
         project_slug: str,
         ws_slug: str | None = None,
@@ -805,7 +811,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann())
     def otask_board_create(
         project_slug: str,
         name: str | None = None,
@@ -843,7 +849,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_board_update(
         project_slug: str,
         board_slug: str,
@@ -882,7 +888,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
     def otask_board_delete(
         project_slug: str,
         board_slug: str,
@@ -907,7 +913,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_board_tasks(
         project_slug: str,
         board_slug: str,
@@ -1010,7 +1016,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
 
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_projects_export(
         ws_slug: str | None = None,
         format: str | None = None,
@@ -1034,7 +1040,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_projects_import_example(ws_slug: str | None = None) -> dict[str, Any]:
         """Download an example CSV for project import."""
 
@@ -1101,7 +1107,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
     # ---------------------------------------------------------------------------
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_project_notes(
         project_slug: str,
         ws_slug: str | None = None,
@@ -1123,7 +1129,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann())
     def otask_project_note_create(
         project_slug: str,
         ws_slug: str | None = None,
@@ -1149,7 +1155,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_project_note_update(
         project_slug: str,
         note_slug: str,
@@ -1179,7 +1185,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
     def otask_project_note_delete(
         project_slug: str,
         note_slug: str,
@@ -1203,7 +1209,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_project_media(
         project_slug: str,
         ws_slug: str | None = None,
@@ -1225,7 +1231,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_project_media_create_folder(
         project_slug: str,
         ws_slug: str | None = None,
@@ -1251,7 +1257,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
     def otask_project_media_destroy(
         project_slug: str,
         ws_slug: str | None = None,
@@ -1276,7 +1282,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_project_applications(
         project_slug: str,
         ws_slug: str | None = None,
@@ -1298,7 +1304,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_project_payments(
         project_slug: str,
         ws_slug: str | None = None,
@@ -1320,7 +1326,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann())
     def otask_project_payment_create(
         project_slug: str,
         ws_slug: str | None = None,
@@ -1347,7 +1353,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_project_update_description(
         project_slug: str,
         ws_slug: str | None = None,
@@ -1372,7 +1378,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_project_update_pinned(
         project_slug: str,
         ws_slug: str | None = None,

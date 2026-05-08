@@ -5,10 +5,15 @@ from __future__ import annotations
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations as _TA
 
 
 def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
     """Register members tools on the provided FastMCP instance."""
+
+    def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
+        return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
+
 
     def _compact_params(*args: Any, **kwargs: Any) -> Any:
         return helpers["_compact_params"](*args, **kwargs)
@@ -46,7 +51,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
     OtaskAPIError = helpers["OtaskAPIError"]
 
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_members_list(
         ws_slug: str | None = None,
         page: int | None = None,
@@ -54,6 +59,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         search: str | None = None,
     ) -> dict[str, Any]:
         """List workspace members (paginated)."""
+
 
         method = "GET"
         config = _config_factory()
@@ -76,7 +82,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_member_get(
         member_id: int | str,
         ws_slug: str | None = None,
@@ -96,7 +102,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann())
     def otask_member_invite(
         emails: list[str],
         ws_slug: str | None = None,
@@ -122,7 +128,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_member_change_role(
         member_id: int | str,
         role_id: int | str,
@@ -145,7 +151,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
     def otask_member_remove(
         member_id: int | str,
         ws_slug: str | None = None,
@@ -167,7 +173,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_member_info(
         member_id: int | str,
         ws_slug: str | None = None,
@@ -188,7 +194,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_member_update(
         member_id: int | str,
         ws_slug: str | None = None,
@@ -215,7 +221,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
     def otask_member_destroy(
         member_id: int | str,
         ws_slug: str | None = None,
@@ -237,7 +243,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_member_cancel_invite(
         member_id: int | str,
         ws_slug: str | None = None,
@@ -259,7 +265,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_member_accept(
         member_id: int | str,
         ws_slug: str | None = None,
@@ -281,7 +287,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_members_export(
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -302,7 +308,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_member_resolve(
         query: str,
         ws_slug: str | None = None,

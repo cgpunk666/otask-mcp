@@ -6,10 +6,15 @@ from datetime import datetime
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations as _TA
 
 
 def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
     """Register finance tools on the provided FastMCP instance."""
+
+    def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
+        return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
+
 
     OtaskAPIError = helpers["OtaskAPIError"]
 
@@ -46,7 +51,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
     def _validation_error(*args: Any, **kwargs: Any) -> Any:
         return helpers["_validation_error"](*args, **kwargs)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_payments_list(
         ws_slug: str | None = None,
         project_id: int | str | None = None,
@@ -60,6 +65,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         max_items: int | None = None,
     ) -> dict[str, Any]:
         """List payments with optional filters (date range, project, member, category).
+
 
         When ``include_category_name`` is True the tool makes an extra call to
         the categories endpoint and enriches every payment with a
@@ -154,7 +160,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         }
         return result
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann())
     def otask_payment_create(
         name: str | None = None,
         amount: float | int | str | None = None,
@@ -204,7 +210,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_payment_update(
         payment_slug: str,
         ws_slug: str | None = None,
@@ -242,7 +248,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
     def otask_payments_delete(
         payment_ids: list[int] | list[str] | None = None,
         ws_slug: str | None = None,
@@ -267,7 +273,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_payment_categories_list(
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -286,7 +292,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann())
     def otask_payment_category_create(
         name: str | None = None,
         type: str | None = None,
@@ -319,7 +325,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_payment_analytics(
         ws_slug: str | None = None,
         date_from: str | None = None,
@@ -355,7 +361,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_payments_export(
         ws_slug: str | None = None,
         format: str | None = None,
@@ -378,7 +384,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_payments_summary(
         ws_slug: str | None = None,
         date_from: str | None = None,

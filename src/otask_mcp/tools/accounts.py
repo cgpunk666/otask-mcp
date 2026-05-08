@@ -5,10 +5,15 @@ from __future__ import annotations
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations as _TA
 
 
 def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
     """Register accounts-domain tools on the provided FastMCP instance."""
+
+    def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
+        return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
+
 
     OtaskAPIError = helpers["OtaskAPIError"]
 
@@ -42,9 +47,10 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
     def _validation_error(*args: Any, **kwargs: Any) -> Any:
         return helpers["_validation_error"](*args, **kwargs)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_teams_list() -> dict[str, Any]:
         """List oTask teams available to the authenticated user."""
+
 
         method = "GET"
         config = _config_factory()
@@ -56,7 +62,7 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_workspace_resolve(
         query: str,
     ) -> dict[str, Any]:
@@ -131,7 +137,7 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
             "available": available,
         }
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_roles_list(
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -150,7 +156,7 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann())
     def otask_role_create(
         name: str,
         ws_slug: str | None = None,
@@ -176,7 +182,7 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_workspace_statistics(
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -195,7 +201,7 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_user_get() -> dict[str, Any]:
         """Get current authenticated user profile."""
 
@@ -210,7 +216,7 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_user_update_settings(
         settings: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
@@ -228,7 +234,7 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_user_update(
         name: str | None = None,
         email: str | None = None,
