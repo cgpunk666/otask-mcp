@@ -1,6 +1,6 @@
 # oTask MCP Tool Inventory
 
-> Auto-generated from v0.8.2 source code via `tool_inventory.build_inventory_from_server_path`.
+> Auto-generated from v0.8.3 source code via `tool_inventory.build_inventory_from_server_path`.
 
 ## Summary
 
@@ -66,7 +66,7 @@
 - `otask_crm_deal_create` — domain: `crm`; profiles: `crm-only, full`
 - `otask_crm_deal_get` — domain: `crm`; profiles: `crm-only, full`
 - `otask_crm_deal_update` — domain: `crm`; profiles: `crm-only, full`
-- `otask_crm_deals_compact_list` — domain: `crm`; profiles: `crm-only, full`
+- `otask_crm_deals_compact_list` — domain: `crm`; profiles: `crm-only, full`; supports `auto_paginate`
 - `otask_crm_deals_list` — domain: `crm`; profiles: `crm-only, full`
 - `otask_crm_funnel_create` — domain: `crm`; profiles: `crm-only, full`
 - `otask_crm_funnel_delete` — domain: `crm`; profiles: `crm-only, full`
@@ -107,7 +107,7 @@
 - `otask_payment_update` — domain: `finance`; profiles: `full`
 - `otask_payments_delete` — domain: `finance`; profiles: `full`
 - `otask_payments_export` — domain: `finance`; profiles: `full`
-- `otask_payments_list` — domain: `finance`; profiles: `full`
+- `otask_payments_list` — domain: `finance`; profiles: `full`; supports `auto_paginate`
 - `otask_payments_summary` — domain: `finance`; profiles: `full`
 - `otask_project_applications` — domain: `projects`; profiles: `full, ops, projects-only`
 - `otask_project_board_tasks_list` — domain: `projects`; profiles: `full, ops, projects-only`
@@ -188,7 +188,7 @@
 - `otask_task_update` — domain: `tasks`; profiles: `core, full, ops, tasks-only`
 - `otask_task_update_picture` — domain: `tasks`; profiles: `full, ops, tasks-only`
 - `otask_task_update_recurring` — domain: `tasks`; profiles: `full, ops, tasks-only`
-- `otask_tasks_compact_list` — domain: `tasks`; profiles: `core, full, ops, tasks-only`
+- `otask_tasks_compact_list` — domain: `tasks`; profiles: `core, full, ops, tasks-only`; supports `auto_paginate`
 - `otask_tasks_digest` — domain: `tasks`; profiles: `core, full, ops, tasks-only`
 - `otask_tasks_export` — domain: `tasks`; profiles: `full, ops, tasks-only`
 - `otask_tasks_for_member` — domain: `tasks`; profiles: `core, full, ops, tasks-only`

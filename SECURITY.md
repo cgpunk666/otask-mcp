@@ -4,7 +4,9 @@
 
 Currently supported for security updates:
 
-- `0.1.x`
+- `0.8.x`
+- `0.7.x`
+- `0.6.x`
 
 ## Reporting a vulnerability
 

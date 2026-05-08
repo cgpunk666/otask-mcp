@@ -25,3 +25,4 @@ docs/tool-inventory.json
 
 # One-time extraction scripts
 scripts/_extract_split*.py
+src/otask_mcp.egg-info/

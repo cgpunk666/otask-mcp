@@ -2,9 +2,9 @@
 
 Ниже — типовые сценарии использования инструментов `otask-mcp` из MCP-клиента.
 
-> Обновлено для v0.8.2: добавлены рецепты для Agent Onboarding, Subtask Creation, Safe Task Update, Financial Overview, Resolve Performer, Workspace Discovery, Task Triage Dashboard, Enriched Payment List, Tool Discovery и Core Profile.
+> Обновлено для v0.8.3: добавлены рецепты для Pagination, Retry Behavior.
 >
-> Для v0.6.2+: используйте `scripts/live_contract_smoke.py` для раздельной диагностики `expected_feature_unavailable` vs реальных endpoint-сбоев; для релизной проверки запускайте `scripts/release_preflight.py`.
+> Ранее для v0.8.2: добавлены рецепты для Agent Onboarding, Subtask Creation, Safe Task Update, Financial Overview, Resolve Performer, Workspace Discovery, Task Triage Dashboard, Enriched Payment List, Tool Discovery и Core Profile.
 
 Для scenario-first агента (Wave 2/3) рекомендуется профиль:
 
@@ -579,7 +579,7 @@ Raw list-инструменты (`otask_tasks_list`, `otask_task_list_get*`) о�
 
 ---
 
-## v0.7–0.8.2: Новые возможности
+## v0.7–0.8.3: Новые возможности
 
 ### Agent Onboarding — первичное обнаружение workspace
 
@@ -781,6 +781,45 @@ OTASK_TOOL_PROFILE=core
 OTASK_TOOL_PROFILE=core
 OTASK_TOOL_EXCLUDE=otask_task_delete,otask_project_delete
 ```
+
+---
+
+### Pagination — получить все страницы
+
+Три инструмента поддерживают `auto_paginate`: `otask_tasks_compact_list`, `otask_crm_deals_compact_list`, `otask_payments_list`. При `auto_paginate=true` сервер автоматически запрашивает все страницы и сливает результаты в один ответ. Безопасный лимит: `max_pages=20`.
+
+Инструмент: `otask_tasks_compact_list`
+
+```json
+{
+  "project": "redesign-2026",
+  "auto_paginate": true,
+  "ws_slug": "my-workspace"
+}
+```
+
+> Совет: `auto_paginate` работает вместе со всеми остальными фильтрами (`performer`, `status_id`, `date_from/date_to` и т.д.). Без `auto_paginate` (по умолчанию) возвращается только первая страница.
+
+---
+
+### Retry Behavior — автоматический повтор при сбоях
+
+Начиная с v0.8.3, HTTP-клиент автоматически повторяет запросы при:
+
+- **5xx ошибки сервера** — повторяются только idempotent-методы (GET, HEAD).
+- **Сетевые ошибки** (connection timeout, DNS failure, connection reset) — повторяются для всех методов.
+
+Настройка:
+
+- `OTASK_MAX_RETRIES` — максимальное число попыток (default: `3`).
+- Экспоненциальная задержка с jitter,上限 30 секунд.
+
+```bash
+# Увеличить число попыток для нестабильного соединения
+OTASK_MAX_RETRIES=5
+```
+
+> Retry не применяется к 4xx ответам — они считаются ошибками клиента и возвращаются сразу.
 
 ---
 
