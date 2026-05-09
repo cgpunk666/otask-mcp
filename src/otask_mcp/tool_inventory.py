@@ -50,6 +50,7 @@ TOOL_PROFILE_PREFIXES: dict[str, tuple[str, ...]] = {
         "otask_members_",
         "otask_report_",
     ),
+    "consolidated": ("otask_",),  # Same as full, but _CONSOLIDATED_REPLACED is excluded
 }
 
 _CORE_TOOLS: frozenset[str] = frozenset({

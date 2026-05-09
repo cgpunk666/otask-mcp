@@ -24,6 +24,9 @@ from .tools.projects import register_projects_tools
 from .tools.tasks import register_task_tools
 from .tools.misc import register_misc_tools
 from .tools._pagination import paginate_all as _paginate_all  # noqa: F401 — accessed via globals()
+from .tools.consolidated_crm import register_consolidated_crm_tools
+from .tools.consolidated_simple import register_consolidated_simple_tools
+from .tools.consolidated_finance_members import register_consolidated_finance_members_tools
 
 mcp = FastMCP("otask")
 
@@ -66,6 +69,7 @@ _TOOL_PROFILE_PREFIXES: dict[str, tuple[str, ...]] = {
         "otask_members_",
         "otask_report_",
     ),
+    "consolidated": ("otask_",),  # Same as full, but _CONSOLIDATED_REPLACED tools are excluded
 }
 
 _CORE_TOOLS: frozenset[str] = frozenset({
@@ -107,6 +111,30 @@ _CORE_TOOLS: frozenset[str] = frozenset({
     "otask_tag_update",
     # Search
     "otask_global_search",
+})
+
+# Names of tools that are replaced by consolidated versions when profile=consolidated
+_CONSOLIDATED_REPLACED: frozenset[str] = frozenset({
+    # articles
+    "otask_articles_list", "otask_article_get", "otask_article_create", "otask_article_update", "otask_article_delete",
+    # storage
+    "otask_storage_browse", "otask_storage_create_folder", "otask_storage_upload", "otask_storage_download", "otask_storage_rename", "otask_storage_delete",
+    # tags
+    "otask_tag_create", "otask_tag_update", "otask_tag_delete", "otask_tag_change_position",
+    # finance
+    "otask_payments_list", "otask_payment_create", "otask_payment_update", "otask_payments_delete",
+    "otask_payment_categories_list", "otask_payment_category_create", "otask_payment_analytics",
+    "otask_payments_export", "otask_payments_summary",
+    # members
+    "otask_members_list", "otask_member_get", "otask_member_info", "otask_member_invite",
+    "otask_member_cancel_invite", "otask_member_accept", "otask_member_change_role",
+    "otask_member_remove", "otask_member_destroy", "otask_member_update", "otask_members_export", "otask_member_resolve",
+    # crm
+    "otask_crm_companies_list", "otask_crm_company_create",
+    "otask_crm_contacts_list", "otask_crm_contact_create", "otask_crm_contact_update",
+    "otask_crm_deals_list", "otask_crm_deals_compact_list", "otask_crm_deal_get", "otask_crm_deal_create", "otask_crm_deal_update",
+    "otask_crm_funnels_list", "otask_crm_funnel_create", "otask_crm_funnel_update", "otask_crm_funnel_delete",
+    "otask_crm_funnel_statuses_list", "otask_crm_funnel_status_create", "otask_crm_funnel_status_update", "otask_crm_funnel_status_delete",
 })
 
 def _parse_csv_env_list(raw: str | None) -> set[str]:
@@ -206,6 +234,10 @@ def apply_tool_profile(
         include_names=resolved_include,
         exclude_names=resolved_exclude,
     )
+
+    # Consolidated profile: exclude individual tools replaced by consolidated versions
+    if resolved_profile_name == "consolidated":
+        keep_names -= _CONSOLIDATED_REPLACED
 
     # New: domain-based filtering via OTASK_TOOL_DOMAINS env var
     domains_raw = os.getenv("OTASK_TOOL_DOMAINS")
@@ -885,6 +917,10 @@ _FINANCE_TOOL_EXPORTS = register_finance_tools(mcp, helpers=globals())
 globals().update(_FINANCE_TOOL_EXPORTS)
 _STORAGE_TOOL_EXPORTS = register_storage_tools(mcp, helpers=globals())
 globals().update(_STORAGE_TOOL_EXPORTS)
+
+register_consolidated_crm_tools(mcp, helpers=globals())
+register_consolidated_simple_tools(mcp, helpers=globals())
+register_consolidated_finance_members_tools(mcp, helpers=globals())
 
 def main() -> None:
     """Run the MCP server using stdio transport."""
