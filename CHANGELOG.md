@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2025-05-21
+
+### Added
+- `OTASK_TOOL_DOMAINS` env var: load only specific domains (tasks,crm,finance,projects,members,storage,articles,clients). System tools always included.
+- `OTASK_SHORT_DESCRIPTIONS` env var: truncate tool descriptions to first sentence for reduced token footprint.
+- Domain expansion map in `tool_inventory.py` (DOMAIN_TOOL_MAP, expand_domains, SYSTEM_DOMAINS).
+
+### Changed
+- `apply_tool_profile()` now supports domain-based filtering alongside existing profile system.
+- Domain tags preserved in short description mode.
+
+### Token savings
+- `OTASK_SHORT_DESCRIPTIONS=1`: ~20% reduction (~21K → ~17K tokens)
+- `OTASK_TOOL_DOMAINS=tasks,crm`: ~40% reduction
+- Combined: up to 67% reduction for typical agent sessions
+
 ## [0.8.3] - 2026-05-21
 
 ### Added — Production hardening

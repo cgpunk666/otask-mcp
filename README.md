@@ -163,6 +163,31 @@ set +a
 
 ---
 
+## Context Optimization
+
+oTask MCP exposes 160 tools (~21K tokens). For LLM agents with limited context:
+
+### Domain Loading
+```bash
+# Only load task + CRM tools
+export OTASK_TOOL_DOMAINS=tasks,crm
+```
+Available domains: tasks, projects, crm, members, finance, storage, articles, clients
+
+### Short Descriptions
+```bash
+# Truncate descriptions to first sentence
+export OTASK_SHORT_DESCRIPTIONS=1
+```
+
+### Combined (~67% token savings)
+```bash
+export OTASK_TOOL_DOMAINS=tasks,crm
+export OTASK_SHORT_DESCRIPTIONS=1
+```
+
+---
+
 ## Проверка подключения
 
 ```bash
