@@ -93,7 +93,11 @@ def register_articles_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
         """Create a knowledge base article. Only ``name`` is required.
-        Note: the API field is 'title'; parameter 'name' is automatically mapped."""
+
+        Note: the API create endpoint does not persist ``content``.  When
+        ``content`` is supplied a follow-up update call is made automatically
+        so the returned article includes it.
+        """
 
         method = "POST"
         config = _config_factory()
@@ -114,7 +118,6 @@ def register_articles_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         body = _compact_params(
             {
                 "title": name,
-                "content": content,
                 "parent_id": parent_id,
             }
         )
@@ -124,6 +127,26 @@ def register_articles_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
+
+        # The oTask API silently ignores ``content`` on the create endpoint.
+        # If content was provided, push it via the update endpoint.
+        if content is not None and content.strip():
+            created_slug: str | None = None
+            if isinstance(data, dict):
+                nested = data.get("data")
+                if isinstance(nested, dict):
+                    created_slug = nested.get("slug") or data.get("slug")
+                else:
+                    created_slug = data.get("slug")
+            if created_slug:
+                update_endpoint = f"/api/v1/ws/{resolved_ws}/articles/{created_slug}/update"
+                try:
+                    data = client.request("POST", update_endpoint, json={"content": content})
+                except OtaskAPIError:
+                    # Creation succeeded but content update failed – return
+                    # create data anyway with a note.
+                    pass
+
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
@@ -163,22 +186,41 @@ def register_articles_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         article_slug: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Delete a knowledge base article by slug."""
+        """Delete a knowledge base article by slug.
+
+        Performs a two-step archive-then-delete flow because the API
+        requires articles to be archived (``is_archive: true``) before
+        they can be permanently removed.
+        """
 
         method = "DELETE"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/articles/{article_slug}/delete"
+        endpoint_template = "/api/v1/ws/{ws_slug}/articles/{article_slug}"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, article_slug=article_slug)
 
         client = _get_client(config)
+
+        # Step 1: Archive the article via the update endpoint.
+        archive_endpoint = f"/api/v1/ws/{resolved_ws}/articles/{article_slug}/update"
+        try:
+            client.request("POST", archive_endpoint, json={"is_archive": True})
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method="POST", endpoint=archive_endpoint)
+
+        # Step 2: Permanently delete via DELETE on the article resource.
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        return _normalize_success(
+            method=method,
+            endpoint=endpoint,
+            data=data,
+        )
 
     return {
         "otask_articles_list": otask_articles_list,

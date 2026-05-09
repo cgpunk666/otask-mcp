@@ -1344,7 +1344,7 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
 
-        body = _compact_params({"amount": amount, "description": description, "date": date})
+        body = _compact_params({"amount": amount, "description": description, "payment_date": date})
         client = _get_client(config)
         try:
             data = client.request(method, endpoint, json=body or None)

@@ -1250,6 +1250,20 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 child_slug = create_data.get("slug")
             if child_id is None:
                 child_id = create_data.get("id")
+            # Try deeper nesting: data.data.slug
+            if child_slug is None and isinstance(inner, dict):
+                deeper = inner.get("data")
+                if isinstance(deeper, dict):
+                    child_slug = deeper.get("slug")
+                    child_id = deeper.get("id")
+            # Try alternative wrapper keys: task, item, result
+            if child_slug is None:
+                for _key in ("task", "item", "result"):
+                    nested = create_data.get(_key)
+                    if isinstance(nested, dict) and "slug" in nested:
+                        child_slug = nested["slug"]
+                        child_id = nested.get("id")
+                        break
 
         if not child_slug:
             # Creation succeeded but no slug — return what we have
@@ -1416,12 +1430,23 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 current_priority_id = current_priority_raw
 
             # Extract current board_column_id
-            current_column_raw = task_obj.get("board_column")
             current_column_id: int | str | None = None
-            if isinstance(current_column_raw, dict):
-                current_column_id = current_column_raw.get("id")
-            elif current_column_raw is not None:
-                current_column_id = current_column_raw
+            # Try nested object fields first (board_column, column, status, statuses_options)
+            for _field in ("board_column", "column", "status", "statuses_options"):
+                _raw = task_obj.get(_field)
+                if isinstance(_raw, dict) and _raw.get("id") is not None:
+                    current_column_id = _raw["id"]
+                    break
+                elif isinstance(_raw, (int, str)) and _raw is not None:
+                    current_column_id = _raw
+                    break
+            # Fallback to direct scalar fields
+            if current_column_id is None:
+                current_column_id = (
+                    task_obj.get("board_column_id")
+                    or task_obj.get("column_id")
+                    or task_obj.get("status_id")
+                )
 
             # Build previous_values for meta
             previous_values: dict[str, Any] = {}

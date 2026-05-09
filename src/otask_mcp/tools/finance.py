@@ -224,7 +224,11 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         description: str | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Create a payment."""
+        """Create a payment.
+
+        The MCP parameters ``date`` and ``type`` are mapped to the API fields
+        ``payment_date`` and ``type_id`` respectively.
+        """
 
         method = "POST"
         config = _config_factory()
@@ -246,8 +250,8 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             {
                 "name": name,
                 "amount": amount,
-                "type": type,
-                "date": date,
+                "type_id": type,
+                "payment_date": date,
                 "project_id": project_id,
                 "member_id": member_id,
                 "category_id": category_id,
@@ -272,7 +276,11 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         date: str | None = None,
         description: str | None = None,
     ) -> dict[str, Any]:
-        """Update a payment."""
+        """Update a payment.
+
+        The MCP parameters ``date`` and ``type`` are mapped to the API fields
+        ``payment_date`` and ``type_id`` respectively.
+        """
 
         method = "POST"
         config = _config_factory()
@@ -285,8 +293,8 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             {
                 "name": name,
                 "amount": amount,
-                "type": type,
-                "date": date,
+                "type_id": type,
+                "payment_date": date,
                 "description": description,
             }
         )
@@ -320,7 +328,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
 
         client = _get_client(config)
         try:
-            data = client.request(method, endpoint, json={"ids": payment_ids})
+            data = client.request(method, endpoint, json={"lists": payment_ids})
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
