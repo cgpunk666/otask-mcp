@@ -5,10 +5,13 @@
 
 ## Что умеет
 
-- **160 типизированных инструментов** для работы со всем функционалом oTask API.
+- **169 типизированных инструментов** для работы со всем функционалом oTask API (full profile). **115 инструментов** в consolidated profile (action-based CRUD).
 - **Agent-first дизайн**: compact tools с предсказуемым payload, structured error hints (403/404/422), centralized member resolution, workspace resolve by name.
 - **Domain tags** `[domain/read|write]` в descriptions — агент видит, к какой области относится инструмент и нужна ли запись.
-- **Tool profiles**: `full`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops` — снижение tool-noise для конкретных сценариев.
+- **Tool profiles**: `full`, `consolidated`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops` — снижение tool-noise для конкретных сценариев.
+- **Consolidated CRUD**: 9 action-based tools (`otask_article`, `otask_storage`, `otask_tag`, `otask_payment`, `otask_member`, `otask_crm_company`, `otask_crm_contact`, `otask_crm_deal`, `otask_crm_funnel`) — up to 60% token savings.
+- **Domain loading** (`OTASK_TOOL_DOMAINS=tasks,crm,...`) — загружать только нужные домены инструментов.
+- **Short descriptions** (`OTASK_SHORT_DESCRIPTIONS=1`) — обрезать docstrings до первого предложения.
 - **`otask_help(topic)`** — встроенные workflow guides для агентов (`"all"`, `"tasks-overview"`, `"crm-overview"`, `"finance-overview"`, `"agent-routing"`).
 - **Agent-first compact tools**: `otask_tasks_compact_list`, `otask_tasks_for_member`, `otask_tasks_digest`, `otask_task_tree`, `otask_board_snapshot` — scenario-first routing.
 - **Centralized member resolution**: `otask_member_resolve(query="John")` → `user_id`.
@@ -92,9 +95,11 @@ OTASK_DEFAULT_WS_SLUG=your-workspace-slug
 - Если не задано ни то, ни другое — вернётся безопасная ошибка:
   `ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured`.
   - `OTASK_ENABLE_RAW_REQUEST` (дефолт `0`)
-  - `OTASK_TOOL_PROFILE` (дефолт `full`; варианты: `full`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`)
+  - `OTASK_TOOL_PROFILE` (дефолт `full`; варианты: `full`, `consolidated`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`)
   - `OTASK_TOOL_INCLUDE` (опционально, CSV-список имён tools для принудительного добавления)
   - `OTASK_TOOL_EXCLUDE` (опционально, CSV-список имён tools для удаления)
+  - `OTASK_TOOL_DOMAINS` (опционально, CSV доменов: `tasks`, `crm`, `finance`, `projects`, `members`, `storage`, `articles`, `clients`)
+  - `OTASK_SHORT_DESCRIPTIONS` (опционально, `1` — обрезать описания инструментов до первого предложения)
 
 ### Профили инструментов (снижение tool-noise)
 
@@ -104,7 +109,8 @@ OTASK_DEFAULT_WS_SLUG=your-workspace-slug
 
 Профили собираются по префиксам имён инструментов:
 
-- `full`: `otask_` — все 160 инструментов
+- `full`: `otask_` — все 169 инструментов (backward compatible)
+- `consolidated`: 115 инструментов — legacy tools заменены на 9 action-based consolidated tools + scenario-first tools
 - `core`: ~30 повседневных инструментов для agent workflows — `otask_board_snapshot`, `otask_comment_add`, `otask_comments_list`, `otask_global_search`, `otask_member_resolve`, `otask_members_list`, `otask_project_get`, `otask_project_tasks`, `otask_projects_list`, `otask_tag_create`, `otask_tag_update`, `otask_task_calendar`, `otask_task_create`, `otask_task_create_subtask`, `otask_task_delete`, `otask_task_get`, `otask_task_month_calendar`, `otask_task_move`, `otask_task_patch`, `otask_task_set_parent`, `otask_task_timer_start`, `otask_task_timer_stop`, `otask_task_tree`, `otask_task_update`, `otask_tasks_compact_list`, `otask_tasks_digest`, `otask_tasks_for_member`, `otask_tasks_list`, `otask_workspace_overview`, `otask_workspace_resolve`
 - `tasks-only`: `otask_task_`, `otask_tasks_`, `otask_kanban_`, `otask_comment_`, `otask_comments_`, `otask_custom_field_`, `otask_custom_fields_`, `otask_tag_`, `otask_task_column_`, `otask_task_columns`
 - `crm-only`: `otask_crm_`
@@ -122,27 +128,31 @@ Override-логика:
 # 1) Без миграции: полная обратная совместимость
 OTASK_TOOL_PROFILE=full
 
-# 2) Повседневный агент — core (~30 ключевых инструментов)
+# 2) Consolidated profile — 9 action-based tools + scenario-first tools (115 tools)
+OTASK_TOOL_PROFILE=consolidated
+
+# 3) Повседневный агент — core (~30 ключевых инструментов)
 OTASK_TOOL_PROFILE=core
 
-# 3) Агент только для задач
+# 4) Агент только для задач
 OTASK_TOOL_PROFILE=tasks-only
 
-# 4) CRM-агент + точечно добавить один tool
+# 5) CRM-агент + точечно добавить один tool
 OTASK_TOOL_PROFILE=crm-only
 OTASK_TOOL_INCLUDE=otask_global_search
 
-# 5) Проектный агент, но убрать report-tools
+# 6) Проектный агент, но убрать report-tools
 OTASK_TOOL_PROFILE=projects-only
 OTASK_TOOL_EXCLUDE=otask_report_members,otask_report_projects,otask_report_tasks
 
-# 6) Ops-агент (scenario-first) и точечно убрать write-tool
+# 7) Ops-агент (scenario-first) и точечно убрать write-tool
 OTASK_TOOL_PROFILE=ops
 OTASK_TOOL_EXCLUDE=otask_task_delete
 ```
 
 Рекомендации для операторов агентов:
 - повседневные agent workflows: `core`
+- максимальная экономия токенов: `consolidated` + `OTASK_TOOL_DOMAINS` + `OTASK_SHORT_DESCRIPTIONS=1`
 - task-триаж / исполнение: `tasks-only`
 - CRM-пайплайн: `crm-only`
 - PM/координация проектов: `projects-only`
@@ -151,7 +161,7 @@ OTASK_TOOL_EXCLUDE=otask_task_delete
 
 Короткий troubleshooting:
 - Ошибка вида `Unknown OTASK_TOOL_PROFILE '...'` означает опечатку в профиле.
-- Допустимые значения: `full`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`.
+- Допустимые значения: `full`, `consolidated`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`.
 
 3. Подгрузи переменные в текущую сессию:
 
@@ -165,7 +175,13 @@ set +a
 
 ## Context Optimization
 
-oTask MCP exposes 160 tools (~21K tokens). For LLM agents with limited context:
+oTask MCP exposes 169 tools (~22K tokens). For LLM agents with limited context:
+
+### Consolidated Profile
+```bash
+# 9 action-based tools replace 52 individual CRUD tools
+export OTASK_TOOL_PROFILE=consolidated
+```
 
 ### Domain Loading
 ```bash
@@ -180,11 +196,11 @@ Available domains: tasks, projects, crm, members, finance, storage, articles, cl
 export OTASK_SHORT_DESCRIPTIONS=1
 ```
 
-### Combined (~67% token savings)
-```bash
-export OTASK_TOOL_DOMAINS=tasks,crm
-export OTASK_SHORT_DESCRIPTIONS=1
-```
+### Token savings
+- `OTASK_TOOL_PROFILE=consolidated` alone: ~32% reduction (169 → 115 tools)
+- `OTASK_SHORT_DESCRIPTIONS=1`: ~20% reduction
+- `OTASK_TOOL_DOMAINS=tasks,crm`: ~40% reduction
+- `consolidated` + `OTASK_SHORT_DESCRIPTIONS=1` + `OTASK_TOOL_DOMAINS`: up to ~60% combined
 
 ---
 
@@ -432,7 +448,7 @@ Use a scenario-first routing path for task discovery:
 7. Update task safely: `otask_task_patch(task_slug="...", priority_id=3, merge=True)`
 ```
 
-Recommended profile for this flow: `OTASK_TOOL_PROFILE=core` (or `ops` for broader coverage).
+Recommended profile for this flow: `OTASK_TOOL_PROFILE=core` (or `consolidated` for maximum token savings).
 
 Avoid workspace-wide raw scans as a default strategy:
 - `otask_tasks_list` and `otask_task_list_get*` are advanced/debug raw endpoints.
@@ -462,7 +478,21 @@ CRM-инструменты используют read-only endpoint'ы oTask и �
 
 ---
 
-## Инструменты (160 total)
+## Инструменты (169 total, full profile)
+
+> Consolidated profile (`OTASK_TOOL_PROFILE=consolidated`): 115 инструментов — 9 action-based consolidated tools заменяют 52 individual CRUD tools.
+
+### Consolidated Tools (9, только в consolidated/full профилях)
+
+- `otask_article` — 5 actions (list, get, create, update, delete) — заменяет `otask_articles_list`, `otask_article_get`, `otask_article_create`, `otask_article_update`, `otask_article_delete`
+- `otask_storage` — 6 actions (browse, create_folder, upload, download, rename, delete) — заменяет 6 individual storage tools
+- `otask_tag` — 4 actions (create, update, delete, change_position) — заменяет 4 individual tag tools
+- `otask_payment` — 9 actions (list, create, update, delete, analytics, export, summary, categories_list, category_create) — заменяет 9 individual finance tools
+- `otask_member` — 12 actions (list, get, info, resolve, invite, cancel_invite, accept, change_role, update, remove, destroy, export) — заменяет 12 individual member tools
+- `otask_crm_company` — 2 actions (list, create) — заменяет `otask_crm_companies_list`, `otask_crm_company_create`
+- `otask_crm_contact` — 3 actions (list, create, update) — заменяет `otask_crm_contacts_list`, `otask_crm_contact_create`, `otask_crm_contact_update`
+- `otask_crm_deal` — 5 actions (list, list_compact, get, create, update) — заменяет 5 individual deal tools
+- `otask_crm_funnel` — 8 actions (list, create, update, delete, status_list, status_create, status_update, status_delete) — заменяет 8 individual funnel tools
 
 ### Auth (1)
 - `otask_auth_status` — статус авторизации

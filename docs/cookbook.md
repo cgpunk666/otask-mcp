@@ -2,7 +2,9 @@
 
 Ниже — типовые сценарии использования инструментов `otask-mcp` из MCP-клиента.
 
-> Обновлено для v0.8.3: добавлены рецепты для Pagination, Retry Behavior.
+> Обновлено для v0.10.0: добавлены рецепты для Consolidated Tools.
+>
+> Ранее для v0.8.3: добавлены рецепты для Pagination, Retry Behavior.
 >
 > Ранее для v0.8.2: добавлены рецепты для Agent Onboarding, Subtask Creation, Safe Task Update, Financial Overview, Resolve Performer, Workspace Discovery, Task Triage Dashboard, Enriched Payment List, Tool Discovery и Core Profile.
 
@@ -820,6 +822,439 @@ OTASK_MAX_RETRIES=5
 ```
 
 > Retry не применяется к 4xx ответам — они считаются ошибками клиента и возвращаются сразу.
+
+---
+
+## v0.10.0: Consolidated Tools (action-based)
+
+Consolidated tools используют параметр `action` вместо набора отдельных инструментов. Активируются через `OTASK_TOOL_PROFILE=consolidated` или доступны в `full` профиле.
+
+### Статья KB (otask_article)
+
+Получить список статей:
+
+```json
+{
+  "action": "list",
+  "ws_slug": "my-workspace"
+}
+```
+
+Создать статью:
+
+```json
+{
+  "action": "create",
+  "name": "Онбординг для новых сотрудников",
+  "content": "## Шаг 1\nПолучить доступ к...",
+  "ws_slug": "my-workspace"
+}
+```
+
+Получить статью:
+
+```json
+{
+  "action": "get",
+  "article_slug": "onboarding-guide",
+  "ws_slug": "my-workspace"
+}
+```
+
+Обновить статью:
+
+```json
+{
+  "action": "update",
+  "article_slug": "onboarding-guide",
+  "content": "## Обновлённый шаг 1\n...",
+  "ws_slug": "my-workspace"
+}
+```
+
+Удалить статью:
+
+```json
+{
+  "action": "delete",
+  "article_slug": "onboarding-guide",
+  "ws_slug": "my-workspace"
+}
+```
+
+### Хранилище (otask_storage)
+
+Просмотреть корень:
+
+```json
+{
+  "action": "browse",
+  "ws_slug": "my-workspace"
+}
+```
+
+Просмотреть папку:
+
+```json
+{
+  "action": "browse",
+  "folder_slug": "documents-2026",
+  "ws_slug": "my-workspace"
+}
+```
+
+Создать папку:
+
+```json
+{
+  "action": "create_folder",
+  "name": "Отчёты 2026",
+  "ws_slug": "my-workspace"
+}
+```
+
+Загрузить файл:
+
+```json
+{
+  "action": "upload",
+  "file_path": "/tmp/report.pdf",
+  "ws_slug": "my-workspace"
+}
+```
+
+Скачать файл:
+
+```json
+{
+  "action": "download",
+  "media_slug": "report-pdf-abc",
+  "ws_slug": "my-workspace"
+}
+```
+
+Переименовать:
+
+```json
+{
+  "action": "rename",
+  "media_slug": "report-pdf-abc",
+  "new_name": "report-2026.pdf",
+  "ws_slug": "my-workspace"
+}
+```
+
+Удалить файлы:
+
+```json
+{
+  "action": "delete",
+  "media_ids": [123, 456],
+  "ws_slug": "my-workspace"
+}
+```
+
+### Тег (otask_tag)
+
+Создать:
+
+```json
+{
+  "action": "create",
+  "name": "urgent",
+  "color": "#FF0000",
+  "ws_slug": "my-workspace"
+}
+```
+
+Обновить:
+
+```json
+{
+  "action": "update",
+  "tag_id": 15,
+  "name": "critical",
+  "color": "#CC0000"
+}
+```
+
+Удалить:
+
+```json
+{
+  "action": "delete",
+  "tag_id": 15
+}
+```
+
+Изменить позицию:
+
+```json
+{
+  "action": "change_position",
+  "tag_id": 15,
+  "position": 1
+}
+```
+
+### Платёж (otask_payment)
+
+Список платежей:
+
+```json
+{
+  "action": "list",
+  "date_from": "2026-01-01",
+  "ws_slug": "my-workspace"
+}
+```
+
+Создать платёж:
+
+```json
+{
+  "action": "create",
+  "amount": 150000,
+  "description": "Оплата по договору #42",
+  "category_id": 5,
+  "ws_slug": "my-workspace"
+}
+```
+
+Обновить платёж:
+
+```json
+{
+  "action": "update",
+  "payment_slug": "pay-123",
+  "amount": 200000
+}
+```
+
+Удалить платежи:
+
+```json
+{
+  "action": "delete",
+  "payment_ids": [101, 102],
+  "ws_slug": "my-workspace"
+}
+```
+
+Аналитика:
+
+```json
+{
+  "action": "analytics",
+  "date_from": "2026-01-01",
+  "date_to": "2026-05-31",
+  "ws_slug": "my-workspace"
+}
+```
+
+Экспорт:
+
+```json
+{
+  "action": "export",
+  "ws_slug": "my-workspace"
+}
+```
+
+Сводка:
+
+```json
+{
+  "action": "summary",
+  "date_from": "2026-01-01",
+  "date_to": "2026-05-31",
+  "ws_slug": "my-workspace"
+}
+```
+
+Список категорий:
+
+```json
+{
+  "action": "categories_list",
+  "ws_slug": "my-workspace"
+}
+```
+
+Создать категорию:
+
+```json
+{
+  "action": "category_create",
+  "name": "Консалтинг",
+  "type": "income",
+  "ws_slug": "my-workspace"
+}
+```
+
+### Участник (otask_member)
+
+Список участников:
+
+```json
+{
+  "action": "list",
+  "search": "John",
+  "ws_slug": "my-workspace"
+}
+```
+
+Получить участника:
+
+```json
+{
+  "action": "get",
+  "member_id": 42,
+  "ws_slug": "my-workspace"
+}
+```
+
+Резолв по имени:
+
+```json
+{
+  "action": "resolve",
+  "query": "John",
+  "ws_slug": "my-workspace"
+}
+```
+
+Пригласить:
+
+```json
+{
+  "action": "invite",
+  "emails": ["newuser@example.com"],
+  "role_id": 3,
+  "ws_slug": "my-workspace"
+}
+```
+
+Изменить роль:
+
+```json
+{
+  "action": "change_role",
+  "member_id": 42,
+  "role_id": 2,
+  "ws_slug": "my-workspace"
+}
+```
+
+Экспорт:
+
+```json
+{
+  "action": "export",
+  "ws_slug": "my-workspace"
+}
+```
+
+### CRM: Компания (otask_crm_company)
+
+```json
+{
+  "action": "list",
+  "query": "Acme",
+  "ws_slug": "my-workspace"
+}
+```
+
+```json
+{
+  "action": "create",
+  "name": "Acme Corp",
+  "email": "info@acme.com",
+  "ws_slug": "my-workspace"
+}
+```
+
+### CRM: Контакт (otask_crm_contact)
+
+```json
+{
+  "action": "list",
+  "query": "Иван",
+  "ws_slug": "my-workspace"
+}
+```
+
+```json
+{
+  "action": "create",
+  "name": "Иван Петров",
+  "email": "ivan@example.com",
+  "ws_slug": "my-workspace"
+}
+```
+
+```json
+{
+  "action": "update",
+  "contact_slug": "petrov-ivan",
+  "phone": "+7 999 123-45-67"
+}
+```
+
+### CRM: Сделка (otask_crm_deal)
+
+```json
+{
+  "action": "list_compact",
+  "funnel": 3,
+  "ws_slug": "my-workspace"
+}
+```
+
+```json
+{
+  "action": "create",
+  "name": "Лицензия Enterprise",
+  "funnel_id": 3,
+  "status_id": 7,
+  "ws_slug": "my-workspace"
+}
+```
+
+```json
+{
+  "action": "get",
+  "deal_slug": "enterprise-lic",
+  "ws_slug": "my-workspace"
+}
+```
+
+### CRM: Воронка (otask_crm_funnel)
+
+```json
+{
+  "action": "list",
+  "ws_slug": "my-workspace"
+}
+```
+
+```json
+{
+  "action": "create",
+  "name": "Продажи B2B",
+  "ws_slug": "my-workspace"
+}
+```
+
+```json
+{
+  "action": "status_create",
+  "funnel": 3,
+  "name": "Переговоры",
+  "color": "#FF5733",
+  "ws_slug": "my-workspace"
+}
+```
 
 ---
 

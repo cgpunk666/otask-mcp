@@ -7,7 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.9.0] - 2025-05-21
+## [0.10.0] - 2026-05-21
+
+### Added — CRUD Consolidation
+- **Consolidated tool profile** (`OTASK_TOOL_PROFILE=consolidated`): 9 action-based tools replace 52 individual CRUD tools.
+- New consolidated tools:
+  - `otask_article` (5 actions: list, get, create, update, delete) — replaces `otask_articles_list`, `otask_article_get`, `otask_article_create`, `otask_article_update`, `otask_article_delete`
+  - `otask_storage` (6 actions: browse, create_folder, upload, download, rename, delete) — replaces `otask_storage_browse`, `otask_storage_create_folder`, `otask_storage_upload`, `otask_storage_download`, `otask_storage_rename`, `otask_storage_delete`
+  - `otask_tag` (4 actions: create, update, delete, change_position) — replaces `otask_tag_create`, `otask_tag_update`, `otask_tag_delete`, `otask_tag_change_position`
+  - `otask_payment` (9 actions: list, create, update, delete, analytics, export, summary, categories_list, category_create) — replaces 9 individual finance tools
+  - `otask_member` (12 actions: list, get, info, resolve, invite, cancel_invite, accept, change_role, update, remove, destroy, export) — replaces 12 individual member tools
+  - `otask_crm_company` (2 actions: list, create) — replaces `otask_crm_companies_list`, `otask_crm_company_create`
+  - `otask_crm_contact` (3 actions: list, create, update) — replaces `otask_crm_contacts_list`, `otask_crm_contact_create`, `otask_crm_contact_update`
+  - `otask_crm_deal` (5 actions: list, list_compact, get, create, update) — replaces `otask_crm_deals_list`, `otask_crm_deals_compact_list`, `otask_crm_deal_get`, `otask_crm_deal_create`, `otask_crm_deal_update`
+  - `otask_crm_funnel` (8 actions: list, create, update, delete, status_list, status_create, status_update, status_delete) — replaces 8 individual CRM funnel tools
+- New source files: `tools/consolidated_simple.py`, `tools/consolidated_finance_members.py`, `tools/consolidated_crm.py`
+- Full profile: 169 tools (backward compatible)
+- Consolidated profile: 115 tools (up to 60% token savings when combined with domains + short descriptions)
+
+### Changed
+- Tool count updated from 160 → 169 (full profile includes both legacy + consolidated)
+- Profile `consolidated` now available alongside existing profiles
+
+## [0.9.0] - 2026-05-21
 
 ### Added
 - `OTASK_TOOL_DOMAINS` env var: load only specific domains (tasks,crm,finance,projects,members,storage,articles,clients). System tools always included.

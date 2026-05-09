@@ -11,14 +11,17 @@
   - *Evidence-driven quality*: каждое требование подтверждается тестами/метриками.
   - *Backward compatibility first*: несовместимые изменения только через контролируемый процесс.
 
-## Current status: v0.8.3
+## Current status: v0.10.0
 
-- **160 tools**, 30 core
-- **26 source files** (modular `tools/` domain modules + `_pagination.py`)
+- **169 tools** (full profile), **115 tools** (consolidated profile)
+- **16 source files** under `tools/` (10 domain + 3 consolidated + 3 helpers)
 - CI: `ruff check`, `mypy`, `pip wheel`, import verification (`quality.yml`)
 - Automatic retry with exponential backoff for 5xx/network errors
-- Pagination helper with `auto_paginate` on 3 list tools
+- Pagination helper with `auto_paginate` on list tools
 - Feature-gated endpoint handling (`feature_unavailable` error code)
+- Domain loading via `OTASK_TOOL_DOMAINS` env var
+- Short descriptions toggle via `OTASK_SHORT_DESCRIPTIONS` env var
+- Consolidated profile: 54 individual tools → 9 action-based tools
 
 ---
 
@@ -28,7 +31,7 @@ Completed deliverables:
 
 - CI quality gates: `ruff check .`, `mypy src/otask_mcp`, `python -m pip wheel . --no-deps`, import check
 - Secure defaults: `OTASK_ENABLE_RAW_REQUEST=0`, secret redaction in errors/logs
-- Tool profile system: `full`, `tasks-only`, `crm-only`, `projects-only`, `ops` with include/exclude overrides
+- Tool profile system: `full`, `tasks-only`, `crm-only`, `projects-only`, `ops`, `consolidated` with include/exclude overrides
 - Capability preflight: feature-gated endpoints return `feature_unavailable` without hard-fail
 - Modular architecture: `server.py` → domain modules under `tools/`
 
@@ -41,7 +44,7 @@ Completed deliverables:
 - Backward compatibility policy: no tool rename/remove, no schema field removal, deprecation windows
 - CI workflow: `quality.yml` (lint + type-check + build + verify)
 
-## ✅ Wave 3 — Reliability and resilience (IN PROGRESS)
+## ✅ Wave 3 — Reliability and resilience (DONE)
 
 Completed in v0.8.3:
 
@@ -49,14 +52,39 @@ Completed in v0.8.3:
 - `OTASK_MAX_RETRIES` env var for retry tuning
 - GET-only retry policy (non-idempotent writes not retried)
 - Pagination helper (`_pagination.py`) with `auto_paginate` on list tools
-- Source count: 26 files (up from 25)
 
-Remaining:
+Completed in v0.9.0:
+
+- Domain loading via `OTASK_TOOL_DOMAINS` for fine-grained tool filtering
+- Short descriptions mode via `OTASK_SHORT_DESCRIPTIONS=1` for token budget control
+- Consolidated tool profile reducing manifest size for constrained clients
+
+Completed in v0.10.0:
+
+- CRUD consolidation: 54 individual tools → 9 action-based consolidated tools
+- Three new consolidated modules: `consolidated_crm.py` (4 tools), `consolidated_finance_members.py` (2 tools), `consolidated_simple.py` (3 tools)
+- Consolidated profile: 169 → 115 tools (38% reduction)
+- Profile smoke tests added to release checklist
+
+## ✅ Wave 4 — Token optimization and consolidation (DONE)
+
+Completed in v0.9.0–v0.10.0:
+
+- `OTASK_TOOL_DOMAINS` domain-based tool filtering
+- `OTASK_SHORT_DESCRIPTIONS` toggle for truncated tool descriptions
+- Consolidated profile with 9 action-based tools replacing 54 originals
+- Token budget tracking in release governance
+
+---
+
+## Remaining: Wave 5 — Observability and operations
 
 - Incident response framework (SEV model, runbook templates)
 - Chaos/failure-injection testing scenarios
 - Error-budget policy and SLO monitoring
 - Advanced security: threat model, periodic secret scanning
+- Structured logging and observability hooks
+- Performance regression detection (tool count, startup time)
 
 ---
 
@@ -76,6 +104,9 @@ Baseline для текущего состояния репозитория и т
 - **Raw request**
   - Requires: `OTASK_ENABLE_RAW_REQUEST=1` + explicit operator intent
   - Fallback: deny-by-default с безопасной ошибкой
+- **Consolidated tools**
+  - Requires: `OTASK_TOOL_PROFILE=consolidated`
+  - Fallback: full profile includes both original and consolidated tools
 
 ---
 
@@ -96,7 +127,8 @@ Baseline для текущего состояния репозитория и т
 
 Считается достигнутым, когда:
 
-- выполнены DoD Wave 1/2/3;
+- выполнены DoD Wave 1–4;
+- Wave 5 observability targets met (SLO, incidents, performance regression detection);
 - SLO/latency/rollback метрики держатся 2 месяца подряд;
 - есть формализованные compatibility и incident policies;
 - каждый stable release сопровождается проверяемыми quality/security evidence.

@@ -1,17 +1,30 @@
 # oTask MCP Tool Inventory
 
-> Auto-generated from v0.8.3 source code via `tool_inventory.build_inventory_from_server_path`.
+> Auto-generated from v0.10.0 source code via `tool_inventory.build_inventory_from_server_path`.
 
 ## Summary
 
-- Total tools: 160
+- Total tools (full profile): 169
+- Total tools (consolidated profile): 115
 - Domain buckets: 20
+- Consolidated action-tools: 9 (replacing 52 individual CRUD tools)
+
+## Profile counts
+
+- consolidated: 115
+- core: 30
+- crm-only: 18
+- full: 169
+- ops: 103
+- projects-only: 36
+- tasks-only: 55
 
 ## Domain counts
 
 - auth: 1
 - clients: 4
 - comments: 2
+- consolidated: 9
 - crm: 18
 - custom-fields: 5
 - escape-hatch: 1
@@ -30,16 +43,30 @@
 - users: 3
 - workspace: 4
 
-## Profile counts
+## Consolidated Tools (9)
 
-- core: 30
-- crm-only: 18
-- full: 160
-- ops: 103
-- projects-only: 36
-- tasks-only: 55
+These tools use an `action` parameter for dispatch. Available in both `full` and `consolidated` profiles.
 
-## Tools
+- `otask_article` — domain: `consolidated`; actions: list, get, create, update, delete (5)
+  - Replaces: `otask_articles_list`, `otask_article_get`, `otask_article_create`, `otask_article_update`, `otask_article_delete`
+- `otask_storage` — domain: `consolidated`; actions: browse, create_folder, upload, download, rename, delete (6)
+  - Replaces: `otask_storage_browse`, `otask_storage_create_folder`, `otask_storage_upload`, `otask_storage_download`, `otask_storage_rename`, `otask_storage_delete`
+- `otask_tag` — domain: `consolidated`; actions: create, update, delete, change_position (4)
+  - Replaces: `otask_tag_create`, `otask_tag_update`, `otask_tag_delete`, `otask_tag_change_position`
+- `otask_payment` — domain: `consolidated`; actions: list, create, update, delete, analytics, export, summary, categories_list, category_create (9)
+  - Replaces: `otask_payments_list`, `otask_payment_create`, `otask_payment_update`, `otask_payments_delete`, `otask_payment_analytics`, `otask_payments_export`, `otask_payments_summary`, `otask_payment_categories_list`, `otask_payment_category_create`
+- `otask_member` — domain: `consolidated`; actions: list, get, info, resolve, invite, cancel_invite, accept, change_role, update, remove, destroy, export (12)
+  - Replaces: `otask_members_list`, `otask_member_get`, `otask_member_info`, `otask_member_resolve`, `otask_member_invite`, `otask_member_cancel_invite`, `otask_member_accept`, `otask_member_change_role`, `otask_member_update`, `otask_member_remove`, `otask_member_destroy`, `otask_members_export`
+- `otask_crm_company` — domain: `consolidated`; actions: list, create (2)
+  - Replaces: `otask_crm_companies_list`, `otask_crm_company_create`
+- `otask_crm_contact` — domain: `consolidated`; actions: list, create, update (3)
+  - Replaces: `otask_crm_contacts_list`, `otask_crm_contact_create`, `otask_crm_contact_update`
+- `otask_crm_deal` — domain: `consolidated`; actions: list, list_compact, get, create, update (5)
+  - Replaces: `otask_crm_deals_list`, `otask_crm_deals_compact_list`, `otask_crm_deal_get`, `otask_crm_deal_create`, `otask_crm_deal_update`
+- `otask_crm_funnel` — domain: `consolidated`; actions: list, create, update, delete, status_list, status_create, status_update, status_delete (8)
+  - Replaces: `otask_crm_funnels_list`, `otask_crm_funnel_create`, `otask_crm_funnel_update`, `otask_crm_funnel_delete`, `otask_crm_funnel_statuses_list`, `otask_crm_funnel_status_create`, `otask_crm_funnel_status_update`, `otask_crm_funnel_status_delete`
+
+## Individual Tools (160)
 
 - `otask_article_create` — domain: `knowledge-base`; profiles: `full`
 - `otask_article_delete` — domain: `knowledge-base`; profiles: `full`
@@ -214,6 +241,7 @@ Each tool description is prefixed with a domain tag: `[domain/read]` or `[domain
 - `comments/read`, `comments/write` — task comments
 - `knowledge-base/read`, `knowledge-base/write` — articles
 - `storage/read`, `storage/write` — file storage
+- `consolidated/read`, `consolidated/write` — action-based consolidated tools
 - `auth`, `system`, `search`, `metadata`, `escape-hatch` — utility
 
 ## Agent Discovery Tools
@@ -223,3 +251,12 @@ Each tool description is prefixed with a domain tag: `[domain/read]` or `[domain
 - `otask_workspace_overview()` — workspace summary with reference_data
 - `otask_member_resolve(query)` — resolve user by name/email/slug/id
 - `otask_endpoint_search(query)` — search local endpoint catalog
+
+## Context Optimization Options
+
+| Option | Effect | Savings |
+|--------|--------|---------|
+| `OTASK_TOOL_PROFILE=consolidated` | 9 action-tools replace 52 CRUD tools | ~32% |
+| `OTASK_SHORT_DESCRIPTIONS=1` | Truncate descriptions to first sentence | ~20% |
+| `OTASK_TOOL_DOMAINS=tasks,crm` | Load only specific domains | ~40% |
+| All combined | Maximum optimization | up to ~60% |
