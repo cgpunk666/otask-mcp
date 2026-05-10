@@ -71,6 +71,78 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     def _validation_error(*args: Any, **kwargs: Any) -> Any:
         return helpers["_validation_error"](*args, **kwargs)
 
+    def _extract_task_object(payload: Any) -> dict[str, Any]:
+        """Best-effort extraction of a task-like object from nested API payloads."""
+
+        if not isinstance(payload, dict):
+            return {}
+
+        current: Any = payload
+        for _ in range(4):
+            if not isinstance(current, dict):
+                break
+            inner = current.get("data")
+            if isinstance(inner, dict):
+                current = inner
+                continue
+            break
+
+        if isinstance(current, dict):
+            return current
+        return {}
+
+    def _extract_created_task_identity(payload: Any) -> tuple[str | None, int | str | None]:
+        """Extract created task slug/id from heterogeneous nested create responses."""
+
+        if not isinstance(payload, dict):
+            return (None, None)
+
+        def _pick(dct: dict[str, Any]) -> tuple[str | None, int | str | None]:
+            slug_raw = dct.get("slug")
+            child_slug = str(slug_raw).strip() if isinstance(slug_raw, str) and str(slug_raw).strip() else None
+            child_id = dct.get("id")
+            return child_slug, child_id
+
+        for container in (
+            payload,
+            payload.get("data") if isinstance(payload.get("data"), dict) else None,
+            payload.get("task") if isinstance(payload.get("task"), dict) else None,
+            payload.get("item") if isinstance(payload.get("item"), dict) else None,
+            payload.get("result") if isinstance(payload.get("result"), dict) else None,
+        ):
+            if not isinstance(container, dict):
+                continue
+            slug, child_id = _pick(container)
+            if slug:
+                return slug, child_id
+
+        stack: list[Any] = [payload]
+        seen: set[int] = set()
+        slugless_id: int | str | None = None
+        max_nodes = 128
+        while stack and max_nodes > 0:
+            max_nodes -= 1
+            node = stack.pop()
+            node_id = id(node)
+            if node_id in seen:
+                continue
+            seen.add(node_id)
+            if isinstance(node, dict):
+                slug, child_id = _pick(node)
+                if slug:
+                    return slug, child_id
+                if slugless_id is None and child_id is not None:
+                    slugless_id = child_id
+                for value in node.values():
+                    if isinstance(value, (dict, list)):
+                        stack.append(value)
+            elif isinstance(node, list):
+                for item in node:
+                    if isinstance(item, (dict, list)):
+                        stack.append(item)
+
+        return None, slugless_id
+
     board_column_cache: dict[tuple[str, str], int | str] = {}
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -1239,31 +1311,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             return _normalize_error(exc, method=method, endpoint=endpoint)
 
         # Extract slug / id of created task
-        child_slug: str | None = None
-        child_id: int | str | None = None
-        if isinstance(create_data, dict):
-            inner = create_data.get("data")
-            if isinstance(inner, dict):
-                child_slug = inner.get("slug")
-                child_id = inner.get("id")
-            if child_slug is None:
-                child_slug = create_data.get("slug")
-            if child_id is None:
-                child_id = create_data.get("id")
-            # Try deeper nesting: data.data.slug
-            if child_slug is None and isinstance(inner, dict):
-                deeper = inner.get("data")
-                if isinstance(deeper, dict):
-                    child_slug = deeper.get("slug")
-                    child_id = deeper.get("id")
-            # Try alternative wrapper keys: task, item, result
-            if child_slug is None:
-                for _key in ("task", "item", "result"):
-                    nested = create_data.get(_key)
-                    if isinstance(nested, dict) and "slug" in nested:
-                        child_slug = nested["slug"]
-                        child_id = nested.get("id")
-                        break
+        child_slug, child_id = _extract_created_task_identity(create_data)
 
         if not child_slug:
             # Creation succeeded but no slug — return what we have
@@ -1397,17 +1445,8 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method="GET", endpoint=get_endpoint)
 
-            # Step 2: Extract current values from the response
-            # API returns task in data.data or data directly
-            task_obj: dict[str, Any]
-            if isinstance(current_data, dict):
-                inner = current_data.get("data")
-                if isinstance(inner, dict):
-                    task_obj = inner
-                else:
-                    task_obj = current_data
-            else:
-                task_obj = {}
+            # Step 2: Extract current values from response
+            task_obj = _extract_task_object(current_data)
 
             # Extract current performers as list of ids
             current_performers_raw = task_obj.get("performers")
@@ -1536,13 +1575,33 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         body = _compact_params(json_body or {})
         if not body:
             return _validation_error(method=method, endpoint=endpoint, error="Task update body must not be empty")
-    
+
+        # Some oTask installations reject partial updates without name (422).
+        # Keep backward compatibility by auto-merging current name when absent.
+        merged_name = False
+        if "name" not in body:
+            get_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
+            client = _get_client(config)
+            try:
+                current_data = client.request("GET", get_endpoint)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method="GET", endpoint=get_endpoint)
+
+            task_obj = _extract_task_object(current_data)
+            current_name = task_obj.get("name")
+            if isinstance(current_name, str) and current_name.strip():
+                body["name"] = current_name
+                merged_name = True
+
         client = _get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        if merged_name:
+            result["_meta"] = {"merge": True, "auto_merged_fields": ["name"]}
+        return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_comments_list(
@@ -2678,6 +2737,17 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         try:
             data = client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
+            if exc.status_code == 404 and task_slug:
+                fallback_method = "GET"
+                fallback_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}/search"
+                try:
+                    fallback_data = client.request(fallback_method, fallback_endpoint)
+                    result = _normalize_success(method=method, endpoint=endpoint, data=fallback_data)
+                    result["fallback"] = True
+                    result["fallback_endpoint"] = fallback_endpoint
+                    return result
+                except OtaskAPIError:
+                    pass
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 

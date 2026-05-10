@@ -54,6 +54,41 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
     def _validation_error(*args: Any, **kwargs: Any) -> Any:
         return helpers["_validation_error"](*args, **kwargs)
 
+    def _extract_payment_items(payload: Any) -> list[Any]:
+        """Extract payment rows from common/variant oTask response envelopes.
+
+        Backward compatible with prior list/dict handling while also supporting
+        nested shapes like {"data": {"items": [...]}} or {"results": [...]}.
+        """
+
+        if isinstance(payload, list):
+            return payload
+        if not isinstance(payload, dict):
+            return []
+
+        # Prefer explicit payment-like keys first.
+        for key in ("payments", "items", "results", "records", "rows", "data"):
+            if key not in payload:
+                continue
+            value = payload.get(key)
+            if isinstance(value, list):
+                return value
+            if isinstance(value, dict):
+                nested = _extract_payment_items(value)
+                if nested:
+                    return nested
+
+        # Fallback: recursive scan of all nested dicts/lists.
+        for value in payload.values():
+            if isinstance(value, dict):
+                nested = _extract_payment_items(value)
+                if nested:
+                    return nested
+            elif isinstance(value, list) and value and isinstance(value[0], (dict, list)):
+                # Keep non-empty structured lists as a last-resort collection.
+                return value
+        return []
+
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_payments_list(
         ws_slug: str | None = None,
@@ -178,13 +213,8 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
                             category_map[cid] = cname
                 category_names_resolved = bool(category_map)
 
-        # Extract payments list from response data
-        payments: list[Any] = []
-        if isinstance(data, list):
-            payments = data
-        elif isinstance(data, dict):
-            raw_p = data.get("data", data.get("payments", []))
-            payments = raw_p if isinstance(raw_p, list) else []
+        # Extract payments list from response data (handles nested envelopes).
+        payments: list[Any] = _extract_payment_items(data)
 
         # Enrich with category_name
         if category_map and isinstance(payments, list):
@@ -487,13 +517,8 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         if err is not None:
             return err
 
-        # Normalize payments list
-        payments: list[Any] = []
-        if isinstance(data, list):
-            payments = data
-        elif isinstance(data, dict):
-            raw_p = data.get("data", data.get("payments", []))
-            payments = raw_p if isinstance(raw_p, list) else []
+        # Normalize payments list (handles nested envelopes).
+        payments: list[Any] = _extract_payment_items(data)
 
         # 2. Fetch categories
         cat_endpoint = f"/api/v1/ws/{resolved_ws}/payments/categories"
