@@ -7,6 +7,8 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
+from ._envelopes import extract_boards_from_payload
+
 
 def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
     """Register project/board/report-domain tools on the provided FastMCP instance."""
@@ -87,6 +89,40 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
             "position": board.get("position") or board.get("sort") or board.get("order"),
             "columns": _extract_board_columns(board),
         }
+
+
+    def _boards_from_project_sources(
+        client: Any,
+        config: Any,
+        ws_slug: str,
+        project_slug: str,
+        primary_data: Any | None = None,
+    ) -> tuple[list[dict[str, Any]], bool]:
+        """Resolve boards from primary payload, summary, or project tasks."""
+
+        boards = extract_boards_from_payload(primary_data) if primary_data is not None else []
+        if boards:
+            return boards, False
+
+        summary_endpoint = "/api/v1/ws/{ws_slug}/projects/{project_slug}/summary".format(
+            ws_slug=ws_slug, project_slug=project_slug
+        )
+        summary_data, summary_err = _do_request(client, config, "GET", summary_endpoint)
+        if summary_err is None:
+            boards = extract_boards_from_payload(summary_data)
+            if boards:
+                return boards, True
+
+        tasks_endpoint = "/api/v1/ws/{ws_slug}/projects/{project_slug}/tasks".format(
+            ws_slug=ws_slug, project_slug=project_slug
+        )
+        tasks_data, tasks_err = _do_request(client, config, "GET", tasks_endpoint)
+        if tasks_err is None:
+            boards = extract_boards_from_payload(tasks_data)
+            if boards:
+                return boards, True
+
+        return [], bool(primary_data is not None)
 
 
     def _column_identity(compact_task: dict[str, Any]) -> tuple[str, str | None]:
@@ -202,22 +238,21 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
         client = _get_client(config)
         data, err = _do_request(client, config, method, endpoint)
-        if err is not None:
-            # Fallback: oTask API bug — /boards returns 404 for some projects.
-            # Extract boards from the project summary instead.
-            if err.get("status_code") == 404:
-                summary_endpoint = "/api/v1/ws/{ws_slug}/projects/{project_slug}/summary".format(
-                    ws_slug=resolved_ws, project_slug=project_slug
-                )
-                proj_data, proj_err = _do_request(client, config, method, summary_endpoint)
-                if proj_err is None:
-                    proj_obj = proj_data.get("data", proj_data) if isinstance(proj_data, dict) else proj_data
-                    boards = proj_obj.get("boards", []) if isinstance(proj_obj, dict) else []
-                    result = _normalize_success(method=method, endpoint=endpoint, data={"boards": boards})
-                    result["fallback"] = True
-                    return result
+        primary_data = None if err is not None else data
+        boards, used_fallback = _boards_from_project_sources(
+            client,
+            config,
+            resolved_ws,
+            project_slug,
+            primary_data=primary_data,
+        )
+        if err is not None and not boards:
             return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        result = _normalize_success(method=method, endpoint=endpoint, data={"boards": boards})
+        if used_fallback or err is not None:
+            result["fallback"] = True
+        return result
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -238,25 +273,28 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
         client = _get_client(config)
         data, err = _do_request(client, config, method, endpoint)
-        if err is not None:
-            # Fallback: oTask API bug — /boards returns 404 for some projects.
-            # Extract boards from the project summary instead.
-            if err.get("status_code") == 404:
-                summary_endpoint = "/api/v1/ws/{ws_slug}/projects/{project_slug}/summary".format(
-                    ws_slug=resolved_ws, project_slug=project_slug
-                )
-                proj_data, proj_err = _do_request(client, config, method, summary_endpoint)
-                if proj_err is None:
-                    proj_obj = proj_data.get("data", proj_data) if isinstance(proj_data, dict) else proj_data
-                    boards = proj_obj.get("boards", []) if isinstance(proj_obj, dict) else []
-                    items = [_compact_board(board) for board in boards]
-                    result = _compact_collection_response(method=method, endpoint=endpoint, data=proj_data, items=items, include_raw=include_raw)
-                    result["fallback"] = True
-                    return result
+        primary_data = None if err is not None else data
+        boards, used_fallback = _boards_from_project_sources(
+            client,
+            config,
+            resolved_ws,
+            project_slug,
+            primary_data=primary_data,
+        )
+        if err is not None and not boards:
             return err
 
-        items = [_compact_board(board) for board in _extract_items(data, candidate_keys=("boards", "items", "records", "data"))]
-        return _compact_collection_response(method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw)
+        items = [_compact_board(board) for board in boards]
+        result = _compact_collection_response(
+            method=method,
+            endpoint=endpoint,
+            data=data if data is not None else {"boards": boards},
+            items=items,
+            include_raw=include_raw,
+        )
+        if used_fallback or err is not None:
+            result["fallback"] = True
+        return result
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -612,6 +650,14 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
+            if exc.status_code == 500:
+                err = _normalize_error(exc, method=method, endpoint=endpoint)
+                err["hint"] = (
+                    "oTask API returned 500 on project create. This may be an upstream "
+                    "regression (issue #17). Retry later or use an existing project."
+                )
+                err["upstream"] = True
+                return err
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -1394,7 +1440,16 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
 
-        body = _compact_params({"pinned": pinned})
+        if pinned is None:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="pinned must be provided",
+                field="pinned",
+            )
+
+        pinned_value = 1 if pinned in (True, 1, "1", "true", "True") else 0
+        body = _compact_params({"value": pinned_value})
         client = _get_client(config)
         try:
             data = client.request(method, endpoint, json=body or None)
