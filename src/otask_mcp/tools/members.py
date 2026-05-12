@@ -80,7 +80,15 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         )
         if err is not None:
             return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+        filtered_client_side = False
+        if search is not None and str(search).strip():
+            from ..tools._member_resolver import apply_members_list_search
+
+            data, filtered_client_side = apply_members_list_search(data, search)
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        if filtered_client_side:
+            result["_meta"] = {"filtered_client_side": True, "search": search}
+        return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_member_get(
