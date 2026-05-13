@@ -354,6 +354,7 @@ _FEATURE_GATED_ENDPOINT_HINTS = (
     "/kanbans",
     "/payments",
     "/finance",
+    "/clients",
 )
 
 _FEATURE_GATED_BODY_HINTS = (
@@ -386,6 +387,8 @@ def _error_code_for_endpoint(status_code: int | None, endpoint: str, *, body: An
 
     if _is_feature_unavailable_404(status_code=status_code, endpoint=endpoint, body=body):
         return "feature_unavailable"
+    if status_code == 500 and "/storages" in endpoint.casefold():
+        return "upstream_error"
     if status_code == 404:
         return "not_found"
     if status_code == 422:
@@ -407,6 +410,8 @@ def _normalize_error(error: OtaskAPIError, *, method: str, endpoint: str) -> dic
     message = error.message
     if error_code == "feature_unavailable":
         message = "Feature unavailable in current oTask plan/workspace"
+    elif error_code == "upstream_error":
+        message = "oTask API server error (upstream)"
 
     hint: str | None = None
     alternative_tool: str | None = None
@@ -417,7 +422,19 @@ def _normalize_error(error: OtaskAPIError, *, method: str, endpoint: str) -> dic
             "Try otask_workspace_overview for accessible summary."
         )
         alternative_tool = "otask_workspace_overview"
-    elif error.status_code == 404 and "/ws/" in endpoint:
+    elif error_code == "feature_unavailable" and "/clients" in endpoint:
+        hint = (
+            "The legacy /clients API route is unavailable in this workspace. "
+            "Use CRM companies instead."
+        )
+        alternative_tool = "otask_crm_company"
+    elif error_code == "upstream_error" and "/storages" in endpoint:
+        hint = (
+            "Storage endpoint returned HTTP 500 from oTask API. "
+            "This is an upstream server issue, not an MCP request-mapping bug. "
+            "See docs/troubleshooting.md#storage-upstream-500."
+        )
+    elif error.status_code == 404 and "/ws/" in endpoint and error_code == "not_found":
         hint = (
             "Workspace not found. Use UUID slug (not human name). "
             "Check otask_teams_list for available slugs."
