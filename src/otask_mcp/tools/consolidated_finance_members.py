@@ -11,6 +11,22 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
+from ._envelopes import (
+    build_category_create_body,
+    build_payment_create_body,
+    build_payments_query_params,
+    category_name_for_payment,
+    extract_category_list,
+    extract_payment_items,
+    extract_payment_object,
+    filter_payments_by_member,
+    flatten_category_tree,
+    merge_payment_update_body,
+    normalize_export_format,
+    payment_type_id,
+    resolve_type_id,
+)
+
 
 def register_consolidated_finance_members_tools(
     mcp_server: FastMCP, *, helpers: dict[str, Any]
@@ -57,6 +73,48 @@ def register_consolidated_finance_members_tools(
     def _validation_error(*args: Any, **kwargs: Any) -> Any:
         return helpers["_validation_error"](*args, **kwargs)
 
+    def _fetch_payment_object(
+        client: Any,
+        config: Any,
+        *,
+        resolved_ws: str,
+        payment_slug: str,
+    ) -> tuple[dict[str, Any], dict[str, Any] | None]:
+        """Load current payment state for merge-before-update flows."""
+
+        get_endpoint = f"/api/v1/ws/{resolved_ws}/payments/{payment_slug}"
+        try:
+            current_data = client.request("GET", get_endpoint)
+            payment_obj = extract_payment_object(current_data)
+            if payment_obj:
+                return payment_obj, None
+        except OtaskAPIError:
+            pass
+
+        list_endpoint = f"/api/v1/ws/{resolved_ws}/payments"
+        list_data, list_err = _do_request(
+            client,
+            config,
+            "GET",
+            list_endpoint,
+            params={"per_page": 100, "page": 1},
+            ws_slug=resolved_ws,
+        )
+        if list_err is not None:
+            return {}, list_err
+
+        for payment in extract_payment_items(list_data):
+            if isinstance(payment, dict) and str(payment.get("slug")) == str(payment_slug):
+                return payment, None
+        return {}, _validation_error(
+            method="GET",
+            endpoint=get_endpoint,
+            error=f"Payment not found for slug: {payment_slug}",
+        )
+
+    def _build_category_map(cat_data: Any) -> dict[int | str, dict[str, Any]]:
+        return flatten_category_tree(extract_category_list(cat_data))
+
     # ── Tool 1: otask_payment ──────────────────────────────────────────
 
     @mcp_server.tool(annotations=_ann())
@@ -94,16 +152,15 @@ def register_consolidated_finance_members_tools(
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             endpoint = endpoint_template.format(ws_slug=resolved_ws)
-            params = _compact_params(
-                {
-                    "project_id": project_id,
-                    "member_id": member_id,
-                    "category_id": category_id,
-                    "date_from": date_from,
-                    "date_to": date_to,
-                    "page": page,
-                    "per_page": per_page,
-                }
+            params = build_payments_query_params(
+                project_id=project_id,
+                member_id=member_id,
+                category_id=category_id,
+                date_from=date_from,
+                date_to=date_to,
+                page=page,
+                per_page=per_page,
+                compact_params=_compact_params,
             )
             client = _get_client(config)
             data, err = _do_request(
@@ -138,17 +195,16 @@ def register_consolidated_finance_members_tools(
                     missing_fields=["name"],
                 )
 
-            body = _compact_params(
-                {
-                    "name": name,
-                    "amount": amount,
-                    "type_id": type,
-                    "payment_date": date,
-                    "project_id": project_id,
-                    "member_id": member_id,
-                    "category_id": category_id,
-                    "description": description,
-                }
+            body = build_payment_create_body(
+                name=name,
+                amount=amount,
+                type=type,
+                date=date,
+                project_id=project_id,
+                member_id=member_id,
+                category_id=category_id,
+                description=description,
+                compact_params=_compact_params,
             )
 
             client = _get_client(config)
@@ -180,16 +236,16 @@ def register_consolidated_finance_members_tools(
             endpoint = endpoint_template.format(
                 ws_slug=resolved_ws, payment_slug=payment_slug
             )
-            body = _compact_params(
+            overrides = _compact_params(
                 {
                     "name": name,
                     "amount": amount,
-                    "type_id": type,
+                    "type_id": resolve_type_id(type),
                     "payment_date": date,
                     "description": description,
                 }
             )
-            if not body:
+            if not overrides:
                 return _validation_error(
                     method=method,
                     endpoint=endpoint,
@@ -197,6 +253,16 @@ def register_consolidated_finance_members_tools(
                 )
 
             client = _get_client(config)
+            current_payment, fetch_err = _fetch_payment_object(
+                client,
+                config,
+                resolved_ws=resolved_ws,
+                payment_slug=payment_slug,
+            )
+            if fetch_err is not None:
+                return fetch_err
+
+            body = merge_payment_update_body(current_payment, overrides)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -272,7 +338,11 @@ def register_consolidated_finance_members_tools(
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
-            body = _compact_params({"format": format})
+            normalized_format, format_error = normalize_export_format(format)
+            if format_error is not None:
+                return _validation_error(method=method, endpoint=endpoint, error=format_error)
+
+            body = _compact_params({"format": normalized_format})
             client = _get_client(config)
             try:
                 data = client.request(method, endpoint, json=body or None)
@@ -293,14 +363,13 @@ def register_consolidated_finance_members_tools(
 
             # 1. Fetch payments
             endpoint = endpoint_template.format(ws_slug=resolved_ws)
-            params = _compact_params(
-                {
-                    "date_from": date_from,
-                    "date_to": date_to,
-                    "project_id": project_id,
-                    "member_id": member_id,
-                    "per_page": 100,
-                }
+            params = build_payments_query_params(
+                date_from=date_from,
+                date_to=date_to,
+                project_id=project_id,
+                member_id=member_id,
+                per_page=100,
+                compact_params=_compact_params,
             )
             client = _get_client(config)
             data, err = _do_request(
@@ -314,37 +383,17 @@ def register_consolidated_finance_members_tools(
             if err is not None:
                 return err
 
-            # Normalize payments list
-            payments: list[Any] = []
-            if isinstance(data, list):
-                payments = data
-            elif isinstance(data, dict):
-                raw_p = data.get("data", data.get("payments", []))
-                payments = raw_p if isinstance(raw_p, list) else []
+            payments: list[Any] = extract_payment_items(data)
+            payments = filter_payments_by_member(payments, member_id)
 
-            # 2. Fetch categories
             cat_endpoint = f"/api/v1/ws/{resolved_ws}/payments/categories"
             cat_client = _get_client(config)
             cat_data, cat_err = _do_request(cat_client, config, method, cat_endpoint)
 
             cat_map: dict[int | str, dict[str, Any]] = {}
             if cat_err is None and cat_data is not None:
-                cat_list: list[Any] = []
-                if isinstance(cat_data, list):
-                    cat_list = cat_data
-                elif isinstance(cat_data, dict):
-                    raw_c = cat_data.get("data", cat_data.get("categories", []))
-                    cat_list = raw_c if isinstance(raw_c, list) else []
-                for cat in cat_list:
-                    if isinstance(cat, dict):
-                        cid = cat.get("id")
-                        if cid is not None:
-                            cat_map[cid] = {
-                                "name": cat.get("name", ""),
-                                "type": cat.get("type"),
-                            }
+                cat_map = _build_category_map(cat_data)
 
-            # 3. Aggregate
             total_income = 0.0
             total_expense = 0.0
             cat_agg: dict[int | str, dict[str, Any]] = {}
@@ -353,7 +402,7 @@ def register_consolidated_finance_members_tools(
                 if not isinstance(p, dict):
                     continue
                 pamount = float(p.get("amount") or 0)
-                ptype = p.get("type")
+                ptype = payment_type_id(p)
                 pcat_id = p.get("category_id")
 
                 if ptype == 100:
@@ -366,7 +415,7 @@ def register_consolidated_finance_members_tools(
                         cat_info = cat_map.get(pcat_id, {})
                         cat_agg[pcat_id] = {
                             "id": pcat_id,
-                            "name": cat_info.get("name", ""),
+                            "name": cat_info.get("name") or category_name_for_payment(p, cat_map),
                             "type": cat_info.get("type"),
                             "amount": 0.0,
                             "count": 0,
@@ -436,7 +485,7 @@ def register_consolidated_finance_members_tools(
                     missing_fields=["name"],
                 )
 
-            body = _compact_params({"name": name, "type": type})
+            body = build_category_create_body(name=name, type=type, compact_params=_compact_params)
 
             client = _get_client(config)
             try:
