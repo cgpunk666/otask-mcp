@@ -1,0 +1,729 @@
+"""Meta-profile discovery tools for oTask MCP.
+
+Provides ``otask_help``, ``otask_tool_search``, ``otask_tool_schema``,
+``otask_schema_summary``, and ``otask_call`` — a compact set of meta-tools
+that let agents discover and invoke oTask functionality without loading the
+full 160+ tool catalog.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations as _TA
+
+from ..endpoints import search_endpoints
+from ..tool_inventory import (
+    classify_domain,
+    classify_operation,
+    domain_tag,
+)
+
+# ── Help topics ──────────────────────────────────────────────────────────────
+
+HELP_TOPICS: dict[str, dict[str, Any]] = {
+    "assign-performer": {
+        "summary": "Assign a performer to a task using their user_id.",
+        "tools": [
+            "otask_task_patch",
+            "otask_task_create",
+            "otask_members_list",
+            "otask_member_resolve",
+        ],
+        "example": "otask_task_patch(task_slug='my-task', performers=[123], merge=True)",
+        "tips": [
+            "Use otask_member_resolve to find user_id by name/email.",
+            "performers is an array of user_id integers.",
+            "With merge=True (default), other fields are preserved.",
+        ],
+        "next_tool": "otask_member_resolve",
+    },
+    "create-subtask": {
+        "summary": "Create a subtask and link it to a parent task.",
+        "tools": ["otask_task_create", "otask_task_set_parent"],
+        "example": (
+            "1. otask_task_create(name='Sub-item', project_id='...')\n"
+            "2. otask_task_set_parent(task_slug='sub-item', parent_slug='parent-task')"
+        ),
+        "tips": [
+            "Create the child task first, then link with set_parent.",
+            "set_parent accepts parent_slug or parent_id (resolves slug to id automatically).",
+            "Use otask_task_tree to view the full subtask hierarchy.",
+        ],
+        "next_tool": "otask_task_create",
+    },
+    "update-task": {
+        "summary": "Safely update task fields without resetting others.",
+        "tools": ["otask_task_patch", "otask_task_update"],
+        "example": "otask_task_patch(task_slug='my-task', priority_id=3, merge=True)",
+        "tips": [
+            "Prefer otask_task_patch with merge=True for partial updates.",
+            "otask_task_update requires a full JSON body and may reset unset fields.",
+            "priority_id: 1=low, 2=medium, 3=high, 4=critical.",
+        ],
+        "next_tool": "otask_task_patch",
+    },
+    "create-project": {
+        "summary": "Create a new project with optional board.",
+        "tools": [
+            "otask_project_create",
+            "otask_board_create",
+            "otask_project_boards_list",
+        ],
+        "example": "otask_project_create(name='My Project', description='...')",
+        "tips": [
+            "project_id can be UUID or integer.",
+            "Use otask_project_boards_compact_list to discover board_id and column_id.",
+        ],
+        "next_tool": "otask_project_create",
+    },
+    "manage-priorities": {
+        "summary": "Set and understand task/project priorities.",
+        "tools": [
+            "otask_task_patch",
+            "otask_task_create",
+            "otask_workspace_overview",
+        ],
+        "example": "otask_task_patch(task_slug='urgent-task', priority_id=4)",
+        "tips": [
+            "Task priorities: 1=low, 2=medium, 3=high, 4=critical.",
+            "Project priorities: 100=low, 200=medium, 300=high.",
+            "See reference_data in otask_workspace_overview for full list.",
+        ],
+        "next_tool": "otask_workspace_overview",
+    },
+    "payments": {
+        "summary": "List, create, and analyze payments.",
+        "tools": [
+            "otask_payments_list",
+            "otask_payment_create",
+            "otask_payment_categories_list",
+            "otask_payment_analytics",
+        ],
+        "example": "otask_payments_list(date_from='2026-01-01', date_to='2026-05-31')",
+        "tips": [
+            "Payment types: 100=income, 200=expense.",
+            "Use date_from/date_to to scope results.",
+            "otask_payment_categories_list returns category IDs for filtering.",
+        ],
+        "next_tool": "otask_payments_list",
+    },
+    "articles": {
+        "summary": "Create and manage knowledge base articles.",
+        "tools": [
+            "otask_article_create",
+            "otask_article_update",
+            "otask_article_get",
+            "otask_articles_list",
+        ],
+        "example": "otask_article_create(name='Guide', content='# Hello\\nWorld...')",
+        "tips": [
+            "The 'name' parameter maps to API field 'title'.",
+            "Content supports markdown.",
+        ],
+        "next_tool": "otask_articles_list",
+    },
+    "crm-deal": {
+        "summary": "Manage CRM deals through funnel stages.",
+        "tools": [
+            "otask_crm_deal_create",
+            "otask_crm_deals_list",
+            "otask_crm_funnel_statuses_list",
+            "otask_crm_funnels_list",
+        ],
+        "example": "otask_crm_deal_create(name='New Deal', funnel_id=1, status_id=1)",
+        "tips": [
+            "Always specify both funnel_id and status_id together.",
+            "Use otask_crm_funnel_statuses_list to discover valid status_id values.",
+        ],
+        "next_tool": "otask_crm_funnels_list",
+    },
+    "boards": {
+        "summary": "Work with kanban boards and columns.",
+        "tools": [
+            "otask_board_snapshot",
+            "otask_project_boards_compact_list",
+            "otask_task_move",
+            "otask_task_columns",
+        ],
+        "example": "otask_board_snapshot(project='my-project', board='main')",
+        "tips": [
+            "Use otask_project_boards_compact_list to find board_id and column IDs.",
+            "otask_task_move to change task column (stage).",
+            "otask_board_snapshot gives full board state in one call.",
+        ],
+        "next_tool": "otask_project_boards_compact_list",
+    },
+    "members": {
+        "summary": "Find and manage workspace members.",
+        "tools": [
+            "otask_member_resolve",
+            "otask_members_list",
+            "otask_member_invite",
+        ],
+        "example": "otask_member_resolve(query='John')",
+        "tips": [
+            "otask_member_resolve returns user_id needed for task performers.",
+            "Accepts name, email, slug, or numeric id.",
+        ],
+        "next_tool": "otask_member_resolve",
+    },
+    "tasks-overview": {
+        "summary": "Get a quick overview of tasks across workspace.",
+        "tools": [
+            "otask_workspace_overview",
+            "otask_tasks_digest",
+            "otask_tasks_for_member",
+        ],
+        "example": "otask_tasks_digest(performer='John')",
+        "tips": [
+            "otask_workspace_overview for high-level summary with reference_data.",
+            "otask_tasks_digest for overdue/unassigned/review/stale slices.",
+            "otask_tasks_for_member for all tasks of a specific person.",
+        ],
+        "next_tool": "otask_workspace_overview",
+    },
+    "workspace-setup": {
+        "summary": "Configure workspace connection and defaults.",
+        "tools": ["otask_teams_list", "otask_workspace_overview", "otask_auth_status"],
+        "example": "otask_teams_list()",
+        "tips": [
+            "Set OTASK_DEFAULT_WS_SLUG env var to avoid passing ws_slug every call.",
+            "Use UUID slug (not human name) for workspace.",
+            "otask_teams_list shows available workspaces with their slugs.",
+        ],
+        "next_tool": "otask_teams_list",
+    },
+}
+
+# ── Dangerous tool suffixes blocked from otask_call ─────────────────────────
+
+_DANGEROUS_SUFFIXES: tuple[str, ...] = (
+    "_delete",
+    "_destroy",
+    "_remove",
+    "_archive",
+)
+
+
+# ── Relevance scoring helpers ────────────────────────────────────────────────
+
+def _compute_relevance(query: str, tool_name: str, description: str) -> dict[str, Any]:
+    """Compute a relevance score (0.0-1.0) and match kind for a tool result.
+
+    Scoring tiers:
+    - exact_name: query == tool name (score 1.0)
+    - name_start: query starts the tool name (score 0.9)
+    - name_contains: query is substring of tool name (score 0.8)
+    - word_match: query is a whole word in tool name or description (score 0.6)
+    - desc_contains: query in description only (score 0.4)
+    """
+
+    q = (query or "").strip().casefold()
+    if not q:
+        return {"score": 1.0, "kind": "no_query"}
+
+    tn = tool_name.casefold()
+    desc = description.casefold()
+
+    # Exact name match (e.g., "otask_health")
+    if q == tn:
+        return {"score": 1.0, "kind": "exact_name"}
+
+    # Query starts the tool name (e.g., "otask_task" matching "otask_task_get")
+    if tn.startswith(q):
+        return {"score": 0.9, "kind": "name_start"}
+
+    # Query is substring of tool name
+    if q in tn:
+        return {"score": 0.8, "kind": "name_contains"}
+
+    # Query as whole word in name or description
+    q_words = set(q.split())
+    tn_words = set(tn.replace("_", " ").split())
+    desc_words = set(desc.split())
+    if q_words & tn_words or q_words & desc_words:
+        return {"score": 0.6, "kind": "word_match"}
+
+    # Query in description only
+    if q in desc:
+        return {"score": 0.4, "kind": "desc_contains"}
+
+    return {"score": 0.3, "kind": "weak"}
+
+
+def _find_related_tools(tool_name: str, domain: str, all_tools: dict[str, Any]) -> list[str]:
+    """Find related tools in the same domain, excluding the given tool.
+
+    Prioritizes tools with the same prefix pattern (e.g., for ``otask_task_get``,
+    returns other ``otask_task_*`` tools first, then other tools in the same
+    domain).
+    """
+
+    # Extract prefix: the tool name up to the last underscore segment
+    parts = tool_name.rsplit("_", 1)
+    if len(parts) == 2:
+        prefix, _suffix = parts
+    else:
+        prefix = ""
+
+    same_prefix: list[str] = []
+    same_domain: list[str] = []
+
+    for other_name in sorted(all_tools.keys()):
+        if other_name == tool_name:
+            continue
+        other_domain = classify_domain(other_name)
+        if other_domain != domain:
+            continue
+
+        # Prefer tools with same prefix pattern
+        if prefix and other_name.startswith(prefix + "_"):
+            same_prefix.append(other_name)
+        else:
+            same_domain.append(other_name)
+
+    # Return up to 5 related tools: same-prefix first, then same-domain
+    result = same_prefix[:3] + same_domain[:2]
+    return result[:5]
+
+
+def _infer_example_args(tool_obj: Any) -> dict[str, Any]:
+    """Infer example arguments from the tool's parameter schema.
+
+    Uses required parameters and fills in sensible placeholder values based
+    on type hints in the JSON schema.
+    """
+
+    params = getattr(tool_obj, "parameters", None)
+    if not params or not isinstance(params, dict):
+        return {}
+
+    required: list[str] = params.get("required", []) or []
+    properties: dict[str, Any] = params.get("properties", {}) or {}
+
+    if not required or not properties:
+        return {}
+
+    example: dict[str, Any] = {}
+    for field_name in required:
+        prop = properties.get(field_name, {})
+        if not isinstance(prop, dict):
+            continue
+        ptype = prop.get("type", "string")
+        if isinstance(ptype, list):
+            ptype = ptype[0] if ptype else "string"
+
+        # Provide sensible placeholder values by type
+        if ptype == "string":
+            # Use specific hints from field name
+            if field_name in ("task_slug", "slug", "name"):
+                example[field_name] = "example-slug"
+            elif field_name == "email":
+                example[field_name] = "user@example.com"
+            elif field_name == "query":
+                example[field_name] = "search term"
+            elif field_name == "title":
+                example[field_name] = "Example Title"
+            elif field_name == "action":
+                if "enum" in prop:
+                    example[field_name] = prop["enum"][0]
+                else:
+                    example[field_name] = "list"
+            elif "enum" in prop:
+                example[field_name] = prop["enum"][0]
+            else:
+                example[field_name] = "..."
+        elif ptype == "integer" or ptype == "number":
+            example[field_name] = 1
+        elif ptype == "boolean":
+            example[field_name] = True
+        elif ptype == "array":
+            example[field_name] = []
+        elif ptype == "object":
+            example[field_name] = {}
+        else:
+            example[field_name] = "..."
+
+    return example
+
+
+def _summarize_schema(tool_name: str, tool_obj: Any) -> str:
+    """Build a one-sentence human-friendly schema summary.
+
+    Format: "tool does <action>, needs params <A, B, C>, returns <result>"
+    """
+
+    params = getattr(tool_obj, "parameters", None)
+    description = (tool_obj.description or "").strip()
+
+    # Strip domain tag prefix if present
+    if description.startswith("[") and "] " in description:
+        bracket_end = description.index("] ")
+        description = description[bracket_end + 2:]
+
+    # Extract the first sentence of the description
+    first_sentence = description.split(". ")[0].split("\n")[0]
+    if first_sentence.endswith("."):
+        first_sentence = first_sentence[:-1]
+
+    # Extract required params from schema
+    required_params: list[str] = []
+    if params and isinstance(params, dict):
+        required = params.get("required", []) or []
+        properties = params.get("properties", {})
+        if isinstance(properties, dict):
+            required_params = [p for p in required if p in properties]
+
+    if required_params:
+        params_str = ", ".join(f"`{p}`" for p in required_params)
+        return f"{first_sentence} — needs: {params_str}"
+    else:
+        return f"{first_sentence} — takes no required parameters"
+
+
+def register_discovery_tools(
+    mcp_server: FastMCP, *, helpers: dict[str, Any]
+) -> dict[str, Any]:
+    """Register meta-profile discovery tools.
+
+    These tools let agents discover and call oTask functionality
+    through a compact 5-tool interface.
+    """
+
+    def _ann(
+        ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True
+    ) -> _TA:
+        return _TA(
+            readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow
+        )
+
+    _make_error: Any = helpers["_make_error"]
+    _validation_error: Any = helpers["_validation_error"]
+
+    # ── otask_help ──────────────────────────────────────────────────────
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    def otask_help(topic: str) -> dict[str, Any]:
+        """Get usage guidance for common oTask workflows.
+
+        Returns a summary, relevant tool names, example call, tips, and
+        a recommended next tool to call.
+
+        **Topics**: assign-performer, create-subtask, update-task, create-project,
+        manage-priorities, payments, articles, crm-deal, boards, members,
+        tasks-overview, workspace-setup, all
+        """
+
+        normalized = topic.lower().strip().replace(" ", "-")
+
+        if normalized == "all":
+            return {
+                "topic": "all",
+                "guide": {
+                    name: {
+                        "summary": entry["summary"],
+                        "tools": entry["tools"],
+                        "next_tool": entry.get("next_tool"),
+                    }
+                    for name, entry in HELP_TOPICS.items()
+                },
+                "available_topics": list(HELP_TOPICS.keys()),
+            }
+
+        # Exact match
+        if normalized in HELP_TOPICS:
+            entry = HELP_TOPICS[normalized]
+            return {
+                "topic": normalized,
+                "guide": entry,
+                "available_topics": list(HELP_TOPICS.keys()),
+            }
+
+        # Fuzzy substring match
+        for key in HELP_TOPICS:
+            if normalized in key or key in normalized:
+                entry = HELP_TOPICS[key]
+                return {
+                    "topic": key,
+                    "guide": entry,
+                    "available_topics": list(HELP_TOPICS.keys()),
+                }
+
+        # Fall back to endpoint search for unknown topics
+        endpoint_results = search_endpoints(query=normalized, limit=5)
+
+        return {
+            "topic": topic,
+            "guide": None,
+            "available_topics": list(HELP_TOPICS.keys()),
+            "endpoint_hints": endpoint_results if endpoint_results else None,
+        }
+
+    # ── otask_tool_search ───────────────────────────────────────────────
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    def otask_tool_search(
+        query: str,
+        domain: str | None = None,
+        action: str | None = None,
+        read_only: bool | None = None,
+    ) -> dict[str, Any]:
+        """Search the exposed tool inventory.
+
+        Returns matching tool names with relevance scores, descriptions,
+        domain tags, related tools, and inferred example arguments.
+        Filters: ``domain`` (tasks/crm/projects/members/finance/etc.),
+        ``action`` (read/write), ``read_only`` (True = only read tools).
+
+        Use this to discover what oTask operations are available before
+        calling them with ``otask_tool_schema`` and ``otask_call``.
+        """
+
+        _tools = mcp_server._tool_manager._tools
+        q = (query or "").strip().casefold()
+        results: list[dict[str, Any]] = []
+
+        for tool_name in sorted(_tools.keys()):
+            tool_obj = _tools[tool_name]
+            tool_domain = classify_domain(tool_name)
+            tool_action = classify_operation(tool_name)
+            tool_tag = domain_tag(tool_name)
+            description = (tool_obj.description or "").strip()
+
+            # Strip domain tag prefix from description for cleaner output
+            if description.startswith("[") and "] " in description:
+                bracket_end = description.index("] ")
+                description = description[bracket_end + 2:]
+
+            # Apply domain filter
+            if domain and tool_domain != domain:
+                continue
+
+            # Apply action filter (read/write)
+            if action and tool_action != action:
+                continue
+
+            # Apply read_only filter
+            if read_only and tool_action != "read":
+                continue
+
+            # Text search across name + description
+            if q:
+                if q not in tool_name.casefold() and q not in description.casefold():
+                    continue
+
+            # Compute relevance score
+            relevance = _compute_relevance(query, tool_name, description)
+
+            # Find related tools
+            related = _find_related_tools(tool_name, tool_domain, _tools)
+
+            # Infer example args from schema
+            example_args = _infer_example_args(tool_obj)
+
+            results.append({
+                "name": tool_name,
+                "description": description,
+                "domain": tool_domain,
+                "action": tool_action,
+                "tag": tool_tag,
+                "relevance_score": relevance["score"],
+                "relevance_kind": relevance["kind"],
+                "related_tools": related,
+                "example_args": example_args,
+            })
+
+        # Sort by relevance score descending
+        results.sort(key=lambda r: r["relevance_score"], reverse=True)
+
+        return {
+            "query": query,
+            "filters": {
+                "domain": domain,
+                "action": action,
+                "read_only": read_only,
+            },
+            "count": len(results),
+            "tools": results,
+        }
+
+    # ── otask_tool_schema ───────────────────────────────────────────────
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    def otask_tool_schema(tool_name: str) -> dict[str, Any]:
+        """Return the input schema for a given tool.
+
+        Returns the JSON Schema of the tool's parameters, including
+        field names, types, defaults, and whether each field is required.
+        """
+
+        _tools = mcp_server._tool_manager._tools
+
+        if tool_name not in _tools:
+            return _make_error(
+                f"Tool '{tool_name}' not found.",
+                detail={"available_tools_suggestion": "Use otask_tool_search to discover tools."},
+            )
+
+        tool_obj = _tools[tool_name]
+        tool_domain = classify_domain(tool_name)
+        tool_action = classify_operation(tool_name)
+
+        return {
+            "tool_name": tool_name,
+            "description": (tool_obj.description or "").strip(),
+            "domain": tool_domain,
+            "action": tool_action,
+            "parameters": tool_obj.parameters,
+        }
+
+    # ── otask_schema_summary ────────────────────────────────────────────
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    def otask_schema_summary(tool_name: str) -> dict[str, Any]:
+        """Return a human-friendly summary of what a tool does and needs.
+
+        Returns a short description: "tool does X, needs params A,B,C,
+        returns Y" — more compact than the full JSON schema from
+        ``otask_tool_schema``. Use this for quick understanding of a tool
+        before requesting the full parameter schema.
+        """
+
+        _tools = mcp_server._tool_manager._tools
+
+        if tool_name not in _tools:
+            return _make_error(
+                f"Tool '{tool_name}' not found.",
+                detail={"available_tools_suggestion": "Use otask_tool_search to discover tools."},
+            )
+
+        tool_obj = _tools[tool_name]
+        tool_domain = classify_domain(tool_name)
+        tool_action = classify_operation(tool_name)
+        description = (tool_obj.description or "").strip()
+
+        # Build the human-friendly summary sentence
+        summary = _summarize_schema(tool_name, tool_obj)
+
+        # Extract parameter names for quick reference
+        params = getattr(tool_obj, "parameters", None)
+        required_params: list[str] = []
+        optional_params: list[str] = []
+        if params and isinstance(params, dict):
+            required = set(params.get("required", []) or [])
+            properties = params.get("properties", {})
+            if isinstance(properties, dict):
+                for pname in properties:
+                    if pname in required:
+                        required_params.append(pname)
+                    else:
+                        optional_params.append(pname)
+
+        return {
+            "tool_name": tool_name,
+            "domain": tool_domain,
+            "action": tool_action,
+            "summary": summary,
+            "required_params": required_params,
+            "optional_params": optional_params,
+            "example_args": _infer_example_args(tool_obj),
+        }
+
+    # ── otask_call ─────────────────────────────────────────────────────
+
+    @mcp_server.tool(annotations=_ann())
+    def otask_call(tool_name: str, args: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Call any oTask tool by name with JSON arguments.
+
+        Uses a strict allow-list that excludes ``otask_raw_request``
+        and dangerous destructive operations. The called tool receives
+        the arguments directly as keyword arguments.
+
+        Use ``otask_schema_summary(tool_name)`` first for a quick overview,
+        or ``otask_tool_schema(tool_name)`` for the full parameter schema.
+        """
+
+        _tools = mcp_server._tool_manager._tools
+
+        # ── Allow-list check ──────────────────────────────────────────
+        if tool_name == "otask_raw_request":
+            return _validation_error(
+                method="otask_call",
+                endpoint="",
+                error="otask_call cannot invoke otask_raw_request — it is permanently blocked.",
+            )
+
+        if tool_name.endswith(_DANGEROUS_SUFFIXES):
+            return _validation_error(
+                method="otask_call",
+                endpoint="",
+                error=(
+                    f"otask_call cannot invoke '{tool_name}' — "
+                    f"tools ending with {', '.join(_DANGEROUS_SUFFIXES)} are blocked "
+                    f"for safety. Use the dedicated tool directly."
+                ),
+            )
+
+        # Also check annotations for destructiveHint
+        tool_obj = _tools.get(tool_name)
+        if tool_obj is not None:
+            annotations = getattr(tool_obj, "annotations", None)
+            if annotations is not None:
+                destructive = getattr(annotations, "destructiveHint", False)
+                if destructive:
+                    return _validation_error(
+                        method="otask_call",
+                        endpoint="",
+                        error=(
+                            f"otask_call cannot invoke '{tool_name}' — "
+                            f"it is marked as destructive. Use the dedicated tool directly."
+                        ),
+                    )
+
+        # ── Tool existence check ──────────────────────────────────────
+        if tool_name not in _tools:
+            return _validation_error(
+                method="otask_call",
+                endpoint="",
+                error=(
+                    f"Tool '{tool_name}' not found. "
+                    f"Use otask_tool_search to discover available tools."
+                ),
+            )
+
+        # ── Invoke the tool function ──────────────────────────────────
+        try:
+            fn = _tools[tool_name].fn
+            kwargs = args if isinstance(args, dict) else {}
+            result = fn(**kwargs)
+
+            # If the result is a dict, add call metadata
+            if isinstance(result, dict):
+                result["_called_via"] = "otask_call"
+                result["_called_tool"] = tool_name
+
+            return result
+        except Exception as exc:
+            return _make_error(
+                f"otask_call failed for '{tool_name}': {exc}",
+                detail={"tool_name": tool_name, "args": args, "error_type": type(exc).__name__},
+            )
+
+    # ── Export ────────────────────────────────────────────────────────
+
+    exported = {
+        name: obj
+        for name, obj in locals().items()
+        if callable(obj)
+        and name in (
+            "otask_help",
+            "otask_tool_search",
+            "otask_tool_schema",
+            "otask_schema_summary",
+            "otask_call",
+        )
+    }
+    return exported

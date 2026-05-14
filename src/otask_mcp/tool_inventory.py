@@ -51,6 +51,12 @@ TOOL_PROFILE_PREFIXES: dict[str, tuple[str, ...]] = {
         "otask_report_",
     ),
     "consolidated": ("otask_",),  # Same as full, but _CONSOLIDATED_REPLACED is excluded
+    "meta": (
+        "otask_tool_search",
+        "otask_tool_schema",
+        "otask_call",
+        "otask_help",
+    ),
 }
 
 _CORE_TOOLS: frozenset[str] = frozenset({
@@ -126,6 +132,10 @@ SPECIAL_DOMAIN: dict[str, str] = {
     "otask_teams_list": "workspace",
     "otask_workspace_resolve": "workspace",
     "otask_help": "system",
+    "otask_tool_search": "discovery",
+    "otask_tool_schema": "discovery",
+    "otask_schema_summary": "discovery",
+    "otask_call": "discovery",
 }
 
 WRITE_SUFFIXES: tuple[str, ...] = (

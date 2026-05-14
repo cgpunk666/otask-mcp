@@ -24,9 +24,12 @@ from .tools.projects import register_projects_tools
 from .tools.tasks import register_task_tools
 from .tools.misc import register_misc_tools
 from .tools._pagination import paginate_all as _paginate_all  # noqa: F401 — accessed via globals()
+from .tools.compact_output import apply_compact_output as _apply_compact_output  # noqa: F401 — accessed via globals()
 from .tools.consolidated_crm import register_consolidated_crm_tools
 from .tools.consolidated_simple import register_consolidated_simple_tools
 from .tools.consolidated_finance_members import register_consolidated_finance_members_tools
+from .tools.discovery import register_discovery_tools
+from .tools.scenarios import register_scenarios_tools
 
 mcp = FastMCP("otask")
 
@@ -70,6 +73,13 @@ _TOOL_PROFILE_PREFIXES: dict[str, tuple[str, ...]] = {
         "otask_report_",
     ),
     "consolidated": ("otask_",),  # Same as full, but _CONSOLIDATED_REPLACED tools are excluded
+    "meta": (
+        "otask_tool_search",
+        "otask_tool_schema",
+        "otask_schema_summary",
+        "otask_call",
+        "otask_help",
+    ),
 }
 
 _CORE_TOOLS: frozenset[str] = frozenset({
@@ -938,6 +948,17 @@ globals().update(_STORAGE_TOOL_EXPORTS)
 register_consolidated_crm_tools(mcp, helpers=globals())
 register_consolidated_simple_tools(mcp, helpers=globals())
 register_consolidated_finance_members_tools(mcp, helpers=globals())
+
+_SCENARIOS_TOOL_EXPORTS = register_scenarios_tools(mcp)
+globals().update(_SCENARIOS_TOOL_EXPORTS)
+
+# Meta-profile discovery tools (always registered for otask_tool_search/build-inventory)
+# Suppress duplicate-tool warning: otask_help exists in both misc.py and discovery.py;
+# the discovery.py version (registered last) takes precedence.
+mcp._tool_manager.warn_on_duplicate_tools = False
+_DISCOVERY_TOOL_EXPORTS = register_discovery_tools(mcp, helpers=globals())
+mcp._tool_manager.warn_on_duplicate_tools = True
+globals().update(_DISCOVERY_TOOL_EXPORTS)
 
 def main() -> None:
     """Run the MCP server using stdio transport."""

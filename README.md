@@ -11,7 +11,7 @@
 
 ## Что умеет
 
-- **169 типизированных инструментов** для работы со всем функционалом oTask API (full profile). **115 инструментов** в consolidated profile (action-based CRUD).
+- **169 типизированных инструментов** для работы со всем функционалом oTask API (full profile). **118 инструментов** в consolidated profile (action-based CRUD).
 - **Agent-first дизайн**: compact tools с предсказуемым payload, structured error hints (403/404/422), centralized member resolution, workspace resolve by name.
 - **Domain tags** `[domain/read|write]` в descriptions — агент видит, к какой области относится инструмент и нужна ли запись.
 - **Tool profiles**: `full`, `consolidated`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops` — снижение tool-noise для конкретных сценариев.
@@ -116,7 +116,7 @@ OTASK_DEFAULT_WS_SLUG=your-workspace-slug
 Профили собираются по префиксам имён инструментов:
 
 - `full`: `otask_` — все 169 инструментов (backward compatible)
-- `consolidated`: 115 инструментов — legacy tools заменены на 9 action-based consolidated tools + scenario-first tools
+- `consolidated`: 118 инструментов — legacy tools заменены на 9 action-based consolidated tools + scenario-first tools
 - `core`: ~30 повседневных инструментов для agent workflows — `otask_board_snapshot`, `otask_comment_add`, `otask_comments_list`, `otask_global_search`, `otask_member_resolve`, `otask_members_list`, `otask_project_get`, `otask_project_tasks`, `otask_projects_list`, `otask_tag_create`, `otask_tag_update`, `otask_task_calendar`, `otask_task_create`, `otask_task_create_subtask`, `otask_task_delete`, `otask_task_get`, `otask_task_month_calendar`, `otask_task_move`, `otask_task_patch`, `otask_task_set_parent`, `otask_task_timer_start`, `otask_task_timer_stop`, `otask_task_tree`, `otask_task_update`, `otask_tasks_compact_list`, `otask_tasks_digest`, `otask_tasks_for_member`, `otask_tasks_list`, `otask_workspace_overview`, `otask_workspace_resolve`
 - `tasks-only`: `otask_task_`, `otask_tasks_`, `otask_kanban_`, `otask_comment_`, `otask_comments_`, `otask_custom_field_`, `otask_custom_fields_`, `otask_tag_`, `otask_task_column_`, `otask_task_columns`
 - `crm-only`: `otask_crm_`
@@ -134,7 +134,7 @@ Override-логика:
 # 1) Без миграции: полная обратная совместимость
 OTASK_TOOL_PROFILE=full
 
-# 2) Consolidated profile — 9 action-based tools + scenario-first tools (115 tools)
+# 2) Consolidated profile — 9 action-based tools + scenario-first tools (118 tools)
 OTASK_TOOL_PROFILE=consolidated
 
 # 3) Повседневный агент — core (~30 ключевых инструментов)
@@ -208,10 +208,137 @@ export OTASK_SHORT_DESCRIPTIONS=1
 
 ### Экономия токенов
 
-- Только `OTASK_TOOL_PROFILE=consolidated`: ~32% сокращение (169 → 115 инструментов)
+- Только `OTASK_TOOL_PROFILE=consolidated`: ~32% сокращение (169 → 118 инструментов)
 - Только `OTASK_SHORT_DESCRIPTIONS=1`: ~20% сокращение
 - Только `OTASK_TOOL_DOMAINS=tasks,crm`: ~40% сокращение
 - Комбинация `consolidated` + `OTASK_SHORT_DESCRIPTIONS=1` + `OTASK_TOOL_DOMAINS`: до ~60% суммарной экономии
+
+### Recommended Low-Context Configs
+
+For LLM agents with tight context budgets, these preset configurations give you deterministic tool counts within known CI-enforced limits:
+
+#### 1. Minimal (core + short) — ~30 tools, ~10K chars
+
+Best for: routine agent workflows (task triage, comments, project overview). The smallest safe profile.
+
+```
+OTASK_TOOL_PROFILE=core
+OTASK_SHORT_DESCRIPTIONS=1
+```
+
+#### 2. Balanced (consolidated + short) — ~118 tools, ~30K chars
+
+Best for: general-purpose agents that need CRM, finance, members, and tasks but want action-based CRUD and short descriptions for token efficiency.
+
+```
+OTASK_TOOL_PROFILE=consolidated
+OTASK_SHORT_DESCRIPTIONS=1
+```
+
+#### 3. Task-focused (tasks-only + short) — ~55 tools
+
+Best for: dedicated task-management agents.
+
+```
+OTASK_TOOL_PROFILE=tasks-only
+OTASK_SHORT_DESCRIPTIONS=1
+```
+
+#### 4. CRM-focused — ~18 tools
+
+Best for: sales pipeline agents.
+
+```
+OTASK_TOOL_PROFILE=crm-only
+OTASK_SHORT_DESCRIPTIONS=1
+```
+
+#### 5. Domain-scoped (consolidated + domains + short) — ~60% token savings
+
+Best for: maximum context efficiency. Only loads the domains you actually use.
+
+```
+OTASK_TOOL_PROFILE=consolidated
+OTASK_TOOL_DOMAINS=tasks,crm
+OTASK_SHORT_DESCRIPTIONS=1
+```
+
+#### MCP Client Config Examples
+
+**Hermes Agent** (`~/.hermes/config.yaml`):
+
+```yaml
+mcp_servers:
+  otask:
+    command: "python"
+    args: ["-m", "otask_mcp"]
+    env:
+      OTASK_USER: "${OTASK_USER}"
+      OTASK_PASSWORD: "${OTASK_PASSWORD}"
+      OTASK_DEFAULT_WS_SLUG: "${OTASK_DEFAULT_WS_SLUG}"
+      OTASK_TOOL_PROFILE: "core"
+      OTASK_SHORT_DESCRIPTIONS: "1"
+```
+
+**Claude Desktop** (`claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "otask": {
+      "command": "python",
+      "args": ["-m", "otask_mcp"],
+      "env": {
+        "OTASK_USER": "${OTASK_USER}",
+        "OTASK_PASSWORD": "${OTASK_PASSWORD}",
+        "OTASK_DEFAULT_WS_SLUG": "${OTASK_DEFAULT_WS_SLUG}",
+        "OTASK_TOOL_PROFILE": "consolidated",
+        "OTASK_SHORT_DESCRIPTIONS": "1"
+      }
+    }
+  }
+}
+```
+
+**Cursor** (`.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "otask": {
+      "command": "python",
+      "args": ["-m", "otask_mcp"],
+      "env": {
+        "OTASK_USER": "${OTASK_USER}",
+        "OTASK_PASSWORD": "${OTASK_PASSWORD}",
+        "OTASK_DEFAULT_WS_SLUG": "${OTASK_DEFAULT_WS_SLUG}",
+        "OTASK_TOOL_PROFILE": "consolidated",
+        "OTASK_SHORT_DESCRIPTIONS": "1"
+      }
+    }
+  }
+}
+```
+
+**Generic MCP Client** (stdio transport):
+
+```json
+{
+  "name": "otask",
+  "transport": "stdio",
+  "command": "python",
+  "args": ["-m", "otask_mcp"],
+  "env": {
+    "OTASK_USER": "${OTASK_USER}",
+    "OTASK_PASSWORD": "${OTASK_PASSWORD}",
+    "OTASK_DEFAULT_WS_SLUG": "${OTASK_DEFAULT_WS_SLUG}",
+    "OTASK_TOOL_PROFILE": "consolidated",
+    "OTASK_SHORT_DESCRIPTIONS": "1"
+  }
+}
+```
+
+> All examples above use `OTASK_SHORT_DESCRIPTIONS=1` to truncate tool descriptions to the first sentence. Omit this line if you prefer full descriptions. Adjust `OTASK_TOOL_PROFILE` to match your use case from the presets above.
 
 ---
 
@@ -491,7 +618,7 @@ CRM-инструменты используют read-only endpoint'ы oTask и �
 
 ## Инструменты (169 total, full profile)
 
-> Consolidated profile (`OTASK_TOOL_PROFILE=consolidated`): 115 инструментов — 9 action-based consolidated tools заменяют 52 individual CRUD tools.
+> Consolidated profile (`OTASK_TOOL_PROFILE=consolidated`): 118 инструментов — 9 action-based consolidated tools заменяют 52 individual CRUD tools.
 
 ### Consolidated Tools (9, только в consolidated/full профилях)
 

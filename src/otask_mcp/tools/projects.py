@@ -49,6 +49,12 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
     def _validation_error(*args: Any, **kwargs: Any) -> Any:
         return helpers["_validation_error"](*args, **kwargs)
 
+    def _paginate_all(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_paginate_all"](*args, **kwargs)
+
+    def _apply_compact_output(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_apply_compact_output"](*args, **kwargs)
+
     # ------------------------------------------------------------------
     # Project/board domain helper functions
     # ------------------------------------------------------------------
@@ -169,8 +175,21 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         company_ids: str | list[int] | list[str] | None = None,
         page: int | None = None,
         per_page: int | None = None,
+        format: str = "json",
+        fields: list[str] | None = None,
+        max_items: int | None = None,
+        max_pages: int | None = None,
+        auto_paginate: bool = False,
     ) -> dict[str, Any]:
-        """List projects in a workspace with optional filters."""
+        """List projects in a workspace with optional filters.
+
+        Optional optimizations:
+        - ``format``: output format — "json" (default), "compact", or "summary".
+        - ``fields``: optional list of field names for projection.
+        - ``max_items``: cap number of returned items.
+        - ``auto_paginate``: fetch multiple pages automatically.
+        - ``max_pages``: max pages when auto_paginate is used.
+        """
 
         method = "GET"
         config = _config_factory()
@@ -179,7 +198,20 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
-        params = _compact_params(
+
+        # --- validate compaction params ---
+        from ..tools.compact_output import validate_compact_params
+
+        compact_err = validate_compact_params(
+            format=format if format != "json" else None,
+            fields=fields,
+            max_items=max_items,
+            max_pages=max_pages,
+        )
+        if compact_err is not None:
+            return compact_err
+
+        base_params = _compact_params(
             {
                 "status_id": status_id,
                 "sort_field": sort_field,
@@ -194,17 +226,57 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
             }
         )
         client = _get_client(config)
+
+        # --- auto_paginate path ---
+        if auto_paginate:
+            pag_params = dict(base_params)
+            pag_params.pop("per_page", None)
+            pag_params.pop("page", None)
+            effective_page_size = per_page if isinstance(per_page, int) and per_page > 0 else 50
+            effective_max_pages = max_pages if isinstance(max_pages, int) and max_pages > 0 else 20
+
+            pag_result, pag_err = _paginate_all(
+                _do_request,
+                client,
+                config,
+                method,
+                endpoint,
+                params=pag_params,
+                page_size=effective_page_size,
+                max_pages=effective_max_pages,
+                data_key="data",
+                ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+            )
+            if pag_err is not None:
+                return pag_err
+
+            all_items = pag_result.get("items", []) if pag_result else []
+            compact_data = {
+                "count": len(all_items),
+                "items": all_items,
+                "pagination": {
+                    "pages_fetched": pag_result.get("pages_fetched", 0) if pag_result else 0,
+                    "total": pag_result.get("total") if pag_result else None,
+                    "truncated": pag_result.get("truncated", False) if pag_result else False,
+                },
+            }
+            result = _normalize_success(method=method, endpoint=endpoint, data=compact_data)
+            result["params"] = _compact_params({**base_params, "page": page, "auto_paginate": True})
+            return _apply_compact_output(result, format=format, fields=fields, max_items=max_items)
+
+        # --- single-page path ---
         data, err = _do_request(
             client,
             config,
             method,
             endpoint,
-            params=params,
+            params=base_params,
             ws_slug=_extract_ws_slug_from_endpoint(endpoint),
         )
         if err is not None:
             return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        return _apply_compact_output(result, format=format, fields=fields, max_items=max_items)
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
