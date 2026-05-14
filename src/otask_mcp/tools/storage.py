@@ -245,7 +245,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             )
 
         endpoint = endpoint_template.format(ws_slug=resolved_ws, media_slug=media_slug)
-        body = {"name": new_name}
+        body = {"newName": new_name}
 
         client = _get_client(config)
         try:
@@ -274,7 +274,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
 
         client = _get_client(config)
         try:
-            data = client.request(method, endpoint, json={"ids": media_ids})
+            data = client.request(method, endpoint, json={"lists": media_ids})
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)

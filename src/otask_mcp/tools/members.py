@@ -134,7 +134,38 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        # Extract invite/member IDs from common response shapes
+        invite_ids: list[dict[str, Any]] = []
+        if isinstance(data, dict):
+            # data.data may contain a list of invited members
+            payload = data.get("data", data)
+            if isinstance(payload, list):
+                for item in payload:
+                    if isinstance(item, dict):
+                        mid = item.get("id") or item.get("member_id") or item.get("invite_id")
+                        if mid is not None:
+                            invite_ids.append({"id": mid, "email": item.get("email")})
+            elif isinstance(payload, dict):
+                # Single invite response
+                items = payload.get("members") or payload.get("invites") or []
+                if isinstance(items, list):
+                    for item in items:
+                        if isinstance(item, dict):
+                            mid = item.get("id") or item.get("member_id") or item.get("invite_id")
+                            if mid is not None:
+                                invite_ids.append({"id": mid, "email": item.get("email")})
+                else:
+                    mid = payload.get("id") or payload.get("member_id") or payload.get("invite_id")
+                    if mid is not None:
+                        invite_ids.append({"id": mid, "email": payload.get("email")})
+
+        if invite_ids:
+            result["invite_ids"] = invite_ids
+
+        return result
 
     @mcp_server.tool(annotations=_ann(idi=True))
     def otask_member_change_role(
