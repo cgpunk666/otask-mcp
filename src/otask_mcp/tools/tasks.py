@@ -2753,6 +2753,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 field="task_slug",
             )
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+        assert task_slug is not None
 
         client = _get_client(config)
         try:
