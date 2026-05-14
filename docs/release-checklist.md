@@ -1,5 +1,7 @@
 # Release checklist
 
+> Updated for v1.0.0 (2026-05-22)
+
 ## Repo hygiene
 
 - [ ] No secrets in tracked files (`.env`, logs, screenshots, etc.)

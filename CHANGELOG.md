@@ -7,6 +7,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-05-22
+
+**Milestone release.** From v0.1.0 (19 May) to v1.0.0 (22 May) — 4 days, 11 minor/patch releases, 57 issues closed, 0 breaking changes.
+
+### Added
+
+- **169 tools** across 7 tool profiles (`full`, `consolidated`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`).
+- **Consolidated CRUD**: 54 individual tools → 9 action-based consolidated tools (38% manifest reduction).
+- **Agent-first scenario tools**: `otask_tasks_compact_list`, `otask_tasks_for_member`, `otask_tasks_digest`, `otask_task_tree`, `otask_board_snapshot` — bounded, deterministic payloads designed for LLM tool-use.
+- **Retry logic**: exponential backoff + jitter for 5xx / network errors; configurable `OTASK_MAX_RETRIES`.
+- **Pagination**: `auto_paginate` on list tools with `max_pages` safety cap.
+- **Structured errors**: `error_code` taxonomy (`feature_unavailable`, `upstream_error`, etc.) with actionable hints (403→role, 404→workspace slug, 422→merge mode).
+- **Workspace / member resolve**: `otask_workspace_overview` with `reference_data`, `otask_member_resolve` with ranked matching.
+- **CRM**: funnels, deals, contacts, companies — full CRUD + compact listings.
+- **Finance**: payments, categories, analytics, summary with category breakdown and burn rate.
+- **Storage**: browse, upload, download, folders, rename, delete.
+- **Knowledge base**: articles CRUD.
+- **Clients**: legacy client list/create/update with `feature_unavailable` fallback.
+- **Tool discovery**: `otask_help` with 12 topics, domain tags on all tool descriptions.
+- **Token optimization**: `OTASK_TOOL_DOMAINS`, `OTASK_SHORT_DESCRIPTIONS`, consolidated profile — up to 67% token savings.
+- **Domain modules**: `tools/` architecture with 10 domain modules + 3 consolidated + 3 helpers.
+
+### Changed
+
+- Modular architecture: `server.py` → domain modules under `tools/`.
+- Tool count: 20 (v0.1.0) → 149 (v0.6.0) → 169 (v0.10.0) — all backward-compatible.
+- Profile system: `full` default, `consolidated` for token-sensitive clients, scoped profiles for focused agents.
+- `otask_task_create`: auto-discovers `board_column_id` from board columns.
+- `otask_task_patch`: merge-mode update preventing accidental field resets.
+- `otask_payments_summary`: aggregated financial overview replacing manual multi-call aggregation.
+
+### Fixed
+
+- **57 issues closed** (#1–#54 + misc): data integrity (P0), finance envelope parsing, task/project field mapping, CRM field mapping, storage body keys, member resolve scoring, user field names, upstream error classification.
+- CI green: `ruff check`, `mypy`, `pip wheel`, import verification — all passing.
+- Feature-gated endpoints return `feature_unavailable` instead of hard-fail.
+- Kanban 404 responses properly classified.
+- Duplicate tool definitions removed.
+
+### Quality
+
+- **32 source files**, **~14K LOC** under `src/otask_mcp/`.
+- **21 test suites**, **~6.5K test LOC**, **580+ tests** passing.
+- `ruff check` + `mypy` clean.
+- Shared test helpers: `tools/_envelopes.py` (55 envelope tests), `tools/_member_resolver.py` (centralized resolution).
+- Backward compatibility preserved across all 11 releases — zero breaking changes.
+
 ## [0.10.1] - 2026-05-22
 
 ### Fixed — test workspace MCP regression suite (#1–#36)

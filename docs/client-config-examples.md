@@ -1,5 +1,7 @@
 # Client config examples
 
+> Updated for otask-mcp v1.0.0 (2026-05-22)
+
 All examples keep `OTASK_ENABLE_RAW_REQUEST` disabled by default.
 
 > Security: never hardcode real credentials in client config files committed to git.
