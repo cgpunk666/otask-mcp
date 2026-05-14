@@ -85,6 +85,22 @@ def register_clients_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             ws_slug=_extract_ws_slug_from_endpoint(endpoint),
         )
         if err is not None:
+            # Legacy workspaces can return 404 for /clients while /clients/all works.
+            if err.get("status_code") == 404:
+                fallback_endpoint = f"/api/v1/ws/{resolved_ws}/clients/all"
+                fallback_data, fallback_err = _do_request(
+                    client,
+                    config,
+                    method,
+                    fallback_endpoint,
+                    params=params,
+                    ws_slug=resolved_ws,
+                )
+                if fallback_err is None:
+                    result = _normalize_success(method=method, endpoint=fallback_endpoint, data=fallback_data)
+                    result["fallback"] = True
+                    result["fallback_from"] = endpoint
+                    return result
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 

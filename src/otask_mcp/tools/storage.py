@@ -7,7 +7,11 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
-from otask_mcp.tools._storage_helpers import build_storage_create_folder_body
+from otask_mcp.tools._storage_helpers import (
+    build_storage_create_folder_body,
+    build_storage_upload_file_variants,
+    normalize_optional_storage_slug,
+)
 
 
 def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
@@ -57,11 +61,12 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         method = "GET"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
-        if folder_slug:
+        normalized_folder_slug = normalize_optional_storage_slug(folder_slug)
+        if normalized_folder_slug:
             endpoint_template = "/api/v1/ws/{ws_slug}/storages/{folder_slug}"
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
-            endpoint = endpoint_template.format(ws_slug=resolved_ws, folder_slug=folder_slug)
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, folder_slug=normalized_folder_slug)
         else:
             endpoint_template = "/api/v1/ws/{ws_slug}/storages"
             if not resolved_ws:
@@ -69,10 +74,20 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
         client = _get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
-        if err is not None:
-            return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+        try:
+            data = client.request(method, endpoint)
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+        except OtaskAPIError as exc:
+            # Backward-compatible fallback for workspaces where /storages root returns 500
+            # but /storages/media succeeds.
+            if exc.status_code == 500 and normalized_folder_slug is None:
+                fallback_endpoint = f"/api/v1/ws/{resolved_ws}/storages/media"
+                try:
+                    data = client.request(method, fallback_endpoint)
+                    return _normalize_success(method=method, endpoint=fallback_endpoint, data=data)
+                except OtaskAPIError as fallback_exc:
+                    return _normalize_error(fallback_exc, method=method, endpoint=fallback_endpoint)
+            return _normalize_error(exc, method=method, endpoint=endpoint)
 
     @mcp_server.tool(annotations=_ann(idi=True))
     def otask_storage_create_folder(
@@ -118,14 +133,15 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         method = "POST"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
-        if folder_slug:
+        normalized_folder_slug = normalize_optional_storage_slug(folder_slug)
+        if normalized_folder_slug:
             endpoint_template = "/api/v1/ws/{ws_slug}/storages/{folder_slug}/upload"
         else:
             endpoint_template = "/api/v1/ws/{ws_slug}/storages/media/upload"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
-        if folder_slug:
-            endpoint = endpoint_template.format(ws_slug=resolved_ws, folder_slug=folder_slug)
+        if normalized_folder_slug:
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, folder_slug=normalized_folder_slug)
         else:
             endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
@@ -153,13 +169,21 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         with open(expanded_path, "rb") as fobj:
             file_bytes = fobj.read()
 
-        files = {"file": (filename, file_bytes)}
+        file_variants = build_storage_upload_file_variants(filename=filename, file_bytes=file_bytes)
         client = _get_client(config)
-        try:
-            data = client.request(method, endpoint, files=files)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+        last_error: OtaskAPIError | None = None
+        for files in file_variants:
+            try:
+                data = client.request(method, endpoint, files=files)
+                return _normalize_success(method=method, endpoint=endpoint, data=data)
+            except OtaskAPIError as exc:
+                last_error = exc
+                # Retry only for known server/payload mismatch statuses.
+                if exc.status_code not in {400, 422, 500}:
+                    return _normalize_error(exc, method=method, endpoint=endpoint)
+
+        assert last_error is not None
+        return _normalize_error(last_error, method=method, endpoint=endpoint)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_storage_download(
