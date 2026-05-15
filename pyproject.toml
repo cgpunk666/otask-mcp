@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "otask-mcp"
-version = "1.1.0"
+version = "1.1.1"
 description = "MCP-сервер для oTask — задачи, CRM, проекты, доски, финансы, хранилище. Agent-first, compact-ответы, 169 инструментов."
 readme = "README.md"
 requires-python = ">=3.11"

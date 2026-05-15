@@ -6,6 +6,7 @@ intent-driven responses that an LLM agent can consume directly.
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -37,6 +38,39 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
         if dt.tzinfo is None:
             return dt.replace(tzinfo=UTC)
         return dt.astimezone(UTC)
+
+    def _tokenize_query(value: str) -> list[str]:
+        return [t for t in re.findall(r"\w+", (value or "").casefold()) if t]
+
+    def _extract_members(data: Any) -> list[dict[str, Any]]:
+        """Best-effort member extraction across known envelope variants."""
+        if isinstance(data, list):
+            return [m for m in data if isinstance(m, dict)]
+        if not isinstance(data, dict):
+            return []
+
+        # direct arrays
+        for key in ("members", "items", "records", "list"):
+            val = data.get(key)
+            if isinstance(val, list):
+                return [m for m in val if isinstance(m, dict)]
+
+        # nested under common containers
+        for key in ("data", "result", "payload"):
+            inner = data.get(key)
+            if isinstance(inner, list):
+                return [m for m in inner if isinstance(m, dict)]
+            if isinstance(inner, dict):
+                for inner_key in ("members", "items", "records", "list", "data"):
+                    val = inner.get(inner_key)
+                    if isinstance(val, list):
+                        return [m for m in val if isinstance(m, dict)]
+                    if isinstance(val, dict):
+                        deep_list = val.get("list")
+                        if isinstance(deep_list, list):
+                            return [m for m in deep_list if isinstance(m, dict)]
+
+        return []
 
     def _ws_check(
         config: Any, ws_slug: str | None, method: str, endpoint_template: str
@@ -114,26 +148,57 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
         tasks = _extract_task_items(data)
         pagination = _extract_compact_pagination(data)
 
-        # Rank by title relevance to query
+        # Rank and filter by tokenized relevance to avoid non-matching candidates
         q = query.strip().casefold()
+        q_tokens = _tokenize_query(q)
 
-        def _relevance(task: dict[str, Any]) -> tuple[int, str]:
+        def _relevance_score(task: dict[str, Any]) -> tuple[int, str]:
             title = (task.get("name") or task.get("title") or "").casefold()
-            # exact match > starts with > substring
-            if title == q:
-                return (0, title)
-            if title.startswith(q):
-                return (1, title)
-            if q in title:
-                return (2, title)
-            # check description
             desc = (task.get("description") or "").casefold()
-            if q in desc:
-                return (3, title)
-            return (4, title)
+            slug = str(task.get("slug") or "").casefold()
+            title_tokens = set(_tokenize_query(title))
+            desc_tokens = set(_tokenize_query(desc))
+            slug_tokens = set(_tokenize_query(slug))
 
-        tasks.sort(key=_relevance)
-        candidates = tasks[:max_candidates]
+            if title == q:
+                return (1000, title)
+            if title.startswith(q):
+                return (900, title)
+            if q and q in title:
+                return (850, title)
+            if q and q in slug:
+                return (840, title)
+
+            # Token relevance with substring support inside tokens.
+            # This preserves useful matches for generic queries while
+            # still filtering out completely unrelated tasks.
+            if q_tokens:
+                title_hits = sum(1 for tok in q_tokens if tok in title or tok in " ".join(title_tokens))
+                slug_hits = sum(1 for tok in q_tokens if tok in slug or tok in " ".join(slug_tokens))
+                desc_hits = sum(1 for tok in q_tokens if tok in desc or tok in " ".join(desc_tokens))
+                if title_hits == len(q_tokens):
+                    return (800, title)
+                if slug_hits == len(q_tokens):
+                    return (780, title)
+                if title_hits > 0:
+                    return (700 + min(title_hits, 5), title)
+                if slug_hits > 0:
+                    return (680 + min(slug_hits, 5), title)
+                if desc_hits == len(q_tokens):
+                    return (500, title)
+                if desc_hits > 0:
+                    return (400 + min(desc_hits, 5), title)
+
+            return (0, title)
+
+        scored: list[tuple[int, str, dict[str, Any]]] = []
+        for task in tasks:
+            score, sort_title = _relevance_score(task)
+            if score > 0:
+                scored.append((score, sort_title, task))
+
+        scored.sort(key=lambda item: (-item[0], item[1]))
+        candidates = [item[2] for item in scored[:max_candidates]]
         compact = [_compact_task(t) for t in candidates]
 
         payload = {
@@ -404,23 +469,7 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
         if members_err is not None:
             return members_err
 
-        members_raw: list[dict[str, Any]] = []
-        if isinstance(members_data, dict):
-            for key in ("members", "items", "records"):
-                v = members_data.get(key)
-                if isinstance(v, list):
-                    members_raw = [m for m in v if isinstance(m, dict)]
-                    break
-            if not members_raw:
-                inner = members_data.get("data")
-                if isinstance(inner, dict):
-                    for key in ("members", "items", "records"):
-                        v = inner.get(key)
-                        if isinstance(v, list):
-                            members_raw = [m for m in v if isinstance(m, dict)]
-                            break
-                elif isinstance(inner, list):
-                    members_raw = [m for m in inner if isinstance(m, dict)]
+        members_raw = _extract_members(members_data)
 
         query = member_or_team.strip().casefold()
         member: dict[str, Any] | None = None

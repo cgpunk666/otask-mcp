@@ -9,6 +9,7 @@ full 160+ tool catalog.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
@@ -209,6 +210,29 @@ _DANGEROUS_SUFFIXES: tuple[str, ...] = (
 
 
 # ── Relevance scoring helpers ────────────────────────────────────────────────
+
+def _tokenize_query(value: str) -> list[str]:
+    """Tokenize free-text queries into lowercase search tokens."""
+    return [tok for tok in re.findall(r"\w+", (value or "").casefold()) if tok]
+
+
+def _matches_query_tokens(query: str, tool_name: str, description: str) -> bool:
+    """Match query tokens against tool name/description.
+
+    Requires every token to be present either in name or description.
+    Supports both underscored tokens (e.g. ``task_get``) and split-name tokens.
+    """
+    tokens = _tokenize_query(query)
+    if not tokens:
+        return True
+    hay_name_raw = tool_name.casefold()
+    hay_name_split = hay_name_raw.replace("_", " ")
+    hay_desc = description.casefold()
+    return all(
+        tok in hay_name_raw or tok in hay_name_split or tok in hay_desc
+        for tok in tokens
+    )
+
 
 def _compute_relevance(query: str, tool_name: str, description: str) -> dict[str, Any]:
     """Compute a relevance score (0.0-1.0) and match kind for a tool result.
@@ -510,10 +534,9 @@ def register_discovery_tools(
             if read_only and tool_action != "read":
                 continue
 
-            # Text search across name + description
-            if q:
-                if q not in tool_name.casefold() and q not in description.casefold():
-                    continue
+            # Text search across name + description (tokenized multi-word query)
+            if q and not _matches_query_tokens(q, tool_name, description):
+                continue
 
             # Compute relevance score
             relevance = _compute_relevance(query, tool_name, description)

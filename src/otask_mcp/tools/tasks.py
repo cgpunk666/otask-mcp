@@ -1134,7 +1134,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
 
     @mcp_server.tool(annotations=_ann())
     def otask_task_create(
-        name: str | None = None,
+        name: str,
         board_column_id: int | str | None = None,
         board_id: int | str | None = None,
         end_at: str | None = None,

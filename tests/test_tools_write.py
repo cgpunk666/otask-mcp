@@ -143,13 +143,12 @@ def test_task_create_board_fields_omitted_when_not_provided(fake_setup: dict[str
 @pytest.mark.parametrize(
     "kwargs",
     [
-        {},  # no name at all
         {"name": " "},  # blank name
         {"name": ""},  # empty name
     ],
 )
 def test_task_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
-    """Only 'name' is required; missing name returns a validation error."""
+    """Only 'name' is required; blank/empty name returns a validation error."""
     result = server.otask_task_create(**kwargs)
 
     assert result["ok"] is False
