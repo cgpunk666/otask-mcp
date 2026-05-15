@@ -201,7 +201,7 @@ def apply_tool_profile(
 
     server = mcp_server or mcp
     profile_raw = profile_name if profile_name is not None else os.getenv("OTASK_TOOL_PROFILE")
-    resolved_profile_name = (profile_raw or "full").strip() or "full"
+    resolved_profile_name = (profile_raw or "meta").strip() or "meta"
     resolved_include = include_names or _parse_csv_env_list(os.getenv("OTASK_TOOL_INCLUDE"))
     resolved_exclude = exclude_names or _parse_csv_env_list(os.getenv("OTASK_TOOL_EXCLUDE"))
 

@@ -101,7 +101,7 @@ OTASK_DEFAULT_WS_SLUG=your-workspace-slug
 - Если не задано ни то, ни другое — вернётся безопасная ошибка:
   `ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured`.
   - `OTASK_ENABLE_RAW_REQUEST` (дефолт `0`)
-  - `OTASK_TOOL_PROFILE` (дефолт `full`; варианты: `full`, `consolidated`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`)
+  - `OTASK_TOOL_PROFILE` (дефолт `meta`; варианты: `meta`, `full`, `consolidated`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`)
   - `OTASK_TOOL_INCLUDE` (опционально, CSV-список имён tools для принудительного добавления)
   - `OTASK_TOOL_EXCLUDE` (опционально, CSV-список имён tools для удаления)
   - `OTASK_TOOL_DOMAINS` (опционально, CSV доменов: `tasks`, `crm`, `finance`, `projects`, `members`, `storage`, `articles`, `clients`)
@@ -109,13 +109,14 @@ OTASK_DEFAULT_WS_SLUG=your-workspace-slug
 
 ### Профили инструментов (снижение tool-noise)
 
-По умолчанию сервер остаётся **non-breaking**: профиль `full` публикует весь набор `otask_*` (текущее поведение без изменений).
+По умолчанию сервер стартует в профиле **meta**: только discovery/control инструменты (`otask_tool_search`, `otask_tool_schema`, `otask_schema_summary`, `otask_call`, `otask_help`). Это уменьшает tool-noise и подходит для агентного orchestration-паттерна.
 
 Профили нужны для агентных сред, где слишком большой список tools ухудшает выбор инструмента: меньше нерелевантных инструментов => меньше «шума» и более предсказуемые вызовы.
 
 Профили собираются по префиксам имён инструментов:
 
-- `full`: `otask_` — все 169 инструментов (backward compatible)
+- `meta`: 5 discovery/control инструментов — `otask_tool_search`, `otask_tool_schema`, `otask_schema_summary`, `otask_call`, `otask_help` (новый default)
+- `full`: `otask_` — все 178 инструментов (максимальная совместимость)
 - `consolidated`: 118 инструментов — legacy tools заменены на 9 action-based consolidated tools + scenario-first tools
 - `core`: ~30 повседневных инструментов для agent workflows — `otask_board_snapshot`, `otask_comment_add`, `otask_comments_list`, `otask_global_search`, `otask_member_resolve`, `otask_members_list`, `otask_project_get`, `otask_project_tasks`, `otask_projects_list`, `otask_tag_create`, `otask_tag_update`, `otask_task_calendar`, `otask_task_create`, `otask_task_create_subtask`, `otask_task_delete`, `otask_task_get`, `otask_task_month_calendar`, `otask_task_move`, `otask_task_patch`, `otask_task_set_parent`, `otask_task_timer_start`, `otask_task_timer_stop`, `otask_task_tree`, `otask_task_update`, `otask_tasks_compact_list`, `otask_tasks_digest`, `otask_tasks_for_member`, `otask_tasks_list`, `otask_workspace_overview`, `otask_workspace_resolve`
 - `tasks-only`: `otask_task_`, `otask_tasks_`, `otask_kanban_`, `otask_comment_`, `otask_comments_`, `otask_custom_field_`, `otask_custom_fields_`, `otask_tag_`, `otask_task_column_`, `otask_task_columns`
@@ -167,7 +168,7 @@ OTASK_TOOL_EXCLUDE=otask_task_delete
 
 Короткий troubleshooting:
 - Ошибка вида `Unknown OTASK_TOOL_PROFILE '...'` означает опечатку в профиле.
-- Допустимые значения: `full`, `consolidated`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`.
+- Допустимые значения: `meta`, `full`, `consolidated`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`.
 
 3. Подгрузи переменные в текущую сессию:
 

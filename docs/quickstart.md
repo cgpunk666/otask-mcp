@@ -42,7 +42,7 @@ Keep this disabled unless you explicitly need the escape hatch:
 
 Optional profile/optimization (v0.9.0+, stable in v1.0.0):
 
-- `OTASK_TOOL_PROFILE` — `full` (default), `consolidated` (115 tools, action-based CRUD), `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`
+- `OTASK_TOOL_PROFILE` — `meta` (default), `full`, `consolidated` (118 tools, action-based CRUD), `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`
 - `OTASK_TOOL_DOMAINS` — CSV of domains to load (e.g. `tasks,crm`)
 - `OTASK_SHORT_DESCRIPTIONS` — set to `1` to truncate tool descriptions
 

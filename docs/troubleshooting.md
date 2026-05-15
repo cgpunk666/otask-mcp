@@ -80,7 +80,7 @@ Cause:
 
 Fix:
 - Verify the env var is set in the MCP host configuration, not just the terminal.
-- Valid values: `full`, `consolidated`, `tasks-only`, `crm-only`, `projects-only`, `ops`.
+- Valid values: `meta`, `full`, `consolidated`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`.
 - Restart the MCP host after config changes.
 - Check server startup log for `Unknown OTASK_TOOL_PROFILE` error.
 

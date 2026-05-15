@@ -15,7 +15,7 @@ All examples keep `OTASK_ENABLE_RAW_REQUEST` disabled by default.
 - `OTASK_TIMEOUT` (optional, default `30`)
 - `OTASK_MAX_RETRIES` (optional, default `3` — max retry attempts for 5xx/network errors)
 - `OTASK_ENABLE_RAW_REQUEST` (optional, default `0`)
-- `OTASK_TOOL_PROFILE` (optional, default `full`; values: `full`, `consolidated`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`)
+- `OTASK_TOOL_PROFILE` (optional, default `meta`; values: `meta`, `full`, `consolidated`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`)
 - `OTASK_TOOL_INCLUDE` (optional, CSV list of tool names to force-include)
 - `OTASK_TOOL_EXCLUDE` (optional, CSV list of tool names to remove)
 - `OTASK_TOOL_DOMAINS` (optional, CSV of domains: tasks,crm,finance,projects,members,storage,articles,clients)

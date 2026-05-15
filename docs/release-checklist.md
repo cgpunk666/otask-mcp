@@ -7,7 +7,7 @@
 - [ ] No secrets in tracked files (`.env`, logs, screenshots, etc.)
 - [ ] `.env.example` exists and has placeholders only
 - [ ] `README.md` includes install, env setup, troubleshooting, security notes
-- [ ] Tool-profile docs checked: migration-safe default `OTASK_TOOL_PROFILE=full`, scoped profiles (`tasks-only`/`crm-only`/`projects-only`/`ops`/`consolidated`), and include/exclude override examples are accurate
+- [ ] Tool-profile docs checked: default `OTASK_TOOL_PROFILE=meta`, migration/compat profile `full`, scoped profiles (`tasks-only`/`crm-only`/`projects-only`/`ops`/`consolidated`), and include/exclude override examples are accurate
 - [ ] `docs/quickstart.md` updated
 - [ ] `docs/client-config-examples.md` updated
 - [ ] `docs/troubleshooting.md` updated
