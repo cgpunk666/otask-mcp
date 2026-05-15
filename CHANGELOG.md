@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-05-23
+
+### Changed
+
+- `OTASK_TOOL_PROFILE` default changed to `meta` to reduce default tool-noise in agent sessions.
+- README fully rewritten for concise v1.1.1 quickstart flow and clearer profile/security guidance.
+
+### Added
+
+- Integration coverage for default `meta` profile behavior (`tests/test_meta_integration.py`).
+- Phase 4 compact live verification artifacts/tests:
+  - `tests/test_phase4_compact_live.py`
+  - `tests/phase4_compact_results.json`
+
+### Notes
+
+- Release keeps backward compatibility; `full`/`consolidated`/scoped profiles remain available via `OTASK_TOOL_PROFILE`.
+
 ## [1.0.0] - 2026-05-22
 
 **Milestone release.** From v0.1.0 (19 May) to v1.0.0 (22 May) — 4 days, 11 minor/patch releases, 57 issues closed, 0 breaking changes.
