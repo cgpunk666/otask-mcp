@@ -437,14 +437,31 @@ try:
 except Exception as e:
     record("summary_hidden_remediation", False, "", str(e))
 
-# Test N4: otask_call gives actionable error for hidden (non-existent) tool
+# Test N4: otask_call gives actionable error for genuinely non-existent tool
 try:
     result = server.otask_call(tool_name="otask_fake_hidden_queue")
     assert result.get("ok") is False
-    assert "not exposed" in str(result).lower() or "profile" in str(result).lower()
-    record("call_hidden_actionable", True, "Returns actionable error for hidden tool")
+    assert "not found" in str(result).lower()
+    record("call_unknown_tool", True, "Returns 'not found' for genuinely unknown tool")
 except Exception as e:
-    record("call_hidden_actionable", False, "", str(e))
+    record("call_unknown_tool", False, "", str(e))
+
+# Test N4b: otask_call transparently proxies hidden-but-real tools
+try:
+    # Simulate what main() does: snapshot full registry, then apply meta profile
+    server._FULL_TOOL_REGISTRY = dict(server.mcp._tool_manager._tools)
+    server.apply_tool_profile(server.mcp, profile_name="meta")
+    # Now otask_tasks_list is hidden but exists in _FULL_TOOL_REGISTRY
+    result = server.otask_call(tool_name="otask_tasks_list", args={"project_id": None})
+    # It should succeed (or fail with a real API error, not "not found"/"not exposed")
+    is_proxied = (
+        result.get("ok") is not None  # got a real response
+        and "not found" not in str(result.get("error", "")).lower()
+        and "not exposed" not in str(result.get("error", "")).lower()
+    )
+    record("call_proxy_hidden_tool", is_proxied, f"Proxy invoked hidden tool: ok={result.get('ok')}")
+except Exception as e:
+    record("call_proxy_hidden_tool", False, "", str(e))
 
 # Test N5: otask_help has profile awareness
 try:

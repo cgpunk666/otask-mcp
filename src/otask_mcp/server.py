@@ -960,7 +960,13 @@ _DISCOVERY_TOOL_EXPORTS = register_discovery_tools(mcp, helpers=globals())
 mcp._tool_manager.warn_on_duplicate_tools = True
 globals().update(_DISCOVERY_TOOL_EXPORTS)
 
+# Snapshot of ALL registered tools BEFORE profile filtering.
+# Used by otask_call to transparently proxy hidden tools (non-dangerous only).
+_FULL_TOOL_REGISTRY: dict[str, Any] = {}
+
 def main() -> None:
     """Run the MCP server using stdio transport."""
+    global _FULL_TOOL_REGISTRY
+    _FULL_TOOL_REGISTRY = dict(mcp._tool_manager._tools)
     apply_tool_profile(mcp)
     mcp.run()

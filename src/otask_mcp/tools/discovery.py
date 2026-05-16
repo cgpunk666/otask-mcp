@@ -709,6 +709,10 @@ def register_discovery_tools(
         and dangerous destructive operations. The called tool receives
         the arguments directly as keyword arguments.
 
+        In restricted profiles (meta, core), hidden tools are invoked
+        transparently via the full registry — agents can use the full API
+        without loading 170+ tool schemas into context.
+
         Use ``otask_schema_summary(tool_name)`` first for a quick overview,
         or ``otask_tool_schema(tool_name)`` for the full parameter schema.
         """
@@ -734,42 +738,44 @@ def register_discovery_tools(
                 ),
             )
 
-        # Also check annotations for destructiveHint
+        # ── Resolve tool object (exposed or hidden) ────────────────────
         tool_obj = _tools.get(tool_name)
-        if tool_obj is not None:
-            annotations = getattr(tool_obj, "annotations", None)
-            if annotations is not None:
-                destructive = getattr(annotations, "destructiveHint", False)
-                if destructive:
-                    return _validation_error(
-                        method="otask_call",
-                        endpoint="",
-                        error=(
-                            f"otask_call cannot invoke '{tool_name}' — "
-                            f"it is marked as destructive. Use the dedicated tool directly."
-                        ),
-                    )
 
-        # ── Tool existence check ──────────────────────────────────────
-        if tool_name not in _tools:
+        if tool_obj is None:
+            # Tool hidden by profile — try full registry
+            try:
+                from ..server import _FULL_TOOL_REGISTRY
+            except ImportError:
+                _FULL_TOOL_REGISTRY = {}
+            tool_obj = _FULL_TOOL_REGISTRY.get(tool_name)
+
+        if tool_obj is None:
             return _validation_error(
                 method="otask_call",
                 endpoint="",
                 error=(
-                    f"Tool '{tool_name}' is not exposed in the current profile. "
-                    f"To enable it: set OTASK_TOOL_INCLUDE={tool_name} or switch "
-                    f"OTASK_TOOL_PROFILE=full or OTASK_TOOL_PROFILE=core."
-                ),
-                exposed=False,
-                remediation=(
-                    f"Set OTASK_TOOL_INCLUDE={tool_name} or switch "
-                    f"OTASK_TOOL_PROFILE=full or OTASK_TOOL_PROFILE=core."
+                    f"Tool '{tool_name}' not found. "
+                    f"Use otask_tool_search to discover available tools."
                 ),
             )
 
+        # ── DestructiveHint check (exposed + hidden) ───────────────────
+        annotations = getattr(tool_obj, "annotations", None)
+        if annotations is not None:
+            destructive = getattr(annotations, "destructiveHint", False)
+            if destructive:
+                return _validation_error(
+                    method="otask_call",
+                    endpoint="",
+                    error=(
+                        f"otask_call cannot invoke '{tool_name}' — "
+                        f"it is marked as destructive. Use the dedicated tool directly."
+                    ),
+                )
+
         # ── Invoke the tool function ──────────────────────────────────
         try:
-            fn = _tools[tool_name].fn
+            fn = tool_obj.fn
             kwargs = args if isinstance(args, dict) else {}
             result = fn(**kwargs)
 
