@@ -1,164 +1,174 @@
-# Troubleshooting
+# Диагностика проблем (Troubleshooting)
 
-> Applies to otask-mcp v1.1.1+
+> Актуально для `otask-mcp v1.1.1+`
 
-## `otask_auth_status` says credentials missing
+## `otask_auth_status`: нет кредов
 
-Symptom:
+**Симптом**
 - `OTASK_USER and OTASK_PASSWORD are required...`
 
-Fix:
-- Ensure env vars are set in the **MCP host config**, not only your terminal.
-- Restart the MCP host app after config changes.
+**Причина**
+- env-переменные заданы только в терминале, но не в конфиге MCP-хоста.
+
+**Что делать**
+- Пропиши env в конфиге клиента (Hermes/Cursor/Claude и т.д.).
+- Перезапусти MCP-хост.
+
+---
 
 ## `ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured`
 
-Cause:
-- A workspace-scoped tool was called without `ws_slug`, and `OTASK_DEFAULT_WS_SLUG` is unset.
+**Причина**
+- Вызван workspace-scoped инструмент без `ws_slug`, и `OTASK_DEFAULT_WS_SLUG` не задан.
 
-Fix:
-- Set `OTASK_DEFAULT_WS_SLUG`, or pass `ws_slug` in tool args.
+**Что делать**
+- Либо добавь `OTASK_DEFAULT_WS_SLUG`, либо передавай `ws_slug` в аргументах.
+
+---
 
 ## `OTASK_TIMEOUT must be a number`
 
-Cause:
-- `OTASK_TIMEOUT` has invalid value.
+**Причина**
+- Невалидное значение `OTASK_TIMEOUT`.
 
-Fix:
-- Use numeric value, e.g. `30` or `12.5`.
+**Что делать**
+- Используй число, например `30` или `12.5`.
 
-## Connection / network failures
+---
 
-Checklist:
-- Verify `OTASK_BASE_URL` (default `https://api.otask.ru`).
-- Check outbound network access from host machine.
-- Retry with a larger timeout (`OTASK_TIMEOUT=60`).
+## Ошибки сети / connection failures
 
-## Retry errors (5xx / network)
+**Проверь**
+- `OTASK_BASE_URL` (по умолчанию `https://api.otask.ru`)
+- исходящий доступ в сеть с машины, где запущен MCP
+- увеличенный timeout: `OTASK_TIMEOUT=60`
 
-The MCP client automatically retries transient server errors (HTTP 5xx) and network failures with exponential backoff and jitter.
+---
 
-Behavior:
-- Up to **3 retries** by default (configurable via `OTASK_MAX_RETRIES`).
-- Retries apply only to `GET` requests; non-idempotent writes are **not** retried.
-- Exponential backoff with random jitter prevents thundering-herd spikes.
+## Повторы запросов (5xx / network)
 
-If you see repeated failures after retries:
-- Check the oTask API status page or contact support.
-- Increase `OTASK_MAX_RETRIES` if you experience frequent transient issues.
-- Review logs for the specific status codes triggering retries.
+Сервер автоматически ретраит временные ошибки:
+- по умолчанию до **3** попыток (`OTASK_MAX_RETRIES`)
+- ретраи только для `GET`
+- backoff + jitter
 
-## Kanban endpoints return 404 but auth works
+Если после ретраев всё равно ошибка:
+- проверь статус oTask API,
+- увеличь `OTASK_MAX_RETRIES`,
+- посмотри коды ошибок в логах.
 
-Cause:
-- In some workspaces/modules, kanban endpoints are feature-gated by plan/permissions.
-- In `v0.6.2+` these are normalized with `error_code: feature_unavailable` for `/kanbans*` routes.
+---
 
-How to verify:
-- Treat `feature_unavailable` responses as expected behavior, not an MCP regression.
-- Treat plain `failed` as a real contract/transport issue and investigate.
+## Kanban endpoint даёт 404, но авторизация работает
 
-## Raw request tool not working
+**Причина**
+- В некоторых workspace kanban-модуль недоступен по тарифу/правам.
 
-Expected by default:
-- `otask_raw_request` is disabled unless `OTASK_ENABLE_RAW_REQUEST=1`.
+**Что делать**
+- `error_code: feature_unavailable` для `/kanbans*` — ожидаемое поведение, не баг MCP.
+- `failed` без feature-метки — уже повод разбирать контракт/транспорт.
 
-Fix:
-- Keep disabled for routine usage.
-- Enable only when you intentionally need an uncovered endpoint.
-- Even enabled, only relative `/api/v1/` paths and allowed methods are accepted.
+---
 
-## Profile not applying / wrong tool count
+## `otask_raw_request` «не работает»
 
-Symptom:
-- Expected fewer tools but server exposes the full set (169).
-- `OTASK_TOOL_PROFILE` seems ignored.
+**Это нормально, если**
+- `OTASK_ENABLE_RAW_REQUEST=0` (по умолчанию).
 
-Cause:
-- Profile env var not set in the **MCP host config** (Claude Desktop, Cursor, etc.).
-- Typo in profile name.
+**Что делать**
+- Оставляй выключенным для обычной работы.
+- Включай только под конкретный кейс.
+- Даже при включении разрешены только относительные пути `/api/v1/` и allow-listed методы.
 
-Fix:
-- Verify the env var is set in the MCP host configuration, not just the terminal.
-- Valid values: `meta`, `full`, `consolidated`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`.
-- Restart the MCP host after config changes.
-- Check server startup log for `Unknown OTASK_TOOL_PROFILE` error.
+---
 
-## Domain not recognized (`OTASK_TOOL_DOMAINS`)
+## Профиль не применился / не то число инструментов
 
-Symptom:
-- `OTASK_TOOL_DOMAINS=tasks,crm` has no effect or logs warnings.
+**Симптом**
+- Ожидал узкий профиль, а получил полный набор инструментов.
 
-Cause:
-- Domain name doesn't match a known bucket.
+**Причина**
+- `OTASK_TOOL_PROFILE` не проброшен в MCP-хост.
+- Опечатка в имени профиля.
 
-Fix:
-- Valid domain names: `tasks`, `crm`, `projects`, `clients`, `members`, `finance`, `storage`, `articles`, `accounts`, `misc`, `system`.
-- Unknown domains are logged as warnings but do not crash the server.
-- Domain filtering is applied on top of profile selection (intersection).
+**Что делать**
+- Проверь env именно в конфиге хоста.
+- Валидные профили: `meta`, `full`, `consolidated`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`.
+- Перезапусти хост.
+- Проверь стартовый лог на `Unknown OTASK_TOOL_PROFILE`.
 
-## Consolidated tool action not found
+---
 
-Symptom:
-- `OTASK_TOOL_PROFILE=consolidated` is set, but calling an action like `list` or `create` on a consolidated tool returns an error.
+## `OTASK_TOOL_DOMAINS` не срабатывает
 
-Cause:
-- Invalid `action` parameter value passed to a consolidated tool.
-- Calling a tool name that was excluded by the consolidated profile.
+**Причина**
+- Неизвестное имя домена.
 
-Fix:
-- Check the consolidated tool's schema for valid `action` values (e.g. `list`, `get`, `create`, `update`, `delete`).
-- If you need the original individual tool, switch to `OTASK_TOOL_PROFILE=full`.
-- Use `otask_auth_status` to verify which profile is active.
+**Что делать**
+- Используй: `tasks`, `crm`, `projects`, `clients`, `members`, `finance`, `storage`, `articles`, `accounts`, `misc`, `system`.
+- Неизвестные домены дают warning, но не падают.
+- Фильтрация по доменам применяется поверх профиля (intersection).
 
-## Token budget exceeded (MCP client context window)
+---
 
-Symptom:
-- MCP client (Claude, GPT, etc.) fails with context/token limit errors.
-- Tool list too large for the model's context window.
+## Ошибка action у consolidated-инструмента
 
-Fix:
-- Switch to `OTASK_TOOL_PROFILE=consolidated` (115 tools, 32% reduction).
-- Enable short descriptions: `OTASK_SHORT_DESCRIPTIONS=1`.
-- Use a narrower profile: `tasks-only`, `crm-only`, `projects-only`, `ops`.
-- Combine with domain filtering: `OTASK_TOOL_DOMAINS=tasks,crm`.
-- Use `OTASK_TOOL_EXCLUDE` to remove unused tools.
+**Причина**
+- Неверный `action` или инструмент исключён профилем.
 
-## Clients API returns 404 (`feature_unavailable`)
+**Что делать**
+- Проверь схему инструмента и доступные `action`.
+- Если нужен legacy вызов — используй `OTASK_TOOL_PROFILE=full`.
+- Проверить активный профиль можно через `otask_auth_status`.
 
-Symptom:
-- `otask_clients_list` / `otask_client_create` return 404 on `/clients` routes.
+---
 
-Cause:
-- The legacy clients module is not enabled in some workspaces (for example, some test workspaces).
-- CRM companies/contacts cover the same use case.
+## Контекст/токены переполнены в MCP-клиенте
 
-Fix:
-- Use `otask_crm_company` (`action=list` / `action=create`) or `otask_crm_companies_list`.
-- Treat `error_code: feature_unavailable` as expected — not an MCP regression.
+**Симптом**
+- Клиент падает по context/token limit.
 
-## Storage upstream HTTP 500 {#storage-upstream-500}
+**Что делать**
+- Переключи профиль на `consolidated` или `core`.
+- Включи `OTASK_SHORT_DESCRIPTIONS=1`.
+- Используй scoped профили (`tasks-only`, `crm-only`, ...).
+- Добавь `OTASK_TOOL_DOMAINS=tasks,crm`.
+- Убирай лишние tools через `OTASK_TOOL_EXCLUDE`.
 
-Symptom:
-- `otask_storage_browse` or `otask_storage_upload` return HTTP 500 with HTML «Ошибка сервера».
-- `error_code: upstream_error`.
+---
 
-Cause:
-- oTask API server failure on `/storages*` routes after MCP sends a valid request.
-- Observed as a regression in the test workspace (r10-misc); MCP field mapping (#12) is separate.
+## Clients API возвращает 404 (`feature_unavailable`)
 
-Fix:
-- Retry later or contact oTask support — this is not fixable in MCP alone.
-- For folder creation, ensure MCP uses `currentFolder` / `folderNew` body keys (#12).
-- Do not treat `upstream_error` as an MCP mapping bug.
+**Причина**
+- Модуль legacy clients может быть выключен в workspace.
 
-## Secret leakage concerns
+**Что делать**
+- Используй CRM-инструменты (`otask_crm_company*`, `otask_crm_contact*`).
+- `feature_unavailable` в этом кейсе — ожидаемо.
 
-Current protections:
-- Config secrets are hidden in dataclass repr.
-- Error payload redacts token/password-like fields.
+---
 
-Operational best practices:
-- Never commit `.env`.
-- Use a secret manager or OS keychain where possible.
-- Rotate credentials if exposure is suspected.
+## Storage: upstream HTTP 500
+
+**Симптом**
+- `otask_storage_browse`/`otask_storage_upload` дают 500 и `error_code: upstream_error`.
+
+**Причина**
+- Проблема на стороне API oTask.
+
+**Что делать**
+- Повтори позже или эскалируй в поддержку oTask.
+- Это обычно не фиксится внутри MCP-сервера.
+
+---
+
+## Риски утечки секретов
+
+**Что уже есть**
+- редактирование чувствительных полей в ошибках,
+- скрытие секретов в repr/config.
+
+**Операционные правила**
+- не коммить `.env`,
+- держи секреты в secret manager,
+- при подозрении утечки сразу ротируй креды.

@@ -1,33 +1,34 @@
-# Security Policy
+# Политика безопасности
 
-## Supported versions
+## Поддерживаемые версии
 
-Currently supported for security updates:
+Сейчас для security-фиксов поддерживается только актуальная ветка:
 
-- `0.10.x`
-- `0.9.x`
-- `0.8.x`
-- `0.7.x`
-- `0.6.x`
+- `1.1.x`
 
-## Reporting a vulnerability
+## Как сообщить об уязвимости
 
-Please report security issues privately and **do not open a public issue**.
+Пожалуйста, не публикуй уязвимость в публичном issue до фикса.
 
-1. Send details to repository maintainers through private channel (security email / direct message in your org).
-2. Include:
-   - affected component and version
-   - impact and attack scenario
-   - reproduction steps / PoC
-   - suggested mitigation (if any)
-3. You will receive an acknowledgement within 3 business days.
+1. Сообщи мейнтейнерам через приватный канал (security email/личный контакт в команде).
+2. Приложи:
+   - компонент и версию,
+   - сценарий атаки и влияние,
+   - шаги воспроизведения / PoC,
+   - возможный workaround (если есть).
+3. Подтверждение получения — в течение 3 рабочих дней.
 
-## Security best practices
+## Базовые правила безопасной эксплуатации
 
-- Never commit secrets (`OTASK_PASSWORD`, tokens, cookies) into git.
-- Keep `OTASK_ENABLE_RAW_REQUEST=0` unless you explicitly need it.
-- Use least-privilege credentials for integration users.
-- Set `OTASK_TOOL_PROFILE=consolidated` or narrower profiles to reduce attack surface in production agents.
-- Review `OTASK_TOOL_EXCLUDE` to explicitly disable destructive tools (`otask_task_delete`, `otask_project_delete`, etc.).
-- No secrets or tokens are stored in documentation files or example configs.
-- `.env.example` contains only placeholder values, never real credentials.
+- Никогда не коммить секреты (`OTASK_PASSWORD`, токены, cookies, session IDs).
+- Храни секреты в env (`~/.config/secrets.env`, CI secrets, secret manager).
+- Держи `OTASK_ENABLE_RAW_REQUEST=0`, включай только для точечных задач.
+- Для агентов используй ограниченные профили (`meta`, `core`, `tasks-only` и т.п.), а не `full` без необходимости.
+- При необходимости отключай опасные инструменты через `OTASK_TOOL_EXCLUDE` (например, `otask_task_delete`, `otask_project_delete`).
+- Если есть подозрение на утечку — немедленно ротируй креды.
+
+## Что уже защищено в проекте
+
+- В примерах и документации не должно быть реальных секретов.
+- `.env.example` содержит только заглушки.
+- Ошибки должны редактировать чувствительные поля (token/password/secret).

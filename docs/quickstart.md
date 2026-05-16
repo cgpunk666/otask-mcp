@@ -1,14 +1,14 @@
-# Quickstart
+# Быстрый старт
 
-This guide gets `otask-mcp` running in ~5 minutes with a safe smoke check.
+Этот гайд поднимает `otask-mcp` за ~5 минут и даёт безопасную базовую проверку.
 
-## 1) Prerequisites
+## 1) Что нужно заранее
 
 - Python 3.11+
-- oTask account credentials
-- Network access to your oTask API base URL (default `https://api.otask.ru`)
+- Логин/пароль от oTask
+- Доступ к API oTask (по умолчанию `https://api.otask.ru`)
 
-## 2) Install
+## 2) Установка
 
 ```bash
 git clone <repo-url> otask-mcp
@@ -19,34 +19,34 @@ python -m pip install -U pip
 python -m pip install -e .
 ```
 
-## 3) Configure environment
+## 3) Настройка `.env`
 
 ```bash
 cp .env.example .env
 ```
 
-Fill required values in `.env`:
+Обязательные переменные:
 
 - `OTASK_USER`
 - `OTASK_PASSWORD`
 
-Optional but recommended:
+Рекомендуемые:
 
 - `OTASK_DEFAULT_WS_SLUG`
-- `OTASK_TIMEOUT`
-- `OTASK_MAX_RETRIES` (default: 3, max retries for 5xx/network errors)
+- `OTASK_TIMEOUT` (по умолчанию `30`)
+- `OTASK_MAX_RETRIES` (по умолчанию `3`)
 
-Keep this disabled unless you explicitly need the escape hatch:
+Безопасность:
 
-- `OTASK_ENABLE_RAW_REQUEST=0`
+- оставляй `OTASK_ENABLE_RAW_REQUEST=0`, если нет явной задачи для raw endpoint.
 
-Optional profile/optimization (v0.9.0+, stable in v1.0.0):
+Профили инструментов:
 
-- `OTASK_TOOL_PROFILE` — `meta` (default), `full`, `consolidated` (118 tools, action-based CRUD), `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`
-- `OTASK_TOOL_DOMAINS` — CSV of domains to load (e.g. `tasks,crm`)
-- `OTASK_SHORT_DESCRIPTIONS` — set to `1` to truncate tool descriptions
+- `OTASK_TOOL_PROFILE` — `meta` (по умолчанию), `full`, `consolidated`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`
+- `OTASK_TOOL_DOMAINS` — ограничение по доменам, например `tasks,crm`
+- `OTASK_SHORT_DESCRIPTIONS=1` — сокращает описания инструментов
 
-Load env into your shell:
+Подгрузи env в shell:
 
 ```bash
 set -a
@@ -54,35 +54,34 @@ source .env
 set +a
 ```
 
-## 4) Verify installation
+## 4) Проверка установки
 
 ```bash
 python -c "from otask_mcp.server import main; print('OK')"
 ```
 
-What this validates:
+Проверяет, что пакет и импорты в порядке.
 
-- Package installed correctly
-- All imports resolve without errors
-
-## 5) Start MCP server
+## 5) Запуск MCP-сервера
 
 ```bash
 python -m otask_mcp
-```
-
-or
-
-```bash
+# или
 otask-mcp
 ```
 
-Use one of the client configs from `docs/client-config-examples.md`.
+## 6) Минимальная проверка в MCP-клиенте
 
-## 6) First tool calls to verify host integration
+Сделай первые вызовы:
 
 - `otask_health`
 - `otask_auth_status`
 - `otask_teams_list`
 
-If `otask_auth_status` says credentials are missing, your host likely did not pass env vars.
+Если `otask_auth_status` говорит про отсутствующие креды — MCP-хост не передал env-переменные.
+
+## 7) Где смотреть дальше
+
+- Конфиги клиентов: `docs/client-config-examples.md`
+- Частые проблемы: `docs/troubleshooting.md`
+- Безопасность: `SECURITY.md`
