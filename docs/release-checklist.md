@@ -1,6 +1,6 @@
 # Release checklist
 
-> Updated for v1.0.0 (2026-05-22)
+> Updated for v1.1.1 (2026-05-23)
 
 ## Repo hygiene
 

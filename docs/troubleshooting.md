@@ -1,6 +1,6 @@
 # Troubleshooting
 
-> Applies to otask-mcp v1.0.0+
+> Applies to otask-mcp v1.1.1+
 
 ## `otask_auth_status` says credentials missing
 
