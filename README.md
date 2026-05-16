@@ -15,7 +15,12 @@
 - Версия: **1.1.1**
 - Python: **3.11+**
 - Default профиль инструментов: **`meta`** (минимум tool-noise)
-- Полная совместимость сохраняется через профили `full`, `consolidated`, `core` и scoped-профили.
+- Режимы работы (профили):
+  - `meta` — discovery/scenario-first, минимальный набор для навигации и роутинга.
+  - `core` — повседневная работа по задачам/проектам без лишнего шума.
+  - `consolidated` — компактный универсальный набор для mixed-use.
+  - `full` — полный каталог инструментов для edge-cases и глубокого админства.
+  - scoped-профили — узкие доменные срезы (tasks/crm/projects/finance и т.д.).
 
 ---
 
@@ -109,7 +114,6 @@ hermes mcp test otask
 - Troubleshooting: [docs/troubleshooting.md](docs/troubleshooting.md)
 - Cookbook: [docs/cookbook.md](docs/cookbook.md)
 - Полный каталог инструментов: [docs/tool-inventory.md](docs/tool-inventory.md)
-- Release процесс: [docs/release-checklist.md](docs/release-checklist.md), [docs/release-governance.md](docs/release-governance.md)
 
 ---
 
