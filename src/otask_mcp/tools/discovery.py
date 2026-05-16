@@ -443,37 +443,59 @@ def register_discovery_tools(
 
         normalized = topic.lower().strip().replace(" ", "-")
 
+        _tools = mcp_server._tool_manager._tools
+        is_restricted = len(_tools) < 10
+        profile_warning = (
+            "Current profile may hide some tools. "
+            "Use otask_tool_search to discover exposed tools."
+            if is_restricted
+            else None
+        )
+
         if normalized == "all":
+            # Build tools_status: for each topic, check callability of each tool
+            guide: dict[str, dict[str, Any]] = {}
+            for name, entry in HELP_TOPICS.items():
+                tools_status = {
+                    tn: {"callable": tn in _tools}
+                    for tn in entry["tools"]
+                }
+                guide[name] = {
+                    "summary": entry["summary"],
+                    "tools": entry["tools"],
+                    "next_tool": entry.get("next_tool"),
+                    "tools_status": tools_status,
+                }
             return {
                 "topic": "all",
-                "guide": {
-                    name: {
-                        "summary": entry["summary"],
-                        "tools": entry["tools"],
-                        "next_tool": entry.get("next_tool"),
-                    }
-                    for name, entry in HELP_TOPICS.items()
-                },
+                "guide": guide,
                 "available_topics": list(HELP_TOPICS.keys()),
+                "profile_warning": profile_warning,
             }
 
         # Exact match
         if normalized in HELP_TOPICS:
             entry = HELP_TOPICS[normalized]
+            nt = entry.get("next_tool")
             return {
                 "topic": normalized,
                 "guide": entry,
                 "available_topics": list(HELP_TOPICS.keys()),
+                "next_tool_callable": nt in _tools if nt else None,
+                "profile_warning": profile_warning,
             }
 
         # Fuzzy substring match
         for key in HELP_TOPICS:
             if normalized in key or key in normalized:
                 entry = HELP_TOPICS[key]
+                nt = entry.get("next_tool")
                 return {
                     "topic": key,
                     "guide": entry,
                     "available_topics": list(HELP_TOPICS.keys()),
+                    "next_tool_callable": nt in _tools if nt else None,
+                    "profile_warning": profile_warning,
                 }
 
         # Fall back to endpoint search for unknown topics
@@ -484,6 +506,8 @@ def register_discovery_tools(
             "guide": None,
             "available_topics": list(HELP_TOPICS.keys()),
             "endpoint_hints": endpoint_results if endpoint_results else None,
+            "next_tool_callable": None,
+            "profile_warning": profile_warning,
         }
 
     # ── otask_tool_search ───────────────────────────────────────────────
@@ -557,6 +581,7 @@ def register_discovery_tools(
                 "relevance_kind": relevance["kind"],
                 "related_tools": related,
                 "example_args": example_args,
+                "exposed": True,
             })
 
         # Sort by relevance score descending
@@ -586,10 +611,20 @@ def register_discovery_tools(
         _tools = mcp_server._tool_manager._tools
 
         if tool_name not in _tools:
-            return _make_error(
-                f"Tool '{tool_name}' not found.",
-                detail={"available_tools_suggestion": "Use otask_tool_search to discover tools."},
-            )
+            domain = classify_domain(tool_name)
+            action = classify_operation(tool_name)
+            return {
+                "ok": True,
+                "exposed": False,
+                "tool_name": tool_name,
+                "domain": domain,
+                "action": action,
+                "remediation": (
+                    f"This tool is hidden by the current profile. "
+                    f"Set OTASK_TOOL_INCLUDE={tool_name} or switch to "
+                    f"profile=full/core."
+                ),
+            }
 
         tool_obj = _tools[tool_name]
         tool_domain = classify_domain(tool_name)
@@ -618,15 +653,24 @@ def register_discovery_tools(
         _tools = mcp_server._tool_manager._tools
 
         if tool_name not in _tools:
-            return _make_error(
-                f"Tool '{tool_name}' not found.",
-                detail={"available_tools_suggestion": "Use otask_tool_search to discover tools."},
-            )
+            domain = classify_domain(tool_name)
+            action = classify_operation(tool_name)
+            return {
+                "ok": True,
+                "exposed": False,
+                "tool_name": tool_name,
+                "domain": domain,
+                "action": action,
+                "remediation": (
+                    f"This tool is hidden by the current profile. "
+                    f"Set OTASK_TOOL_INCLUDE={tool_name} or switch to "
+                    f"profile=full/core."
+                ),
+            }
 
         tool_obj = _tools[tool_name]
         tool_domain = classify_domain(tool_name)
         tool_action = classify_operation(tool_name)
-        description = (tool_obj.description or "").strip()
 
         # Build the human-friendly summary sentence
         summary = _summarize_schema(tool_name, tool_obj)
@@ -712,8 +756,14 @@ def register_discovery_tools(
                 method="otask_call",
                 endpoint="",
                 error=(
-                    f"Tool '{tool_name}' not found. "
-                    f"Use otask_tool_search to discover available tools."
+                    f"Tool '{tool_name}' is not exposed in the current profile. "
+                    f"To enable it: set OTASK_TOOL_INCLUDE={tool_name} or switch "
+                    f"OTASK_TOOL_PROFILE=full or OTASK_TOOL_PROFILE=core."
+                ),
+                exposed=False,
+                remediation=(
+                    f"Set OTASK_TOOL_INCLUDE={tool_name} or switch "
+                    f"OTASK_TOOL_PROFILE=full or OTASK_TOOL_PROFILE=core."
                 ),
             )
 

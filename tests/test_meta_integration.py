@@ -214,8 +214,10 @@ except Exception as e:
 
 try:
     result = server.otask_tool_schema(tool_name="nonexistent_tool_xyz")
-    assert result["ok"] is False
-    record("tool_schema_unknown", True, "Correctly rejects unknown tool")
+    assert result.get("exposed") is False
+    assert result.get("domain") is not None
+    assert "remediation" in result
+    record("tool_schema_unknown", True, "Returns basic info with exposed=false for unknown tool")
 except Exception as e:
     record("tool_schema_unknown", False, "", str(e))
 
@@ -250,8 +252,9 @@ except Exception as e:
 
 try:
     result = server.otask_schema_summary(tool_name="nonexistent_xyz")
-    assert result["ok"] is False
-    record("schema_summary_unknown", True, "Correctly rejects unknown tool")
+    assert result.get("exposed") is False
+    assert "remediation" in result
+    record("schema_summary_unknown", True, "Returns basic info with exposed=false for unknown tool")
 except Exception as e:
     record("schema_summary_unknown", False, "", str(e))
 
@@ -395,6 +398,73 @@ for tn in ("otask_help", "otask_tool_search", "otask_tool_schema",
         record(f"self_schema_{tn}", True, f"Summary: {result['summary'][:60]}...")
     except Exception as e:
         record(f"self_schema_{tn}", False, "", str(e))
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Test 8: Meta-profile honesty features (exposed field, remediation, profile warnings)
+# ═══════════════════════════════════════════════════════════════════════════════
+
+print("\n─── meta-profile new behavior tests ───")
+
+# Test N1: Exposed field in search results
+try:
+    result = server.otask_tool_search(query="otask_help")
+    tools = result["tools"]
+    assert len(tools) >= 1
+    for t in tools:
+        assert "exposed" in t, f"Missing 'exposed' in {t['name']}"
+    record("search_has_exposed_field", True, f"All {len(tools)} results have 'exposed' field")
+except Exception as e:
+    record("search_has_exposed_field", False, "", str(e))
+
+# Test N2: Schema for hidden (non-existent) tool gives remediation
+try:
+    result = server.otask_tool_schema(tool_name="otask_fake_hidden_create")
+    # In meta profile, this tool is not exposed/registered
+    assert result.get("exposed") is False, f"Expected exposed=False, got {result}"
+    assert "remediation" in result
+    assert "OTASK_TOOL_INCLUDE" in result["remediation"]
+    record("schema_hidden_remediation", True, "Returns remediation for hidden tool")
+except Exception as e:
+    record("schema_hidden_remediation", False, "", str(e))
+
+# Test N3: Summary for hidden (non-existent) tool gives remediation
+try:
+    result = server.otask_schema_summary(tool_name="otask_fake_hidden_list")
+    assert result.get("exposed") is False
+    assert "remediation" in result
+    record("summary_hidden_remediation", True, "Returns remediation for hidden tool")
+except Exception as e:
+    record("summary_hidden_remediation", False, "", str(e))
+
+# Test N4: otask_call gives actionable error for hidden (non-existent) tool
+try:
+    result = server.otask_call(tool_name="otask_fake_hidden_queue")
+    assert result.get("ok") is False
+    assert "not exposed" in str(result).lower() or "profile" in str(result).lower()
+    record("call_hidden_actionable", True, "Returns actionable error for hidden tool")
+except Exception as e:
+    record("call_hidden_actionable", False, "", str(e))
+
+# Test N5: otask_help has profile awareness
+try:
+    result = server.otask_help(topic="all")
+    assert "profile_warning" in result, "Missing profile_warning in 'all' response"
+    guide = result.get("guide", {})
+    # Check at least one topic has tools_status
+    found_status = any("tools_status" in topic_data for topic_data in guide.values())
+    assert found_status, "No tools_status in any topic"
+    record("help_profile_aware", True, "Help response includes profile_warning and tools_status")
+except Exception as e:
+    record("help_profile_aware", False, "", str(e))
+
+try:
+    result = server.otask_help(topic="tasks-overview")
+    assert "next_tool_callable" in result
+    assert "profile_warning" in result
+    record("help_next_tool_callable", True, "Single-topic help has next_tool_callable")
+except Exception as e:
+    record("help_next_tool_callable", False, "", str(e))
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

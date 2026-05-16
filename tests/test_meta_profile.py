@@ -617,7 +617,7 @@ def test_call_unknown_tool() -> None:
     result = server.otask_call(tool_name="nonexistent_tool_xyz", args={})
 
     assert result["ok"] is False
-    assert "not found" in result["error"].lower()
+    assert "not exposed" in result["error"].lower() or "not found" in result["error"].lower()
 
 
 def test_call_error_propagation() -> None:
