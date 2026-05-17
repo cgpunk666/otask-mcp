@@ -142,7 +142,7 @@ _CONSOLIDATED_REPLACED: frozenset[str] = frozenset({
     # crm
     "otask_crm_companies_list", "otask_crm_company_create",
     "otask_crm_contacts_list", "otask_crm_contact_create", "otask_crm_contact_update",
-    "otask_crm_deals_list", "otask_crm_deals_compact_list", "otask_crm_deal_get", "otask_crm_deal_create", "otask_crm_deal_update",
+    "otask_crm_deals_list", "otask_crm_deals_compact_list", "otask_crm_deal_get", "otask_crm_deal_create", "otask_crm_deal_update", "otask_crm_deal_delete",
     "otask_crm_funnels_list", "otask_crm_funnel_create", "otask_crm_funnel_update", "otask_crm_funnel_delete",
     "otask_crm_funnel_statuses_list", "otask_crm_funnel_status_create", "otask_crm_funnel_status_update", "otask_crm_funnel_status_delete",
 })

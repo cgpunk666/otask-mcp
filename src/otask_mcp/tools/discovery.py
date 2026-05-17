@@ -35,6 +35,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
         ],
         "example": "otask_task_patch(task_slug='my-task', performers=[123], merge=True)",
         "tips": [
+            "Use field 'performers' (array, not 'performer_id'). Accepts user_id integers from otask_member_resolve.",
             "Use otask_member_resolve to find user_id by name/email.",
             "performers is an array of user_id integers.",
             "With merge=True (default), other fields are preserved.",
@@ -52,6 +53,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "Create the child task first, then link with set_parent.",
             "set_parent accepts parent_slug or parent_id (resolves slug to id automatically).",
             "Use otask_task_tree to view the full subtask hierarchy.",
+            "To comment on tasks use otask_comment_add (not otask_task_comment_create).",
         ],
         "next_tool": "otask_task_create",
     },
@@ -136,7 +138,8 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
         ],
         "example": "otask_crm_deal_create(name='New Deal', funnel_id=1, status_id=1)",
         "tips": [
-            "Always specify both funnel_id and status_id together.",
+            "Create deals with funnel_id (from otask_crm_funnels_list). status_id is optional — oTask assigns default status if omitted.",
+            "otask_crm_deals_list requires funnel_id — use otask_crm_funnels_list first to get funnel_id.",
             "Use otask_crm_funnel_statuses_list to discover valid status_id values.",
         ],
         "next_tool": "otask_crm_funnels_list",
@@ -430,7 +433,7 @@ def register_discovery_tools(
     # ── otask_help ──────────────────────────────────────────────────────
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_help(topic: str) -> dict[str, Any]:
+    def otask_help(topic: str = "all") -> dict[str, Any]:
         """Get usage guidance for common oTask workflows.
 
         Returns a summary, relevant tool names, example call, tips, and
@@ -438,7 +441,9 @@ def register_discovery_tools(
 
         **Topics**: assign-performer, create-subtask, update-task, create-project,
         manage-priorities, payments, articles, crm-deal, boards, members,
-        tasks-overview, workspace-setup, all
+        tasks-overview, workspace-setup, all (default)
+
+        When called without a topic, returns the full guide for all topics.
         """
 
         normalized = topic.lower().strip().replace(" ", "-")
@@ -519,7 +524,11 @@ def register_discovery_tools(
         action: str | None = None,
         read_only: bool | None = None,
     ) -> dict[str, Any]:
-        """Search the exposed tool inventory.
+        """Search the full oTask tool inventory.
+
+        Searches the complete tool registry (including tools hidden by the
+        current profile). Each result includes an ``exposed`` flag indicating
+        whether the tool is directly callable through the current profile.
 
         Returns matching tool names with relevance scores, descriptions,
         domain tags, related tools, and inferred example arguments.
@@ -534,8 +543,19 @@ def register_discovery_tools(
         q = (query or "").strip().casefold()
         results: list[dict[str, Any]] = []
 
-        for tool_name in sorted(_tools.keys()):
-            tool_obj = _tools[tool_name]
+        # ── Resolve search registry (exposed vs full) ──────────────────
+        try:
+            from ..server import _FULL_TOOL_REGISTRY
+        except ImportError:
+            _FULL_TOOL_REGISTRY = {}
+
+        if _FULL_TOOL_REGISTRY:
+            search_tools = dict(_FULL_TOOL_REGISTRY)
+        else:
+            search_tools = dict(_tools)
+
+        for tool_name in sorted(search_tools.keys()):
+            tool_obj = search_tools[tool_name]
             tool_domain = classify_domain(tool_name)
             tool_action = classify_operation(tool_name)
             tool_tag = domain_tag(tool_name)
@@ -566,7 +586,7 @@ def register_discovery_tools(
             relevance = _compute_relevance(query, tool_name, description)
 
             # Find related tools
-            related = _find_related_tools(tool_name, tool_domain, _tools)
+            related = _find_related_tools(tool_name, tool_domain, search_tools)
 
             # Infer example args from schema
             example_args = _infer_example_args(tool_obj)
@@ -581,7 +601,7 @@ def register_discovery_tools(
                 "relevance_kind": relevance["kind"],
                 "related_tools": related,
                 "example_args": example_args,
-                "exposed": True,
+                "exposed": tool_name in _tools,
             })
 
         # Sort by relevance score descending
@@ -702,7 +722,11 @@ def register_discovery_tools(
     # ── otask_call ─────────────────────────────────────────────────────
 
     @mcp_server.tool(annotations=_ann())
-    def otask_call(tool_name: str, args: dict[str, Any] | None = None) -> dict[str, Any]:
+    def otask_call(
+        tool_name: str,
+        args: dict[str, Any] | None = None,
+        allow_dangerous: bool = False,
+    ) -> dict[str, Any]:
         """Call any oTask tool by name with JSON arguments.
 
         Uses a strict allow-list that excludes ``otask_raw_request``
@@ -712,6 +736,11 @@ def register_discovery_tools(
         In restricted profiles (meta, core), hidden tools are invoked
         transparently via the full registry — agents can use the full API
         without loading 170+ tool schemas into context.
+
+        Set ``allow_dangerous=True`` to permit tools ending with
+        ``_delete``, ``_destroy``, ``_remove``, or ``_archive``
+        (``otask_raw_request`` and tools marked destructiveHint are
+        still blocked).
 
         Use ``otask_schema_summary(tool_name)`` first for a quick overview,
         or ``otask_tool_schema(tool_name)`` for the full parameter schema.
@@ -727,7 +756,7 @@ def register_discovery_tools(
                 error="otask_call cannot invoke otask_raw_request — it is permanently blocked.",
             )
 
-        if tool_name.endswith(_DANGEROUS_SUFFIXES):
+        if not allow_dangerous and tool_name.endswith(_DANGEROUS_SUFFIXES):
             return _validation_error(
                 method="otask_call",
                 endpoint="",

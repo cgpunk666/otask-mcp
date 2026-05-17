@@ -361,7 +361,8 @@ if created_slug:
     try:
         result = server.otask_call(
             tool_name="otask_project_delete",
-            args={"project_slug": created_slug, "ws_slug": WS_SLUG}
+            args={"project_slug": created_slug, "ws_slug": WS_SLUG},
+            allow_dangerous=True,
         )
         record("call_delete_project", True,
                f"Deleted project '{created_slug}' (result ok={result.get('ok')})")
@@ -375,7 +376,8 @@ if created_slug:
     try:
         result = server.otask_call(
             tool_name="otask_project_delete",
-            args={"project_slug": created_slug, "ws_slug": WS_SLUG}
+            args={"project_slug": created_slug, "ws_slug": WS_SLUG},
+            allow_dangerous=True,
         )
         record("call_delete_project_retry", True,
                f"Retry delete: ok={result.get('ok')}")

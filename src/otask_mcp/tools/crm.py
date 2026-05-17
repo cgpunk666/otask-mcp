@@ -585,6 +585,29 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
+    def otask_crm_deal_delete(
+        deal_slug: str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Delete a CRM deal permanently.
+
+        WARNING: This is a destructive operation. There is no undo.
+        """
+        method = "DELETE"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals/{deal_slug}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=deal_slug)
+
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
     # ------------------------------------------------------------------
     # CRM Funnels CRUD
     # ------------------------------------------------------------------

@@ -193,7 +193,12 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
     def otask_workspace_statistics(
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Get workspace statistics."""
+        """Get workspace statistics.
+
+        Returns aggregated workspace stats (tasks, members, projects, etc.).
+        May return 403 for non-admin users — requires owner/admin role.
+        If 403, try otask_workspace_overview for an accessible summary.
+        """
 
         method = "GET"
         config = _config_factory()
