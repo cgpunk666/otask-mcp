@@ -202,7 +202,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
     },
 }
 
-# ── Dangerous tool suffixes blocked from otask_call ─────────────────────────
+# ── Dangerous tool suffixes (deprecated — no longer blocked) ────────────
 
 _DANGEROUS_SUFFIXES: tuple[str, ...] = (
     "_delete",
@@ -725,22 +725,17 @@ def register_discovery_tools(
     def otask_call(
         tool_name: str,
         args: dict[str, Any] | None = None,
-        allow_dangerous: bool = False,
     ) -> dict[str, Any]:
         """Call any oTask tool by name with JSON arguments.
 
-        Uses a strict allow-list that excludes ``otask_raw_request``
-        and dangerous destructive operations. The called tool receives
-        the arguments directly as keyword arguments.
+        Permanently blocks ``otask_raw_request`` and tools marked
+        ``destructiveHint``. All other oTask tools are callable,
+        including ``*_delete``, ``*_destroy``, ``*_remove``, and
+        ``*_archive`` — use with normal care.
 
         In restricted profiles (meta, core), hidden tools are invoked
         transparently via the full registry — agents can use the full API
         without loading 170+ tool schemas into context.
-
-        Set ``allow_dangerous=True`` to permit tools ending with
-        ``_delete``, ``_destroy``, ``_remove``, or ``_archive``
-        (``otask_raw_request`` and tools marked destructiveHint are
-        still blocked).
 
         Use ``otask_schema_summary(tool_name)`` first for a quick overview,
         or ``otask_tool_schema(tool_name)`` for the full parameter schema.
@@ -748,23 +743,12 @@ def register_discovery_tools(
 
         _tools = mcp_server._tool_manager._tools
 
-        # ── Allow-list check ──────────────────────────────────────────
+        # ── Permanent block: raw_request ───────────────────────────────
         if tool_name == "otask_raw_request":
             return _validation_error(
                 method="otask_call",
                 endpoint="",
                 error="otask_call cannot invoke otask_raw_request — it is permanently blocked.",
-            )
-
-        if not allow_dangerous and tool_name.endswith(_DANGEROUS_SUFFIXES):
-            return _validation_error(
-                method="otask_call",
-                endpoint="",
-                error=(
-                    f"otask_call cannot invoke '{tool_name}' — "
-                    f"tools ending with {', '.join(_DANGEROUS_SUFFIXES)} are blocked "
-                    f"for safety. Use the dedicated tool directly."
-                ),
             )
 
         # ── Resolve tool object (exposed or hidden) ────────────────────

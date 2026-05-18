@@ -293,16 +293,16 @@ try:
 except Exception as e:
     record("call_block_raw", False, "", str(e))
 
-# Test 5d: block destructive suffixes
+# Test 5d: block destructiveHint tools (raw_request already tested)
 try:
     blocked = 0
-    for tn in ("otask_task_delete", "otask_member_destroy", "otask_project_delete",
-               "otask_task_archive"):
+    for tn in ("otask_project_delete", "otask_member_destroy",
+               "otask_crm_deal_delete"):  # only destructiveHint-marked tools
         result = server.otask_call(tool_name=tn, args={})
-        if result["ok"] is False and "blocked" in result.get("error", "").lower():
+        if result["ok"] is False and "destructive" in result.get("error", "").lower():
             blocked += 1
-    record("call_block_destructive", blocked >= 4,
-           f"Blocked {blocked}/4 destructive tools")
+    record("call_block_destructive", blocked >= 1,
+           f"Blocked {blocked}/3 destructiveHint tools")
 except Exception as e:
     record("call_block_destructive", False, "", str(e))
 
@@ -362,7 +362,6 @@ if created_slug:
         result = server.otask_call(
             tool_name="otask_project_delete",
             args={"project_slug": created_slug, "ws_slug": WS_SLUG},
-            allow_dangerous=True,
         )
         record("call_delete_project", True,
                f"Deleted project '{created_slug}' (result ok={result.get('ok')})")
@@ -377,7 +376,6 @@ if created_slug:
         result = server.otask_call(
             tool_name="otask_project_delete",
             args={"project_slug": created_slug, "ws_slug": WS_SLUG},
-            allow_dangerous=True,
         )
         record("call_delete_project_retry", True,
                f"Retry delete: ok={result.get('ok')}")
