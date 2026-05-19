@@ -21,6 +21,37 @@ from ..tool_inventory import (
     classify_operation,
     domain_tag,
 )
+from .compact_output import compact_api_response
+
+# ── Schema cache (in-memory, survives across calls within same process) ──────
+_SCHEMA_CACHE: dict[str, dict[str, Any]] = {}
+_SCHEMA_CACHE_MAXSIZE = 200
+
+# ── Search auto-expand: domain synonyms for 0-result recovery ────────────────
+_SEARCH_SYNONYMS: dict[str, list[str]] = {
+    "tasks": ["projects", "boards"],
+    "projects": ["tasks", "boards"],
+    "crm": ["clients", "contacts"],
+    "members": ["accounts", "users"],
+    "finance": ["payments", "budget"],
+    "clients": ["crm", "companies"],
+    "storage": ["files", "documents"],
+    "articles": ["wiki", "knowledge"],
+    # Russian → English fallbacks
+    "задачи": ["tasks"],
+    "проекты": ["projects"],
+    "клиенты": ["crm", "clients"],
+    "сотрудники": ["members"],
+    "финансы": ["finance"],
+    "платежи": ["finance", "payments"],
+    "сделки": ["crm", "deals"],
+    "контакты": ["crm", "contacts"],
+    "файлы": ["storage"],
+    "доски": ["boards"],
+    "отчёты": ["reports"],
+    "статьи": ["articles"],
+    "склад": ["storage"],
+}
 
 # ── Help topics ──────────────────────────────────────────────────────────────
 
@@ -535,87 +566,122 @@ def register_discovery_tools(
         Filters: ``domain`` (tasks/crm/projects/members/finance/etc.),
         ``action`` (read/write), ``read_only`` (True = only read tools).
 
+        Auto-expands: when 0 results, tries synonyms (e.g. Russian→English,
+        domain cross-references) and retries. Returned ``auto_expanded``
+        field indicates if synonyms were used.
+
         Use this to discover what oTask operations are available before
         calling them with ``otask_tool_schema`` and ``otask_call``.
         """
 
-        _tools = mcp_server._tool_manager._tools
-        q = (query or "").strip().casefold()
-        results: list[dict[str, Any]] = []
+        def _run_search(
+            q: str | None,
+            dom: str | None,
+            act: str | None,
+            ro: bool | None,
+        ) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
+            _tools = mcp_server._tool_manager._tools
+            q_norm = (q or "").strip().casefold()
+            results: list[dict[str, Any]] = []
 
-        # ── Resolve search registry (exposed vs full) ──────────────────
-        try:
-            from ..server import _FULL_TOOL_REGISTRY
-        except ImportError:
-            _FULL_TOOL_REGISTRY = {}
+            try:
+                from ..server import _FULL_TOOL_REGISTRY  # noqa: F811
+            except ImportError:
+                _FULL_TOOL_REGISTRY = {}
 
-        if _FULL_TOOL_REGISTRY:
-            search_tools = dict(_FULL_TOOL_REGISTRY)
-        else:
-            search_tools = dict(_tools)
+            if _FULL_TOOL_REGISTRY:
+                search_tools = dict(_FULL_TOOL_REGISTRY)
+            else:
+                search_tools = dict(_tools)
 
-        for tool_name in sorted(search_tools.keys()):
-            tool_obj = search_tools[tool_name]
-            tool_domain = classify_domain(tool_name)
-            tool_action = classify_operation(tool_name)
-            tool_tag = domain_tag(tool_name)
-            description = (tool_obj.description or "").strip()
+            for tool_name in sorted(search_tools.keys()):
+                tool_obj = search_tools[tool_name]
+                tool_domain = classify_domain(tool_name)
+                tool_action = classify_operation(tool_name)
+                tool_tag = domain_tag(tool_name)
+                description = (tool_obj.description or "").strip()
 
-            # Strip domain tag prefix from description for cleaner output
-            if description.startswith("[") and "] " in description:
-                bracket_end = description.index("] ")
-                description = description[bracket_end + 2:]
+                if description.startswith("[") and "] " in description:
+                    bracket_end = description.index("] ")
+                    description = description[bracket_end + 2:]
 
-            # Apply domain filter
-            if domain and tool_domain != domain:
-                continue
+                if dom and tool_domain != dom:
+                    continue
+                if act and tool_action != act:
+                    continue
+                if ro and tool_action != "read":
+                    continue
+                if q_norm and not _matches_query_tokens(q_norm, tool_name, description):
+                    continue
 
-            # Apply action filter (read/write)
-            if action and tool_action != action:
-                continue
+                relevance = _compute_relevance(query, tool_name, description)
+                related = _find_related_tools(tool_name, tool_domain, search_tools)
+                example_args = _infer_example_args(tool_obj)
 
-            # Apply read_only filter
-            if read_only and tool_action != "read":
-                continue
+                results.append({
+                    "name": tool_name,
+                    "description": description,
+                    "domain": tool_domain,
+                    "action": tool_action,
+                    "tag": tool_tag,
+                    "relevance_score": relevance["score"],
+                    "relevance_kind": relevance["kind"],
+                    "related_tools": related,
+                    "example_args": example_args,
+                    "exposed": tool_name in _tools,
+                })
 
-            # Text search across name + description (tokenized multi-word query)
-            if q and not _matches_query_tokens(q, tool_name, description):
-                continue
+            results.sort(key=lambda r: r["relevance_score"], reverse=True)
+            filters = {"domain": dom, "action": act, "read_only": ro}
+            return results, filters, search_tools
 
-            # Compute relevance score
-            relevance = _compute_relevance(query, tool_name, description)
+        results, filters, _ = _run_search(query, domain, action, read_only)
 
-            # Find related tools
-            related = _find_related_tools(tool_name, tool_domain, search_tools)
+        # ── Auto-expand: 0 results → try synonyms ──────────────────────
+        auto_expanded: list[str] = []
+        if not results:
+            # Try domain synonyms
+            if domain and domain in _SEARCH_SYNONYMS:
+                for synonym_domain in _SEARCH_SYNONYMS[domain]:
+                    syn_results, _, _ = _run_search(query, synonym_domain, action, read_only)
+                    if syn_results:
+                        auto_expanded.append(f"domain: {domain} → {synonym_domain}")
+                        results.extend(syn_results)
+                        break  # First synonym domain with results wins
 
-            # Infer example args from schema
-            example_args = _infer_example_args(tool_obj)
+            # Try query synonyms (Russian → English)
+            if not results:
+                query_tokens = _tokenize_query(query or "")
+                query_norm = (query or "").strip().casefold()
+                # Map known Russian words in query to English synonyms
+                for ru_word, en_domains in _SEARCH_SYNONYMS.items():
+                    if ru_word in query_norm or ru_word in query_tokens:
+                        for en_domain in en_domains:
+                            syn_results, _, _ = _run_search(query, en_domain, action, read_only)
+                            if syn_results:
+                                auto_expanded.append(f"query synonym: {ru_word} → domain {en_domain}")
+                                results.extend(syn_results)
+                                break
+                        if results:
+                            break
 
-            results.append({
-                "name": tool_name,
-                "description": description,
-                "domain": tool_domain,
-                "action": tool_action,
-                "tag": tool_tag,
-                "relevance_score": relevance["score"],
-                "relevance_kind": relevance["kind"],
-                "related_tools": related,
-                "example_args": example_args,
-                "exposed": tool_name in _tools,
-            })
-
-        # Sort by relevance score descending
-        results.sort(key=lambda r: r["relevance_score"], reverse=True)
+            # Deduplicate by tool name
+            if auto_expanded:
+                seen: set[str] = set()
+                deduped: list[dict[str, Any]] = []
+                for r in results:
+                    if r["name"] not in seen:
+                        seen.add(r["name"])
+                        deduped.append(r)
+                results = deduped
+                results.sort(key=lambda r: r["relevance_score"], reverse=True)
 
         return {
             "query": query,
-            "filters": {
-                "domain": domain,
-                "action": action,
-                "read_only": read_only,
-            },
+            "filters": filters,
             "count": len(results),
             "tools": results,
+            "auto_expanded": auto_expanded if auto_expanded else None,
         }
 
     # ── otask_tool_schema ───────────────────────────────────────────────
@@ -626,37 +692,49 @@ def register_discovery_tools(
 
         Returns the JSON Schema of the tool's parameters, including
         field names, types, defaults, and whether each field is required.
+
+        Results are cached for the lifetime of the server process.
         """
+
+        # ── Cache lookup ───────────────────────────────────────────────
+        cache_key = f"schema:{tool_name}"
+        if cache_key in _SCHEMA_CACHE:
+            return dict(_SCHEMA_CACHE[cache_key])  # return a copy
 
         _tools = mcp_server._tool_manager._tools
 
         if tool_name not in _tools:
             domain = classify_domain(tool_name)
             action = classify_operation(tool_name)
-            return {
-                "ok": True,
-                "exposed": False,
-                "tool_name": tool_name,
-                "domain": domain,
-                "action": action,
-                "remediation": (
-                    f"This tool is hidden by the current profile. "
+            return _validation_error(
+                method="otask_tool_schema",
+                endpoint="",
+                error=f"Tool '{tool_name}' not found or hidden by current profile.",
+                domain=domain,
+                action=action,
+                remediation=(
                     f"Set OTASK_TOOL_INCLUDE={tool_name} or switch to "
                     f"profile=full/core."
                 ),
-            }
+            )
 
         tool_obj = _tools[tool_name]
         tool_domain = classify_domain(tool_name)
         tool_action = classify_operation(tool_name)
 
-        return {
+        result = {
             "tool_name": tool_name,
             "description": (tool_obj.description or "").strip(),
             "domain": tool_domain,
             "action": tool_action,
             "parameters": tool_obj.parameters,
         }
+
+        # ── Cache write ────────────────────────────────────────────────
+        if len(_SCHEMA_CACHE) < _SCHEMA_CACHE_MAXSIZE:
+            _SCHEMA_CACHE[cache_key] = result
+
+        return result
 
     # ── otask_schema_summary ────────────────────────────────────────────
 
@@ -668,25 +746,31 @@ def register_discovery_tools(
         returns Y" — more compact than the full JSON schema from
         ``otask_tool_schema``. Use this for quick understanding of a tool
         before requesting the full parameter schema.
+
+        Results are cached for the lifetime of the server process.
         """
+
+        # ── Cache lookup ───────────────────────────────────────────────
+        cache_key = f"summary:{tool_name}"
+        if cache_key in _SCHEMA_CACHE:
+            return dict(_SCHEMA_CACHE[cache_key])  # return a copy
 
         _tools = mcp_server._tool_manager._tools
 
         if tool_name not in _tools:
             domain = classify_domain(tool_name)
             action = classify_operation(tool_name)
-            return {
-                "ok": True,
-                "exposed": False,
-                "tool_name": tool_name,
-                "domain": domain,
-                "action": action,
-                "remediation": (
-                    f"This tool is hidden by the current profile. "
+            return _validation_error(
+                method="otask_schema_summary",
+                endpoint="",
+                error=f"Tool '{tool_name}' not found or hidden by current profile.",
+                domain=domain,
+                action=action,
+                remediation=(
                     f"Set OTASK_TOOL_INCLUDE={tool_name} or switch to "
                     f"profile=full/core."
                 ),
-            }
+            )
 
         tool_obj = _tools[tool_name]
         tool_domain = classify_domain(tool_name)
@@ -709,7 +793,7 @@ def register_discovery_tools(
                     else:
                         optional_params.append(pname)
 
-        return {
+        result = {
             "tool_name": tool_name,
             "domain": tool_domain,
             "action": tool_action,
@@ -719,12 +803,19 @@ def register_discovery_tools(
             "example_args": _infer_example_args(tool_obj),
         }
 
+        # ── Cache write ────────────────────────────────────────────────
+        if len(_SCHEMA_CACHE) < _SCHEMA_CACHE_MAXSIZE:
+            _SCHEMA_CACHE[cache_key] = result
+
+        return result
+
     # ── otask_call ─────────────────────────────────────────────────────
 
     @mcp_server.tool(annotations=_ann())
     def otask_call(
         tool_name: str,
         args: dict[str, Any] | None = None,
+        compact: bool = True,
     ) -> dict[str, Any]:
         """Call any oTask tool by name with JSON arguments.
 
@@ -736,6 +827,10 @@ def register_discovery_tools(
         In restricted profiles (meta, core), hidden tools are invoked
         transparently via the full registry — agents can use the full API
         without loading 170+ tool schemas into context.
+
+        ``compact`` (default True): strips verbose oTask metadata (columns,
+        filters, deal_ids, automations) and compacts nested objects to
+        ``{id, name}`` for cleaner, shorter responses.
 
         Use ``otask_schema_summary(tool_name)`` first for a quick overview,
         or ``otask_tool_schema(tool_name)`` for the full parameter schema.
@@ -782,7 +877,7 @@ def register_discovery_tools(
                     endpoint="",
                     error=(
                         f"otask_call cannot invoke '{tool_name}' — "
-                        f"it is marked as destructive. Use the dedicated tool directly."
+                        f"it is marked as destructive (blocked). Use the dedicated tool directly."
                     ),
                 )
 
@@ -797,12 +892,87 @@ def register_discovery_tools(
                 result["_called_via"] = "otask_call"
                 result["_called_tool"] = tool_name
 
+                # ── Compact the response ────────────────────────────────
+                if compact:
+                    data = result.get("data")
+                    if data is not None:
+                        result["data"] = compact_api_response(data)
+
             return result
         except Exception as exc:
             return _make_error(
                 f"otask_call failed for '{tool_name}': {exc}",
                 detail={"tool_name": tool_name, "args": args, "error_type": type(exc).__name__},
             )
+
+    # ── otask_call_batch ───────────────────────────────────────────────
+
+    @mcp_server.tool(annotations=_ann())
+    def otask_call_batch(
+        calls: list[dict[str, Any]],
+        compact: bool = True,
+    ) -> dict[str, Any]:
+        """Call multiple oTask tools in a single round-trip.
+
+        Accepts a list of ``{tool_name, args}`` dicts. Each call is
+        independent — a failure in one does not stop others. Returns
+        ``{results: [{tool_name, ok, result}], count, errors}``.
+
+        Saves N-1 MCP round-trips vs calling ``otask_call`` N times.
+        Ideal for dashboard-style data gathering (list tasks + members +
+        projects) and multi-step operations where every result is needed.
+
+        ``compact`` (default True): same as ``otask_call`` — strips
+        verbose metadata from each result.
+        """
+
+        if not isinstance(calls, list):
+            return _validation_error(
+                method="otask_call_batch",
+                endpoint="",
+                error="calls must be a list of {tool_name, args} dicts",
+            )
+
+        results: list[dict[str, Any]] = []
+        errors: int = 0
+
+        for i, call in enumerate(calls):
+            if not isinstance(call, dict):
+                results.append({
+                    "tool_name": f"<invalid call #{i}>",
+                    "ok": False,
+                    "result": {"error": "Each call must be a dict with 'tool_name' and optional 'args'"},
+                })
+                errors += 1
+                continue
+
+            tool = call.get("tool_name", "")
+            cargs = call.get("args")
+
+            # Reuse the otask_call function defined above
+            try:
+                r = otask_call(tool_name=tool, args=cargs, compact=compact)
+                ok = r.get("ok", True)
+                if not ok:
+                    errors += 1
+                results.append({
+                    "tool_name": tool,
+                    "ok": ok,
+                    "result": r,
+                })
+            except Exception as exc:
+                errors += 1
+                results.append({
+                    "tool_name": tool,
+                    "ok": False,
+                    "result": {"error": f"otask_call_batch exception: {exc}"},
+                })
+
+        return {
+            "count": len(results),
+            "errors": errors,
+            "results": results,
+        }
 
     # ── Export ────────────────────────────────────────────────────────
 
@@ -816,6 +986,7 @@ def register_discovery_tools(
             "otask_tool_schema",
             "otask_schema_summary",
             "otask_call",
+            "otask_call_batch",
         )
     }
     return exported

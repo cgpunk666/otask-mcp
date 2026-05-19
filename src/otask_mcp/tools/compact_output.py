@@ -267,3 +267,91 @@ def _resolve_group_label(value: Any) -> str:
             return str(name)
         return "unknown"
     return str(value)
+
+
+# ── Response compaction: strip verbose oTask metadata ──────────────────────
+
+# Top-level keys in oTask API responses that agents never need
+_STRIP_TOP_KEYS: frozenset[str] = frozenset({
+    "columns", "filters", "sorts", "groupings",
+    "deal_ids", "contact_ids", "company_ids",
+    "automations", "automation_rules", "triggers",
+    "custom_fields_schema", "field_configurations",
+    "permissions", "access_control",
+    "template_id", "template_data",
+})
+
+# Keys inside items that are verbose nested objects — compact to {id, name}
+_COMPACT_REF_KEYS: frozenset[str] = frozenset({
+    "status", "column", "board_column", "task_column",
+    "kanban_column", "column_value", "column_name", "status_column",
+    "project", "priority", "assignee", "creator", "owner",
+    "funnel", "funnel_status", "stage", "pipeline",
+    "company", "contact", "deal", "lead",
+    "category", "type", "tag", "label",
+    "workspace", "team", "department",
+    "performer", "performers",
+})
+
+
+def _compact_nested(value: Any) -> Any:
+    """Compact a single nested object to {id, name} if it's a dict with those keys.
+
+    Recurses into lists. Passes through scalars and unknown dicts unchanged.
+    """
+    if value is None:
+        return None
+    if isinstance(value, list):
+        return [_compact_nested(v) for v in value]
+    if isinstance(value, dict):
+        obj_id = value.get("id")
+        obj_name = value.get("name") or value.get("title") or value.get("slug") or value.get("full_name")
+        if obj_id is not None or obj_name:
+            compact: dict[str, Any] = {}
+            if obj_id is not None:
+                compact["id"] = obj_id
+            if obj_name:
+                compact["name"] = obj_name
+            return compact
+        # Unknown dict — compact its values recursively
+        return {k: _compact_nested(v) for k, v in value.items()}
+    return value
+
+
+def compact_api_response(data: Any, *, depth: int = 0) -> Any:
+    """Strip verbose oTask metadata from an API response.
+
+    - Removes top-level keys like ``columns``, ``filters``, ``deal_ids``, ``automations``
+    - Compacts nested objects (status, project, performer, etc.) to ``{id, name}``
+    - Preserves ``items``, ``id``, ``slug``, ``name``, ``title``, scalar fields
+    - Recurses into lists and nested dicts
+
+    Returns the compacted data (new object — does not mutate input).
+    """
+    if depth > 10:
+        return data  # safety limit
+
+    if isinstance(data, list):
+        return [compact_api_response(item, depth=depth + 1) for item in data]
+
+    if not isinstance(data, dict):
+        return data
+
+    result: dict[str, Any] = {}
+    for key, value in data.items():
+        # Skip verbose metadata keys
+        if key in _STRIP_TOP_KEYS:
+            continue
+
+        # Compact known nested reference keys
+        if key in _COMPACT_REF_KEYS:
+            result[key] = _compact_nested(value)
+            continue
+
+        # Recurse into nested structures
+        if isinstance(value, (dict, list)):
+            result[key] = compact_api_response(value, depth=depth + 1)
+        else:
+            result[key] = value
+
+    return result
