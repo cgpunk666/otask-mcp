@@ -101,7 +101,7 @@ def apply_compact_output(
             group_by=summary_group_by,
         )
     else:
-        new_data = data  # unreachable
+        new_data = data  # type: ignore[assignment]  # unreachable
 
     result = dict(result)
     result["data"] = new_data
