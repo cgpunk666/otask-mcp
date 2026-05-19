@@ -18,7 +18,6 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from otask_mcp import server
-from otask_mcp.config import OtaskConfig
 
 # ── Test configuration ──────────────────────────────────────────────────────
 

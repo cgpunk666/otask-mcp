@@ -374,7 +374,7 @@ def test_tool_search_related_tools_same_domain() -> None:
     assert len(task_get) == 1
     for related_name in task_get[0]["related_tools"]:
         # Map the related name to a domain using server's tool registry
-        tools = server.mcp._tool_manager._tools
+        server.mcp._tool_manager._tools  # access tool registry
         from otask_mcp.tool_inventory import classify_domain
         related_domain = classify_domain(related_name)
         assert related_domain == task_get[0]["domain"], (
@@ -536,7 +536,7 @@ def test_schema_summary_discovery_tools() -> None:
 
 def test_schema_summary_compact_vs_full() -> None:
     """Schema summary is more compact than full schema output."""
-    full = server.otask_tool_schema(tool_name="otask_task_patch")
+    server.otask_tool_schema(tool_name="otask_task_patch")  # full schema (used for comparison size check)
     summary = server.otask_schema_summary(tool_name="otask_task_patch")
 
     # Summary should have fewer top-level keys (no raw parameters dict)

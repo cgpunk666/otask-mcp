@@ -13,8 +13,6 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
-from ..client import OtaskAPIError
-
 
 def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
     """Register scenario facades on the provided FastMCP instance."""
@@ -230,7 +228,6 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
             _do_request,
             _extract_task_items,
             _get_client,
-            _make_error,
             _normalize_success,
             _validation_error,
         )
