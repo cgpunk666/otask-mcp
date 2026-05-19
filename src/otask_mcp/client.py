@@ -1,0 +1,258 @@
+"""HTTP client for the oTask API with lazy bearer authentication."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import httpx
+
+from .config import OtaskConfig
+
+
+class OtaskAPIError(Exception):
+    """Normalized oTask API error safe to return from MCP tools."""
+
+    def __init__(
+        self,
+        *,
+        status_code: int | None,
+        method: str,
+        path: str,
+        body: Any = None,
+        message: str | None = None,
+    ) -> None:
+        self.status_code = status_code
+        self.method = method.upper()
+        self.path = path
+        self.body = _summarize_body(body)
+        self.message = message or "oTask API request failed"
+        super().__init__(self.message)
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable representation of the error."""
+
+        return {
+            "ok": False,
+            "error": self.message,
+            "status_code": self.status_code,
+            "method": self.method,
+            "path": self.path,
+            "body": self.body,
+        }
+
+
+_SENSITIVE_BODY_KEYS = {
+    "access_token",
+    "api_key",
+    "authorization",
+    "bearer",
+    "key",
+    "password",
+    "refresh_token",
+    "secret",
+    "token",
+}
+
+
+def _summarize_body(body: Any) -> Any:
+    """Keep response body summaries JSON-serializable, bounded, and redacted."""
+
+    if body is None:
+        return None
+    if isinstance(body, (str, int, float, bool)):
+        text = str(body)
+        return text if len(text) <= 500 else text[:497] + "..."
+    if isinstance(body, list):
+        return [_summarize_body(item) for item in body[:20]]
+    if isinstance(body, dict):
+        summarized: dict[str, Any] = {}
+        for key, value in list(body.items())[:50]:
+            key_text = str(key)
+            if key_text.lower() in _SENSITIVE_BODY_KEYS:
+                summarized[key_text] = "[REDACTED]"
+            else:
+                summarized[key_text] = _summarize_body(value)
+        return summarized
+    return str(body)
+
+
+def _response_body(response: httpx.Response) -> Any:
+    if not response.content:
+        return None
+    try:
+        return response.json()
+    except ValueError:
+        return response.text
+
+
+class OtaskClient:
+    """Small synchronous oTask API client.
+
+    The bearer token is cached in memory only. If a request receives 401, the
+    token is cleared, the client logs in again once, and the original request is
+    retried.
+    """
+
+    def __init__(
+        self,
+        config: OtaskConfig | None = None,
+        *,
+        http_client: httpx.Client | None = None,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        self.config = config or OtaskConfig.from_env()
+        self._token: str | None = None
+        self._refresh_token: str | None = None
+        self._owns_client = http_client is None
+        self._client = http_client or httpx.Client(
+            base_url=self.config.base_url,
+            timeout=self.config.timeout,
+            transport=transport,
+        )
+
+    @property
+    def token(self) -> str | None:
+        """Current in-memory bearer token, primarily for tests/status checks."""
+
+        return self._token
+
+    def close(self) -> None:
+        """Close the underlying HTTP client if this instance created it."""
+
+        if self._owns_client:
+            self._client.close()
+
+    def __enter__(self) -> "OtaskClient":
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.close()
+
+    def login(self) -> dict[str, Any]:
+        """Authenticate with oTask and store the bearer token in memory."""
+
+        if not self.config.user or not self.config.password:
+            raise OtaskAPIError(
+                status_code=None,
+                method="POST",
+                path="/api/v1/auth/login",
+                message="OTASK_USER and OTASK_PASSWORD are required for authenticated requests",
+            )
+
+        path = "/api/v1/auth/login"
+        try:
+            response = self._client.post(
+                path,
+                json={"email": self.config.user, "password": self.config.password},
+            )
+        except httpx.HTTPError as exc:
+            raise OtaskAPIError(
+                status_code=None,
+                method="POST",
+                path=path,
+                message=str(exc),
+            ) from exc
+
+        body = _response_body(response)
+        if response.status_code >= 400:
+            raise OtaskAPIError(
+                status_code=response.status_code,
+                method="POST",
+                path=path,
+                body=body,
+            )
+        if not isinstance(body, dict):
+            raise OtaskAPIError(
+                status_code=response.status_code,
+                method="POST",
+                path=path,
+                body=body,
+                message="oTask login response was not a JSON object",
+            )
+
+        token = body.get("token") or body.get("access_token")
+        if not isinstance(token, str) or not token:
+            raise OtaskAPIError(
+                status_code=response.status_code,
+                method="POST",
+                path=path,
+                body=body,
+                message="oTask login response did not include a token",
+            )
+
+        self._token = token
+        refresh_token = body.get("refresh_token")
+        self._refresh_token = refresh_token if isinstance(refresh_token, str) else None
+        return body
+
+    def request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, Any] | None = None,
+        json: Any = None,
+        files: Any = None,
+        auth: bool = True,
+    ) -> Any:
+        """Send an oTask API request and return a JSON-serializable result."""
+
+        return self._request(method, path, params=params, json=json, files=files, auth=auth, retried=False)
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, Any] | None,
+        json: Any,
+        files: Any,
+        auth: bool,
+        retried: bool,
+    ) -> Any:
+        method_upper = method.upper()
+        headers: dict[str, str] = {}
+        if auth:
+            if not self._token:
+                self.login()
+            headers["Authorization"] = f"Bearer {self._token}"
+
+        try:
+            response = self._client.request(
+                method_upper,
+                path,
+                params=params,
+                json=json,
+                files=files,
+                headers=headers,
+            )
+        except httpx.HTTPError as exc:
+            raise OtaskAPIError(
+                status_code=None,
+                method=method_upper,
+                path=path,
+                message=str(exc),
+            ) from exc
+
+        body = _response_body(response)
+        if auth and response.status_code == 401 and not retried:
+            self._token = None
+            self.login()
+            return self._request(
+                method_upper,
+                path,
+                params=params,
+                json=json,
+                files=files,
+                auth=auth,
+                retried=True,
+            )
+
+        if response.status_code >= 400:
+            raise OtaskAPIError(
+                status_code=response.status_code,
+                method=method_upper,
+                path=path,
+                body=body,
+            )
+        return body

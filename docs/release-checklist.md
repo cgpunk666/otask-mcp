@@ -1,0 +1,52 @@
+# Release checklist (private GitHub ready)
+
+## Repo hygiene
+
+- [ ] No secrets in tracked files (`.env`, logs, screenshots, etc.)
+- [ ] `.env.example` exists and has placeholders only
+- [ ] `README.md` includes install, env setup, smoke check, troubleshooting, security notes
+- [ ] `docs/quickstart.md` updated
+- [ ] `docs/client-config-examples.md` updated
+- [ ] `docs/troubleshooting.md` updated
+
+## Quality gates
+
+- [ ] `python -m pytest -q` passes locally
+- [ ] Smoke check tested in missing-credential mode
+- [ ] Package install tested: `python -m pip install -e .`
+
+## Security gates
+
+- [ ] `OTASK_ENABLE_RAW_REQUEST` remains disabled by default in all examples
+- [ ] Raw request guard behavior covered by tests
+- [ ] Error redaction tests pass
+
+## Publication prep
+
+- [ ] Project metadata/version reviewed in `pyproject.toml`
+- [ ] Commit history clean and meaningful
+- [ ] Tag/release notes drafted
+- [ ] Default branch protected (if applicable)
+
+## Branch migration (master -> main) on GitHub
+
+Подготовка локально:
+
+```bash
+git checkout master
+git checkout -b main
+# или если main уже есть:
+# git checkout main
+```
+
+Публикация `main` и переключение default branch в GitHub:
+
+```bash
+git push -u origin main
+```
+
+Далее в GitHub UI:
+1. `Settings` -> `Branches` -> `Default branch` -> выбрать `main`.
+2. Обновить branch protection rules для `main`.
+3. Проверить CI triggers на `main`.
+4. Не удалять `master`, пока не завершена миграция всех интеграций.
