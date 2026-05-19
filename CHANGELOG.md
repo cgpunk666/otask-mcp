@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-05-25
+
+### Added — 4x optimization wave
+
+- **Batch `otask_call_batch`**: single MCP round-trip for N tool calls. Accepts `[{tool_name, args}, ...]`, returns `[{tool_name, ok, result}, ...]`. Saves N−1 round-trips — biggest speed win.
+- **Response compaction** in `otask_call`: new `compact=True` (default) strips verbose oTask metadata — `columns`, `filters`, `deal_ids`, `automations`, `sorts`, `groupings`, `permissions` — and compacts nested objects (`status`, `project`, `performer`, etc.) to `{id, name}`. SDK-independent, works across all tools transparently. 5-10× response token savings.
+- **Schema caching**: in-process cache for `otask_tool_schema` and `otask_schema_summary` (200-entry limit). Repeated schema queries hit cache — 0 API calls. Cache lives for server process lifetime, auto-clears on restart.
+- **Search auto-expand** in `otask_tool_search`: when 0 results found, auto-retries with domain synonyms (e.g. `tasks` → `projects`/`boards`) and Russian→English fallbacks (`задачи` → `tasks`, `сделки` → `crm`). Returns `auto_expanded` field describing which synonym was used.
+
+### Fixed
+
+- `otask_tool_schema` / `otask_schema_summary`: unknown/hidden tools now return `ok: False` instead of `ok: True, exposed: False` (consistency with error contract).
+- `otask_call` blocks destructive tools with clear `(blocked)` suffix in error message.
+- Ruff: removed unused imports (`json` in discovery.py, `OtaskAPIError` in scenarios.py) and unused local variables in test_meta_profile.
+- Mypy: suppressed `assignment` type error in compact_output.py unreachable branch.
+
+### Changed
+
+- Tool count: 169 → 174 (includes `otask_call_batch`, `compact_api_response`, schema cache helpers).
+- `otask_call` metadata now includes `_called_via` and `_called_tool` for transparent proxy tracking.
+
+### Quality
+
+- 74 discovery/compact tests passing (including 2 previously-failing unknown-tool tests now fixed).
+- `ruff check` + `mypy` clean on 36 source files.
+- CI green: build + enterprise-checks.
+
 ## [1.1.1] - 2026-05-23
 
 ### Changed

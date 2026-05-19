@@ -12,9 +12,11 @@
 
 ## Коротко о важном
 
-- Версия: **1.1.1**
+- Версия: **1.2.0**
 - Python: **3.11+**
+- Инструментов: **174** (169 domain + 5 discovery, включая `otask_call_batch`)
 - Default профиль инструментов: **`meta`** (минимум tool-noise)
+- Ключевые фичи: batch-вызовы, response compaction (auto-strip метаданных), schema cache, search auto-expand (рус→англ / domain синонимы)
 - Режимы работы (профили):
   - `meta` — discovery/scenario-first, минимальный набор для навигации и роутинга.
   - `core` — повседневная работа по задачам/проектам без лишнего шума.
@@ -130,5 +132,15 @@ Use scenario-first routing:
    - `otask_task_tree(...)`
    - `otask_tasks_digest(...)`
 6. Use safe updates: `otask_task_patch(..., merge=True)`
+
+**New in v1.2.0:** batch multiple reads with `otask_call_batch`:
+```json
+[
+  {"tool_name": "otask_tasks_for_member", "args": {"performer": "John"}},
+  {"tool_name": "otask_members_list", "args": {}},
+  {"tool_name": "otask_workspace_overview", "args": {}}
+]
+```
+One round-trip instead of three. All calls are independent — a failure in one doesn't stop others.
 
 Avoid defaulting to raw workspace-wide scans when compact/scenario tools are enough.
