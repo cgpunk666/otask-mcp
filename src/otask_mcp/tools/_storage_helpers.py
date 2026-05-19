@@ -5,6 +5,35 @@ from __future__ import annotations
 from typing import Any
 
 
+def extract_storage_root_folder_slug(data: Any) -> str | None:
+    """Extract workspace root storage folder slug from browse response."""
+
+    if not isinstance(data, dict):
+        return None
+
+    candidates: list[Any] = [data]
+    nested = data.get("data")
+    if isinstance(nested, dict):
+        candidates.append(nested)
+
+    for payload in candidates:
+        meta = payload.get("meta")
+        if isinstance(meta, dict):
+            folder = meta.get("folder")
+            if isinstance(folder, dict):
+                slug = folder.get("slug")
+                if isinstance(slug, str) and slug.strip():
+                    return slug.strip()
+
+        folder = payload.get("folder")
+        if isinstance(folder, dict):
+            slug = folder.get("slug")
+            if isinstance(slug, str) and slug.strip():
+                return slug.strip()
+
+    return None
+
+
 def build_storage_create_folder_body(
     *,
     name: str,

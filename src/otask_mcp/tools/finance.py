@@ -253,10 +253,10 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
 
     @mcp_server.tool(annotations=_ann())
     def otask_payment_create(
-        name: str | None = None,
+        name: str,
+        date: str,
         amount: float | int | str | None = None,
         type: str | None = None,
-        date: str | None = None,
         project_id: int | str | None = None,
         member_id: int | str | None = None,
         category_id: int | str | None = None,
@@ -264,6 +264,8 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
         """Create a payment.
+
+        Required: ``name``, ``date`` (Payment date, YYYY-MM-DD).
 
         The MCP parameters ``date`` and ``type`` are mapped to the API fields
         ``payment_date`` and ``type_id`` respectively.
@@ -283,6 +285,13 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
                 endpoint=endpoint,
                 error="Missing required payment create field(s): name",
                 missing_fields=["name"],
+            )
+        if _is_missing(date):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Missing required payment create field(s): date",
+                missing_fields=["date"],
             )
 
         body = build_payment_create_body(

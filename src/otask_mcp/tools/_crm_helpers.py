@@ -5,6 +5,34 @@ from __future__ import annotations
 from typing import Any, Callable
 
 
+def build_crm_company_api_body(
+    *,
+    name: str | None = None,
+    email: str | None = None,
+    phone: str | None = None,
+    website: str | None = None,
+    address: str | None = None,
+    description: str | None = None,
+) -> dict[str, Any]:
+    """Map MCP company fields to oTask API request body keys."""
+
+    body: dict[str, Any] = {}
+    if name is not None:
+        body["name"] = name
+    if email is not None:
+        body["email"] = email
+    if phone is not None:
+        body["phone"] = phone
+    if website is not None:
+        # Upstream CRM companies persist the site in ``url`` (compact list exposes it as ``url``).
+        body["url"] = website
+    if address is not None:
+        body["address"] = address
+    if description is not None:
+        body["description"] = description
+    return body
+
+
 def build_crm_contact_api_body(
     *,
     name: str | None = None,

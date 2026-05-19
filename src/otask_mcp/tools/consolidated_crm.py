@@ -8,6 +8,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
 from otask_mcp.tools._crm_helpers import (
+    build_crm_company_api_body,
     build_crm_contact_api_body,
     build_crm_deal_api_body,
     build_deal_list_lookups,
@@ -105,7 +106,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
             "responsible": _pick_name(company.get("responsible") or company.get("manager")),
             "created_at": company.get("created_at"),
             "updated_at": company.get("updated_at"),
-            "url": company.get("url") or company.get("link"),
+            "url": company.get("url") or company.get("website") or company.get("link"),
         }
 
     def _compact_crm_deal(
@@ -130,6 +131,8 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
     @mcp_server.tool(annotations=_ann())
     def otask_crm_company(
         action: str,
+        company_slug: str | int | None = None,
+        company_id: int | str | None = None,
         name: str | None = None,
         email: str | None = None,
         phone: str | None = None,
@@ -142,10 +145,11 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
         include_raw: bool = False,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Manage CRM companies. Actions: ``list``, ``create``.
+        """Manage CRM companies. Actions: ``list``, ``create``, ``update``.
 
         ``list``: Search/list companies with pagination.
         ``create``: Create a new company (``name`` is required).
+        ``update``: Update a company by ``company_slug`` or ``company_id``.
         """
 
         action = action.strip().lower()
@@ -188,14 +192,53 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
                     missing_fields=["name"],
                 )
 
-            body = _compact_params({
-                "name": name,
-                "email": email,
-                "phone": phone,
-                "website": website,
-                "address": address,
-                "description": description,
-            })
+            body = build_crm_company_api_body(
+                name=name,
+                email=email,
+                phone=phone,
+                website=website,
+                address=address,
+                description=description,
+            )
+
+            client = _get_client(config)
+            try:
+                data = client.request(method, endpoint, json=body)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        if action == "update":
+            method = "PATCH"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/companies/{company}"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+
+            resolved_company: str | None
+            if not _is_missing(company_slug):
+                resolved_company = str(company_slug)
+            elif company_id is not None and not _is_missing(company_id):
+                resolved_company = str(company_id)
+            else:
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint_template,
+                    error="company_slug or company_id must be provided",
+                    field="company_slug",
+                )
+
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, company=resolved_company)
+            body = build_crm_company_api_body(
+                name=name,
+                website=website,
+                description=description,
+            )
+            if not body:
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint,
+                    error="CRM company update body must not be empty",
+                )
 
             client = _get_client(config)
             try:
@@ -207,7 +250,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
         return _validation_error(
             method="POST",
             endpoint="/api/v1/ws/{ws_slug}/crm/companies",
-            error=f"Unknown action '{action}'. Supported: list, create",
+            error=f"Unknown action '{action}'. Supported: list, create, update",
         )
 
     # ==================================================================

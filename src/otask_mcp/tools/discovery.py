@@ -27,6 +27,27 @@ _SCHEMA_CACHE: dict[str, dict[str, Any]] = {}
 _SCHEMA_CACHE_MAXSIZE = 200
 
 # ── Search auto-expand: domain synonyms for 0-result recovery ────────────────
+_RU_EN: dict[str, str] = {
+    "задача": "task",
+    "задачи": "tasks",
+    "проект": "project",
+    "проекты": "projects",
+    "платёж": "payment",
+    "платеж": "payment",
+    "платежи": "payments",
+    "финансы": "finance",
+    "финансовый": "finance",
+    "удалить": "delete",
+    "создать": "create",
+    "участник": "member",
+    "участники": "members",
+    "сделка": "deal",
+    "сделки": "deals",
+    "статья": "article",
+    "статьи": "articles",
+    "хранилище": "storage",
+}
+
 _SEARCH_SYNONYMS: dict[str, list[str]] = {
     "tasks": ["projects", "boards"],
     "projects": ["tasks", "boards"],
@@ -63,7 +84,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "otask_members_list",
             "otask_member_resolve",
         ],
-        "example": "otask_task_patch(task_slug='my-task', performers=[123], merge=True)",
+        "example": "otask_task_patch(ws_slug='<your-ws-slug>', task_slug='my-task', performers=[123], merge=True)",
         "tips": [
             "Use field 'performers' (array, not 'performer_id'). Accepts user_id integers from otask_member_resolve.",
             "Use otask_member_resolve to find user_id by name/email.",
@@ -74,13 +95,20 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
     },
     "create-subtask": {
         "summary": "Create a subtask and link it to a parent task.",
-        "tools": ["otask_task_create", "otask_task_set_parent"],
+        "tools": [
+            "otask_task_create",
+            "otask_task_create_subtask",
+            "otask_task_set_parent",
+        ],
         "example": (
-            "1. otask_task_create(name='Sub-item', project_id='...')\n"
-            "2. otask_task_set_parent(task_slug='sub-item', parent_slug='parent-task')"
+            "One-shot: otask_task_create_subtask(ws_slug='<your-ws-slug>', parent_slug='parent-task', name='Sub-item')\n"
+            "Or two-step:\n"
+            "1. otask_task_create(ws_slug='<your-ws-slug>', name='Sub-item', project_id='...')\n"
+            "2. otask_task_set_parent(ws_slug='<your-ws-slug>', task_slug='sub-item', parent_slug='parent-task')"
         ),
         "tips": [
-            "Create the child task first, then link with set_parent.",
+            "Prefer otask_task_create_subtask for a single-call subtask under an existing parent.",
+            "Otherwise create the child task first, then link with set_parent.",
             "set_parent accepts parent_slug or parent_id (resolves slug to id automatically).",
             "Use otask_task_tree to view the full subtask hierarchy.",
             "To comment on tasks use otask_comment_add (not otask_task_comment_create).",
@@ -90,10 +118,11 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
     "update-task": {
         "summary": "Safely update task fields without resetting others.",
         "tools": ["otask_task_patch", "otask_task_update"],
-        "example": "otask_task_patch(task_slug='my-task', priority_id=3, merge=True)",
+        "example": "otask_task_patch(ws_slug='<your-ws-slug>', task_slug='my-task', priority_id=3, merge=True)",
         "tips": [
             "Prefer otask_task_patch with merge=True for partial updates.",
             "otask_task_update requires a full JSON body and may reset unset fields.",
+            "To mark a task done, set board_column_id to the final column on its board.",
             "priority_id: 1=low, 2=medium, 3=high, 4=critical.",
         ],
         "next_tool": "otask_task_patch",
@@ -105,7 +134,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "otask_board_create",
             "otask_project_boards_list",
         ],
-        "example": "otask_project_create(name='My Project', description='...')",
+        "example": "otask_project_create(ws_slug='<your-ws-slug>', name='My Project', description='...')",
         "tips": [
             "project_id can be UUID or integer.",
             "Use otask_project_boards_compact_list to discover board_id and column_id.",
@@ -119,7 +148,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "otask_task_create",
             "otask_workspace_overview",
         ],
-        "example": "otask_task_patch(task_slug='urgent-task', priority_id=4)",
+        "example": "otask_task_patch(ws_slug='<your-ws-slug>', task_slug='urgent-task', priority_id=4)",
         "tips": [
             "Task priorities: 1=low, 2=medium, 3=high, 4=critical.",
             "Project priorities: 100=low, 200=medium, 300=high.",
@@ -135,10 +164,14 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "otask_payment_categories_list",
             "otask_payment_analytics",
         ],
-        "example": "otask_payments_list(date_from='2026-01-01', date_to='2026-05-31')",
+        "example": (
+            "otask_payment_create(ws_slug='<your-ws-slug>', name='Office rent', amount=50000, "
+            "type='expense', date='2026-05-20')"
+        ),
         "tips": [
             "Payment types: 100=income, 200=expense.",
-            "Use date_from/date_to to scope results.",
+            "date is required (YYYY-MM-DD).",
+            "Use date_from/date_to to scope list results.",
             "otask_payment_categories_list returns category IDs for filtering.",
         ],
         "next_tool": "otask_payments_list",
@@ -151,7 +184,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "otask_article_get",
             "otask_articles_list",
         ],
-        "example": "otask_article_create(name='Guide', content='# Hello\\nWorld...')",
+        "example": "otask_article_create(ws_slug='<your-ws-slug>', name='Guide', content='# Hello\\nWorld...')",
         "tips": [
             "The 'name' parameter maps to API field 'title'.",
             "Content supports markdown.",
@@ -166,7 +199,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "otask_crm_funnel_statuses_list",
             "otask_crm_funnels_list",
         ],
-        "example": "otask_crm_deal_create(name='New Deal', funnel_id=1, status_id=1)",
+        "example": "otask_crm_deal_create(ws_slug='<your-ws-slug>', name='New Deal', funnel_id=1, status_id=1)",
         "tips": [
             "Create deals with funnel_id (from otask_crm_funnels_list). status_id is optional — oTask assigns default status if omitted.",
             "otask_crm_deals_list requires funnel_id — use otask_crm_funnels_list first to get funnel_id.",
@@ -182,7 +215,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "otask_task_move",
             "otask_task_columns",
         ],
-        "example": "otask_board_snapshot(project='my-project', board='main')",
+        "example": "otask_board_snapshot(ws_slug='<your-ws-slug>', project='my-project', board='main')",
         "tips": [
             "Use otask_project_boards_compact_list to find board_id and column IDs.",
             "otask_task_move to change task column (stage).",
@@ -197,7 +230,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "otask_members_list",
             "otask_member_invite",
         ],
-        "example": "otask_member_resolve(query='John')",
+        "example": "otask_member_resolve(ws_slug='<your-ws-slug>', query='John')",
         "tips": [
             "otask_member_resolve returns user_id needed for task performers.",
             "Accepts name, email, slug, or numeric id.",
@@ -211,7 +244,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "otask_tasks_digest",
             "otask_tasks_for_member",
         ],
-        "example": "otask_tasks_digest(performer='John')",
+        "example": "otask_tasks_digest(ws_slug='<your-ws-slug>', performer='John')",
         "tips": [
             "otask_workspace_overview for high-level summary with reference_data.",
             "otask_tasks_digest for overdue/unassigned/review/stale slices.",
@@ -247,6 +280,24 @@ _DANGEROUS_SUFFIXES: tuple[str, ...] = (
 def _tokenize_query(value: str) -> list[str]:
     """Tokenize free-text queries into lowercase search tokens."""
     return [tok for tok in re.findall(r"\w+", (value or "").casefold()) if tok]
+
+
+def _translate_ru_query(query: str) -> tuple[str, bool]:
+    """Replace known Russian tokens with English equivalents for tool-name search."""
+    tokens = _tokenize_query(query)
+    if not tokens:
+        return query, False
+
+    translated: list[str] = []
+    expanded = False
+    for tok in tokens:
+        en = _RU_EN.get(tok)
+        if en:
+            translated.append(en)
+            expanded = True
+        else:
+            translated.append(tok)
+    return " ".join(translated), expanded
 
 
 def _matches_query_tokens(query: str, tool_name: str, description: str) -> bool:
@@ -407,6 +458,32 @@ def _infer_example_args(tool_obj: Any) -> dict[str, Any]:
     return example
 
 
+def _lookup_tool_in_registry(
+    mcp_server: FastMCP,
+    tool_name: str,
+) -> tuple[Any | None, bool]:
+    """Resolve a tool from exposed tools or the full pre-profile registry.
+
+    Returns ``(tool_obj, exposed)``. ``tool_obj`` is ``None`` when the name
+    is unknown in both registries.
+    """
+
+    exposed_tools = mcp_server._tool_manager._tools
+    tool_obj = exposed_tools.get(tool_name)
+    if tool_obj is not None:
+        return tool_obj, True
+
+    try:
+        from ..server import _FULL_TOOL_REGISTRY
+    except ImportError:
+        _FULL_TOOL_REGISTRY = {}
+
+    tool_obj = _FULL_TOOL_REGISTRY.get(tool_name)
+    if tool_obj is not None:
+        return tool_obj, False
+    return None, False
+
+
 def _summarize_schema(tool_name: str, tool_obj: Any) -> str:
     """Build a one-sentence human-friendly schema summary.
 
@@ -565,9 +642,9 @@ def register_discovery_tools(
         Filters: ``domain`` (tasks/crm/projects/members/finance/etc.),
         ``action`` (read/write), ``read_only`` (True = only read tools).
 
-        Auto-expands: when 0 results, tries synonyms (e.g. Russian→English,
-        domain cross-references) and retries. Returned ``auto_expanded``
-        field indicates if synonyms were used.
+        Auto-expands: when 0 results, tries domain synonyms and Russian→English
+        token translation (e.g. ``задача`` → ``task``). Returned ``auto_expanded``
+        is ``true`` when translation/synonyms were applied, otherwise ``false``.
 
         Use this to discover what oTask operations are available before
         calling them with ``otask_tool_schema`` and ``otask_call``.
@@ -634,37 +711,44 @@ def register_discovery_tools(
             filters = {"domain": dom, "action": act, "read_only": ro}
             return results, filters, search_tools
 
-        results, filters, _ = _run_search(query, domain, action, read_only)
+        translated_query, ru_expanded = _translate_ru_query(query or "")
+        if ru_expanded:
+            results, filters, _ = _run_search(
+                translated_query, domain, action, read_only
+            )
+            auto_expanded = bool(results)
+        else:
+            results, filters, _ = _run_search(query, domain, action, read_only)
+            auto_expanded = False
 
-        # ── Auto-expand: 0 results → try synonyms ──────────────────────
-        auto_expanded: list[str] = []
+        # ── Auto-expand: 0 results → try domain synonyms ───────────────
         if not results:
-            # Try domain synonyms
             if domain and domain in _SEARCH_SYNONYMS:
                 for synonym_domain in _SEARCH_SYNONYMS[domain]:
-                    syn_results, _, _ = _run_search(query, synonym_domain, action, read_only)
+                    syn_results, _, _ = _run_search(
+                        query, synonym_domain, action, read_only
+                    )
                     if syn_results:
-                        auto_expanded.append(f"domain: {domain} → {synonym_domain}")
+                        auto_expanded = True
                         results.extend(syn_results)
-                        break  # First synonym domain with results wins
+                        break
 
-            # Try query synonyms (Russian → English)
             if not results:
                 query_tokens = _tokenize_query(query or "")
                 query_norm = (query or "").strip().casefold()
-                # Map known Russian words in query to English synonyms
                 for ru_word, en_domains in _SEARCH_SYNONYMS.items():
                     if ru_word in query_norm or ru_word in query_tokens:
                         for en_domain in en_domains:
-                            syn_results, _, _ = _run_search(query, en_domain, action, read_only)
+                            syn_results, _, _ = _run_search(
+                                query, en_domain, action, read_only
+                            )
                             if syn_results:
-                                auto_expanded.append(f"query synonym: {ru_word} → domain {en_domain}")
+                                auto_expanded = True
                                 results.extend(syn_results)
                                 break
                         if results:
                             break
 
-            # Deduplicate by tool name
             if auto_expanded:
                 seen: set[str] = set()
                 deduped: list[dict[str, Any]] = []
@@ -680,7 +764,7 @@ def register_discovery_tools(
             "filters": filters,
             "count": len(results),
             "tools": results,
-            "auto_expanded": auto_expanded if auto_expanded else None,
+            "auto_expanded": auto_expanded,
         }
 
     # ── otask_tool_schema ───────────────────────────────────────────────
@@ -700,24 +784,20 @@ def register_discovery_tools(
         if cache_key in _SCHEMA_CACHE:
             return dict(_SCHEMA_CACHE[cache_key])  # return a copy
 
-        _tools = mcp_server._tool_manager._tools
+        tool_obj, exposed = _lookup_tool_in_registry(mcp_server, tool_name)
 
-        if tool_name not in _tools:
+        if tool_obj is None:
             domain = classify_domain(tool_name)
             action = classify_operation(tool_name)
             return _validation_error(
                 method="otask_tool_schema",
                 endpoint="",
-                error=f"Tool '{tool_name}' not found or hidden by current profile.",
+                error=f"Tool '{tool_name}' not found.",
                 domain=domain,
                 action=action,
-                remediation=(
-                    f"Set OTASK_TOOL_INCLUDE={tool_name} or switch to "
-                    f"profile=full/core."
-                ),
+                remediation="Use otask_tool_search to discover available tools.",
             )
 
-        tool_obj = _tools[tool_name]
         tool_domain = classify_domain(tool_name)
         tool_action = classify_operation(tool_name)
 
@@ -727,6 +807,7 @@ def register_discovery_tools(
             "domain": tool_domain,
             "action": tool_action,
             "parameters": tool_obj.parameters,
+            "exposed": exposed,
         }
 
         # ── Cache write ────────────────────────────────────────────────
@@ -754,24 +835,20 @@ def register_discovery_tools(
         if cache_key in _SCHEMA_CACHE:
             return dict(_SCHEMA_CACHE[cache_key])  # return a copy
 
-        _tools = mcp_server._tool_manager._tools
+        tool_obj, exposed = _lookup_tool_in_registry(mcp_server, tool_name)
 
-        if tool_name not in _tools:
+        if tool_obj is None:
             domain = classify_domain(tool_name)
             action = classify_operation(tool_name)
             return _validation_error(
                 method="otask_schema_summary",
                 endpoint="",
-                error=f"Tool '{tool_name}' not found or hidden by current profile.",
+                error=f"Tool '{tool_name}' not found.",
                 domain=domain,
                 action=action,
-                remediation=(
-                    f"Set OTASK_TOOL_INCLUDE={tool_name} or switch to "
-                    f"profile=full/core."
-                ),
+                remediation="Use otask_tool_search to discover available tools.",
             )
 
-        tool_obj = _tools[tool_name]
         tool_domain = classify_domain(tool_name)
         tool_action = classify_operation(tool_name)
 
@@ -800,6 +877,7 @@ def register_discovery_tools(
             "required_params": required_params,
             "optional_params": optional_params,
             "example_args": _infer_example_args(tool_obj),
+            "exposed": exposed,
         }
 
         # ── Cache write ────────────────────────────────────────────────
@@ -819,13 +897,16 @@ def register_discovery_tools(
         """Call any oTask tool by name with JSON arguments.
 
         Permanently blocks ``otask_raw_request`` and tools marked
-        ``destructiveHint``. All other oTask tools are callable,
-        including ``*_delete``, ``*_destroy``, ``*_remove``, and
-        ``*_archive`` — use with normal care.
+        ``destructiveHint=True`` (including ``*_delete``, ``*_destroy``,
+        ``*_remove``, and ``*_archive`` when annotated destructive).
 
-        In restricted profiles (meta, core), hidden tools are invoked
-        transparently via the full registry — agents can use the full API
-        without loading 170+ tool schemas into context.
+        Blocked destructive categories: delete, destroy, remove, archive.
+        Hint: prefer ``*_archive`` or ``*_close`` alternatives where available,
+        or invoke the dedicated tool directly outside ``otask_call``.
+
+        Non-destructive hidden tools are invoked transparently via the full
+        registry in restricted profiles (meta, core) — agents can use the full
+        API without loading 170+ tool schemas into context.
 
         ``compact`` (default True): strips verbose oTask metadata (columns,
         filters, deal_ids, automations) and compacts nested objects to

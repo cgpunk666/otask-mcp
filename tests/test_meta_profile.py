@@ -287,12 +287,21 @@ def test_tool_search_combined_filters() -> None:
         assert tool["action"] == "read"
 
 
-def test_tool_search_no_results() -> None:
-    """otask_tool_search returns empty list for non-matching query."""
+def test_tool_search_russian_query_expands_to_english() -> None:
+    """Russian token 'задача' should match task tools via RU→EN expansion."""
+    result = server.otask_tool_search(query="задача")
+
+    assert result["count"] >= 1
+    assert result["auto_expanded"] is True
+    assert any("task" in tool["name"] for tool in result["tools"])
+
+
+def test_tool_search_auto_expanded_false_when_not_applied() -> None:
+    """auto_expanded should be false (not null) when no expansion ran."""
     result = server.otask_tool_search(query="zzzz_nonexistent_tool_xyz")
 
     assert result["count"] == 0
-    assert result["tools"] == []
+    assert result["auto_expanded"] is False
 
 
 def test_tool_search_returns_filters() -> None:

@@ -476,10 +476,9 @@ def test_payment_create_posts_required_and_optional_fields_omitting_none(fake_se
         "path": "/api/v1/ws/main/payments/create",
         "params": None,
         "json": {
-            "name": "Office rent",
             "amount": 50000,
-            "type": "expense",
-            "date": "2026-05-20",
+            "type_id": 200,
+            "payment_date": "2026-05-20",
             "project_id": 3,
             "member_id": 10,
             "category_id": 2,
@@ -489,14 +488,24 @@ def test_payment_create_posts_required_and_optional_fields_omitting_none(fake_se
 
 
 def test_payment_create_with_only_name(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_payment_create(name="Simple payment")
+    result = server.otask_payment_create(name="Simple payment", date="2026-05-20")
 
     assert result["ok"] is True
     json_body = last_request(fake_setup)["json"]
-    assert json_body == {"name": "Simple payment"}
+    assert json_body == {
+        "description": "Simple payment",
+        "payment_date": "2026-05-20",
+    }
 
 
-@pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"name": "", "date": "2026-05-20"},
+        {"name": "", "date": "2026-05-20"},
+        {"name": " ", "date": "2026-05-20"},
+    ],
+)
 def test_payment_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
     result = server.otask_payment_create(**kwargs)
 
@@ -508,7 +517,23 @@ def test_payment_create_validates_name_is_required(fake_setup: dict[str, Any], k
     assert fake_setup["clients"] == []
 
 
+def test_payment_create_validates_date_is_required(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_payment_create(name="Simple payment", date="")
+
+    assert result["ok"] is False
+    assert result["missing_fields"] == ["date"]
+    assert "Missing required" in result["error"]
+    assert fake_setup["clients"] == []
+
+
 def test_payment_update_posts_body_omitting_none(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "slug": "pay-42",
+        "payment_date": "2026-01-01",
+        "amount": 50000,
+        "type_id": 200,
+        "description": "Old description",
+    }
     result = server.otask_payment_update(
         "pay-42",
         name="Updated payment",
@@ -523,7 +548,8 @@ def test_payment_update_posts_body_omitting_none(fake_setup: dict[str, Any]) -> 
         "path": "/api/v1/ws/main/payments/pay-42/update",
         "params": None,
         "json": {
-            "name": "Updated payment",
+            "payment_date": "2026-01-01",
+            "type_id": 200,
             "amount": 75000,
             "description": "Updated description",
         },
@@ -557,7 +583,7 @@ def test_payments_delete_sends_ids_in_json_body(fake_setup: dict[str, Any]) -> N
         "method": "DELETE",
         "path": "/api/v1/ws/main/payments/destroy",
         "params": None,
-        "json": {"ids": [1, 2, 3]},
+        "json": {"lists": [1, 2, 3]},
     }
 
 
@@ -588,7 +614,7 @@ def test_payment_category_create_posts_name_and_type(fake_setup: dict[str, Any])
         "method": "POST",
         "path": "/api/v1/ws/main/payments/categories",
         "params": None,
-        "json": {"name": "Rent", "type": "expense"},
+        "json": {"name": "Rent", "type_id": 200},
     }
 
 
@@ -627,17 +653,25 @@ def test_storage_create_folder_posts_name_and_optional_parent(fake_setup: dict[s
         "method": "POST",
         "path": "/api/v1/ws/main/storages/media/create-folder",
         "params": None,
-        "json": {"name": "Documents", "parent_id": "parent-1"},
+        "json": {"folderNew": "Documents", "currentFolder": "parent-1"},
     }
 
 
 def test_storage_create_folder_without_parent(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "meta": {"folder": {"slug": "root-folder-slug"}},
+    }
     result = server.otask_storage_create_folder(name="Root Folder")
 
     assert result["ok"] is True
-    json_body = last_request(fake_setup)["json"]
-    assert json_body == {"name": "Root Folder"}
-    assert "parent_id" not in json_body
+    all_requests = [req for client in fake_setup["clients"] for req in client.requests]
+    browse_req = next(req for req in all_requests if req["path"] == "/api/v1/ws/main/storages")
+    create_req = next(req for req in all_requests if req["path"].endswith("/create-folder"))
+    assert browse_req["method"] == "GET"
+    assert create_req["json"] == {
+        "folderNew": "Root Folder",
+        "currentFolder": "root-folder-slug",
+    }
 
 
 @pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
@@ -704,7 +738,7 @@ def test_storage_rename_posts_new_name(fake_setup: dict[str, Any]) -> None:
         "method": "POST",
         "path": "/api/v1/ws/main/storages/media/media-7/editname",
         "params": None,
-        "json": {"name": "Updated Name"},
+        "json": {"newName": "Updated Name"},
     }
 
 
@@ -742,7 +776,7 @@ def test_storage_delete_sends_ids_in_json_body(fake_setup: dict[str, Any]) -> No
         "method": "DELETE",
         "path": "/api/v1/ws/main/storages/media/destroy",
         "params": None,
-        "json": {"ids": [10, 20, 30]},
+        "json": {"lists": [10, 20, 30]},
     }
 
 
@@ -797,7 +831,7 @@ def test_storage_write_tools_return_safe_error_when_ws_missing(
 @pytest.mark.parametrize(
     "tool,args,endpoint",
     [
-        (server.otask_payment_create, {"name": "Pay"}, "/api/v1/ws/{ws_slug}/payments/create"),
+        (server.otask_payment_create, {"name": "Pay", "date": "2026-05-20"}, "/api/v1/ws/{ws_slug}/payments/create"),
         (server.otask_payment_update, {"payment_slug": "pay-1", "name": "New"}, "/api/v1/ws/{ws_slug}/payments/{payment_slug}/update"),
         (server.otask_payments_delete, {"payment_ids": [1]}, "/api/v1/ws/{ws_slug}/payments/destroy"),
         (server.otask_payment_category_create, {"name": "Cat"}, "/api/v1/ws/{ws_slug}/payments/categories"),
@@ -840,8 +874,8 @@ def test_crm_contact_create_posts_required_and_optional_fields(fake_setup: dict[
             "name": "Иван Петров",
             "email": "ivan@example.test",
             "phone": "+799****0000",
-            "company_id": 31,
-            "position": "Manager",
+            "company": 31,
+            "post": "Manager",
         },
     }
 
@@ -921,7 +955,7 @@ def test_crm_company_create_posts_required_and_optional_fields(fake_setup: dict[
             "name": "ООО Ромашка",
             "email": "info@romashka.test",
             "phone": "+74950000000",
-            "website": "https://romashka.test",
+            "url": "https://romashka.test",
             "address": "Москва, ул. Ленина 1",
             "description": "Цветочный бизнес",
         },
@@ -968,9 +1002,9 @@ def test_crm_deal_create_posts_required_and_optional_fields(fake_setup: dict[str
             "name": "Enterprise licence",
             "funnel_id": 7,
             "status_id": 3,
-            "budget": 150000,
-            "contact_id": 21,
-            "company_id": 31,
+            "amount": 150000,
+            "contacts": [21],
+            "companies": [31],
             "description": "Annual licence deal",
         },
     }
@@ -1022,7 +1056,7 @@ def test_crm_deal_update_patches_body_omitting_none(fake_setup: dict[str, Any]) 
         "method": "PATCH",
         "path": "/api/v1/ws/main/crm/deals/deal-42",
         "params": None,
-        "json": {"name": "Updated deal", "budget": 200000},
+        "json": {"name": "Updated deal", "amount": 200000},
     }
 
 
@@ -1347,7 +1381,6 @@ def test_article_create_posts_required_and_optional_fields(fake_setup: dict[str,
         "params": None,
             "json": {
                 "title": "Getting Started",
-                "content": "# Welcome\nThis is a guide.",
                 "parent_id": 5,
             },
     }
@@ -1412,10 +1445,17 @@ def test_article_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> No
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
-    assert result["endpoint"] == "/api/v1/ws/main/articles/art-42/delete"
-    assert last_request(fake_setup) == {
+    assert result["endpoint"] == "/api/v1/ws/main/articles/art-42"
+    requests = fake_setup["clients"][-1].requests
+    assert requests[0] == {
+        "method": "POST",
+        "path": "/api/v1/ws/main/articles/art-42/update",
+        "params": None,
+        "json": {"is_archive": True},
+    }
+    assert requests[1] == {
         "method": "DELETE",
-        "path": "/api/v1/ws/main/articles/art-42/delete",
+        "path": "/api/v1/ws/main/articles/art-42",
         "params": None,
     }
 
@@ -1423,7 +1463,7 @@ def test_article_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> No
 def test_article_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
     result = server.otask_article_delete("art-7", ws_slug="kb-ws")
 
-    assert result["endpoint"] == "/api/v1/ws/kb-ws/articles/art-7/delete"
+    assert result["endpoint"] == "/api/v1/ws/kb-ws/articles/art-7"
 
 
 # ---------------------------------------------------------------------------
@@ -1440,7 +1480,7 @@ def test_article_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> N
         (server.otask_report_subtasks, {"task_slug": "t-1"}, "/api/v1/ws/{ws_slug}/reports/tasks/{task_slug}"),
         (server.otask_article_create, {"name": "Test"}, "/api/v1/ws/{ws_slug}/articles"),
         (server.otask_article_update, {"article_slug": "a-1", "name": "Test"}, "/api/v1/ws/{ws_slug}/articles/{article_slug}/update"),
-        (server.otask_article_delete, {"article_slug": "a-1"}, "/api/v1/ws/{ws_slug}/articles/{article_slug}/delete"),
+        (server.otask_article_delete, {"article_slug": "a-1"}, "/api/v1/ws/{ws_slug}/articles/{article_slug}"),
     ],
 )
 def test_new_write_tools_return_safe_error_when_ws_missing(
@@ -1607,6 +1647,7 @@ def test_task_interval_add_uses_expected_endpoint(fake_setup: dict[str, Any]) ->
         start_at="2025-01-01T09:00:00",
         end_at="2025-01-01T17:00:00",
         comment="Manual entry",
+        user_id=10,
     )
 
     assert result["ok"] is True
@@ -1616,8 +1657,9 @@ def test_task_interval_add_uses_expected_endpoint(fake_setup: dict[str, Any]) ->
     assert req["method"] == "POST"
     assert req["path"] == "/api/v1/ws/main/tasks/abc-1/intervals"
     assert req["json"] == {
-        "start_at": "2025-01-01T09:00:00",
-        "end_at": "2025-01-01T17:00:00",
+        "user_id": 10,
+        "date": "2025-01-01",
+        "seconds": 28800,
         "comment": "Manual entry",
     }
 
@@ -1629,11 +1671,15 @@ def test_task_interval_add_uses_explicit_workspace(fake_setup: dict[str, Any]) -
 
 
 def test_task_interval_add_omits_none_fields(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_interval_add(task_slug="abc-1", start_at="2025-01-01T09:00:00")
+    result = server.otask_task_interval_add(
+        task_slug="abc-1",
+        start_at="2025-01-01T09:00:00",
+        user_id=10,
+    )
 
     assert result["ok"] is True
     req = last_request(fake_setup)
-    assert req["json"] == {"start_at": "2025-01-01T09:00:00"}
+    assert req["json"] == {"user_id": 10, "date": "2025-01-01"}
 
 
 def test_task_interval_add_returns_error_on_api_failure(fake_setup: dict[str, Any]) -> None:
@@ -1658,10 +1704,10 @@ def test_task_file_upload_uses_expected_endpoint(fake_setup: dict[str, Any], tmp
     result = server.otask_task_file_upload(task_slug="abc-1", file_path=str(test_file))
 
     assert result["ok"] is True
-    assert result["method"] == "PUT"
+    assert result["method"] == "POST"
     assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/files/upload"
     req = last_request(fake_setup)
-    assert req["method"] == "PUT"
+    assert req["method"] == "POST"
     assert req["path"] == "/api/v1/ws/main/tasks/abc-1/files/upload"
     assert req["files"] is not None
 
@@ -2399,7 +2445,11 @@ def test_tag_create_posts_name_and_color(fake_setup: dict[str, Any]) -> None:
 def test_tag_create_omits_none_color(fake_setup: dict[str, Any]) -> None:
     server.otask_tag_create(name="feature", model_type="Project")
 
-    assert last_request(fake_setup)["json"] == {"name": "feature", "model_type": "App\\Models\\Project"}
+    assert last_request(fake_setup)["json"] == {
+        "name": "feature",
+        "color": "#338BFF",
+        "model_type": "App\\Models\\Project",
+    }
 
 
 def test_tag_create_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
@@ -2570,7 +2620,7 @@ def test_task_set_reminder_uses_expected_endpoint(fake_setup: dict[str, Any]) ->
     req = last_request(fake_setup)
     assert req["method"] == "POST"
     assert req["path"] == "/api/v1/ws/main/tasks/abc-1/reminder"
-    assert req["json"] == {"remind_at": "2025-06-15T09:00:00Z"}
+    assert req["json"] == {"date": "2025-06-15", "time": "09:00"}
 
 
 def test_task_set_reminder_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:

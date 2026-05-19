@@ -12,9 +12,14 @@ from mcp.types import ToolAnnotations as _TA
 from ._envelopes import (
     DEFAULT_TAG_COLOR,
     build_interval_add_body,
+    build_task_reminder_body,
     build_tasks_list_params,
+    extract_boards_from_payload,
     extract_created_task_identity,
+    extract_status_columns_from_calendar,
     extract_subtasks_from_task,
+    lookup_task_slug_by_id,
+    looks_like_task_uuid,
     merge_task_patch_body,
     merge_task_update_body,
     post_filter_tasks,
@@ -131,6 +136,297 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
 
     board_column_cache: dict[tuple[str, str], int | str] = {}
 
+    _STATUS_COLUMN_PATTERNS: dict[str, tuple[str, ...]] = {
+        "done": (
+            "done",
+            "complete",
+            "completed",
+            "closed",
+            "finished",
+            "resolved",
+            "готово",
+            "заверш",
+            "закрыт",
+            "выполн",
+            "сделано",
+        ),
+        "in_progress": (
+            "in progress",
+            "in_progress",
+            "inprogress",
+            "progress",
+            "doing",
+            "work",
+            "working",
+            "active",
+            "в работе",
+            "в процессе",
+            "работ",
+            "исполн",
+        ),
+        "review": (
+            "review",
+            "code review",
+            "ревью",
+            "проверк",
+            "на проверке",
+            "reviewing",
+        ),
+        "todo": (
+            "todo",
+            "to do",
+            "to-do",
+            "backlog",
+            "new",
+            "open",
+            "нов",
+            "новые",
+            "открыт",
+            "ожид",
+            "к выполнению",
+            "заплан",
+        ),
+    }
+
+    def _resolve_task_identifier(
+        task_slug: str | int | None,
+        task_id: int | str | None,
+        *,
+        method: str,
+        endpoint: str,
+        client: Any | None = None,
+        ws_slug: str | None = None,
+    ) -> tuple[str | None, dict[str, Any] | None]:
+        """Accept ``task_slug`` or ``task_id`` and return a URL path segment."""
+
+        if not _is_missing(task_slug):
+            return str(task_slug), None
+        if task_id is not None and not _is_missing(task_id):
+            task_id_text = str(task_id)
+            if looks_like_task_uuid(task_id_text):
+                return task_id_text, None
+            if client is not None and ws_slug:
+                resolved_slug = lookup_task_slug_by_id(
+                    client,
+                    ws_slug,
+                    task_id,
+                    extract_task_items=_extract_task_items,
+                    extract_response_meta=_extract_response_meta,
+                )
+                if resolved_slug:
+                    return resolved_slug, None
+            return task_id_text, None
+        return None, _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="task_slug or task_id must be provided",
+            field="task_slug",
+        )
+
+    def _column_display_name(column: dict[str, Any]) -> str:
+        return str(column.get("name") or column.get("title") or "").strip().casefold()
+
+    def _column_identifier(column: dict[str, Any]) -> int | str | None:
+        return column.get("id") or column.get("task_column_id")
+
+    def _column_matches_patterns(column: dict[str, Any], patterns: tuple[str, ...]) -> bool:
+        name = _column_display_name(column)
+        normalized_name = name.replace("_", " ").replace("-", " ")
+        return any(
+            pattern in name or pattern in normalized_name
+            for pattern in patterns
+        )
+
+    def _column_type(column: dict[str, Any]) -> str:
+        return str(column.get("type") or "").strip().casefold()
+
+    _STATUS_TO_COLUMN_TYPES: dict[str, tuple[str, ...]] = {
+        "done": ("completed",),
+        "complete": ("completed",),
+        "completed": ("completed",),
+        "finish": ("completed",),
+        "finished": ("completed",),
+        "closed": ("completed",),
+        "завершено": ("completed",),
+        "закрыто": ("completed",),
+        "in_progress": ("in_progress",),
+        "inprogress": ("in_progress",),
+        "active": ("in_progress",),
+        "в_работе": ("in_progress",),
+        "todo": ("new",),
+        "new": ("new",),
+        "open": ("new",),
+        "новые": ("new",),
+        "review": ("review",),
+    }
+
+    def _find_board_column_by_type(
+        columns: list[dict[str, Any]],
+        column_types: tuple[str, ...],
+    ) -> int | str | None:
+        normalized_types = {column_type.casefold() for column_type in column_types}
+        for column in columns:
+            if _column_type(column) in normalized_types:
+                col_id = _column_identifier(column)
+                if col_id is not None:
+                    return col_id
+        return None
+
+    def _find_final_board_column(columns: list[dict[str, Any]]) -> int | str | None:
+        by_type = _find_board_column_by_type(columns, ("completed",))
+        if by_type is not None:
+            return by_type
+        for column in columns:
+            if column.get("is_final") or column.get("final") or column.get("is_done"):
+                col_id = _column_identifier(column)
+                if col_id is not None:
+                    return col_id
+        for column in reversed(columns):
+            if _column_matches_patterns(column, _STATUS_COLUMN_PATTERNS["done"]):
+                col_id = _column_identifier(column)
+                if col_id is not None:
+                    return col_id
+        if columns:
+            return _column_identifier(columns[-1])
+        return None
+
+    def _find_board_column_for_status(
+        columns: list[dict[str, Any]],
+        status: str,
+    ) -> int | str | None:
+        normalized = status.strip().casefold().replace("-", "_").replace(" ", "_")
+        column_types = _STATUS_TO_COLUMN_TYPES.get(normalized)
+        if column_types is not None:
+            by_type = _find_board_column_by_type(columns, column_types)
+            if by_type is not None:
+                return by_type
+        if normalized == "done":
+            return _find_final_board_column(columns)
+        patterns = _STATUS_COLUMN_PATTERNS.get(
+            normalized,
+            (normalized.replace("_", " "),),
+        )
+        for column in columns:
+            if _column_matches_patterns(column, patterns):
+                col_id = _column_identifier(column)
+                if col_id is not None:
+                    return col_id
+        return None
+
+    def _reminder_date_validation_error(exc: OtaskAPIError) -> bool:
+        if exc.status_code != 422:
+            return False
+        body = exc.body if isinstance(exc.body, dict) else {}
+        errors = body.get("errors")
+        if isinstance(errors, dict) and "date" in errors:
+            return True
+        message = str(body.get("message") or exc.message or "").casefold()
+        return "date" in message or "дата" in message
+
+    def _extract_columns_from_boards(
+        boards: list[dict[str, Any]],
+        board_id: int | str | None,
+    ) -> list[dict[str, Any]]:
+        target_board_id = str(board_id) if board_id is not None else None
+        for board in boards:
+            if target_board_id is not None and str(board.get("id") or board.get("slug")) != target_board_id:
+                continue
+            columns = (
+                board.get("columns")
+                or board.get("statuses")
+                or board.get("task_columns")
+                or board.get("board_columns")
+                or []
+            )
+            if isinstance(columns, dict):
+                columns = list(columns.values())
+            if isinstance(columns, list) and columns:
+                return [column for column in columns if isinstance(column, dict)]
+        return []
+
+    def _columns_have_type(columns: list[dict[str, Any]]) -> bool:
+        return any(_column_type(column) for column in columns)
+
+    def _fetch_calendar_status_columns(
+        client: Any,
+        config: OtaskConfig,
+        ws_slug: str,
+    ) -> list[dict[str, Any]]:
+        month = datetime.now(UTC).strftime("%Y-%m")
+        calendar_endpoint = f"/api/v1/ws/{ws_slug}/tasks/month-calendar"
+        calendar_data, calendar_err = _do_request(
+            client,
+            config,
+            "GET",
+            calendar_endpoint,
+            params={"month": month},
+        )
+        if calendar_err is None and calendar_data is not None:
+            return extract_status_columns_from_calendar(calendar_data)
+        return []
+
+    def _fetch_board_columns_for_task(
+        client: Any,
+        config: OtaskConfig,
+        ws_slug: str,
+        task_obj: dict[str, Any],
+    ) -> list[dict[str, Any]]:
+        board_id = task_obj.get("board_id")
+        if board_id is None:
+            board_obj = task_obj.get("board")
+            if isinstance(board_obj, dict):
+                board_id = board_obj.get("id")
+
+        if board_id is not None:
+            try:
+                data = client.request("GET", f"/api/v1/ws/{ws_slug}/boards")
+                boards = _extract_items(
+                    data,
+                    candidate_keys=("boards", "items", "records", "data"),
+                )
+                columns = _extract_columns_from_boards(boards, board_id)
+                if columns:
+                    return columns
+            except OtaskAPIError:
+                pass
+
+        project_ref = task_obj.get("project")
+        project_slug: str | int | None = None
+        if isinstance(project_ref, dict):
+            project_slug = project_ref.get("slug") or project_ref.get("id")
+        elif project_ref is not None:
+            project_slug = project_ref
+
+        synthesized_columns: list[dict[str, Any]] = []
+        if project_slug is not None:
+            boards_endpoint = f"/api/v1/ws/{ws_slug}/projects/{project_slug}/boards"
+            boards_data, boards_err = _do_request(client, config, "GET", boards_endpoint)
+            primary_data = None if boards_err is not None else boards_data
+            boards = extract_boards_from_payload(primary_data) if primary_data is not None else []
+            if boards:
+                endpoint_columns = _extract_columns_from_boards(boards, board_id)
+                if endpoint_columns:
+                    return endpoint_columns
+            if not boards:
+                summary_endpoint = f"/api/v1/ws/{ws_slug}/projects/{project_slug}/summary"
+                summary_data, summary_err = _do_request(client, config, "GET", summary_endpoint)
+                if summary_err is None:
+                    boards = extract_boards_from_payload(summary_data)
+            if not boards:
+                tasks_endpoint = f"/api/v1/ws/{ws_slug}/projects/{project_slug}/tasks"
+                tasks_data, tasks_err = _do_request(client, config, "GET", tasks_endpoint)
+                if tasks_err is None:
+                    boards = extract_boards_from_payload(tasks_data)
+            if boards:
+                synthesized_columns = _extract_columns_from_boards(boards, board_id)
+
+        calendar_columns = _fetch_calendar_status_columns(client, config, ws_slug)
+        if calendar_columns and (
+            not synthesized_columns or not _columns_have_type(synthesized_columns)
+        ):
+            return calendar_columns
+        return synthesized_columns
+
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_tasks_list(
         ws_slug: str | None = None,
@@ -143,6 +439,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         priority: str | int | None = None,
         column_value: str | int | None = None,
         status_id: int | str | None = None,
+        search: str | None = None,
         end_at_from: str | None = None,
         end_at_to: str | None = None,
         start_at_from: str | None = None,
@@ -158,6 +455,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         - Use this raw endpoint for advanced/debug cases where full upstream
           payload shape is required.
         - Avoid workspace-wide unfiltered scans; scope by project/performer/date.
+        - ``search`` maps to the API ``query`` parameter for title/text search.
         """
     
         method = "GET"
@@ -178,6 +476,8 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 "priority": priority,
                 "column_value": column_value,
                 "status_id": status_id,
+                "query": search,
+                "search": search,
                 "end_at_from": end_at_from,
                 "end_at_to": end_at_to,
                 "start_at_from": start_at_from,
@@ -1022,7 +1322,8 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_task_tree(
-        task_slug: str,
+        task_slug: str | None = None,
+        task_id: int | str | None = None,
         depth: int = 2,
         compact: bool = True,
         include_done: bool = True,
@@ -1038,13 +1339,19 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
-        if _is_missing(task_slug):
-            return _validation_error(
-                method=method,
-                endpoint=endpoint,
-                error="task_slug must not be empty",
-                field="task_slug",
-            )
+        resolved_task_ref, id_err = _resolve_task_identifier(
+            task_slug,
+            task_id,
+            method=method,
+            endpoint=endpoint,
+            client=_get_client(config),
+            ws_slug=resolved_ws,
+        )
+        if id_err is not None:
+            return id_err
+        assert resolved_task_ref is not None
+        task_slug = resolved_task_ref
+
         if depth < 1:
             return _validation_error(
                 method=method,
@@ -1420,13 +1727,15 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
 
     @mcp_server.tool(annotations=_ann(idi=True))
     def otask_task_patch(
-        task_slug: str,
+        task_slug: str | None = None,
+        task_id: int | str | None = None,
         name: str | None = None,
         description: str | None = None,
         priority_id: int | str | None = None,
         performers: list[int] | list[str] | None = None,
         end_at: str | None = None,
         board_column_id: int | str | None = None,
+        status: str | None = None,
         merge: bool = True,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -1441,6 +1750,8 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
 
         **priority_id**: 1=low, 2=medium, 3=high, 4=critical.
         **performers**: array of user_id integers from ``otask_members_list``.
+        **status**: shorthand for ``board_column_id`` — ``done``, ``in_progress``,
+        ``review``, or ``todo`` (resolved via the task board columns).
         """
 
         method = "POST"
@@ -1449,7 +1760,69 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
+
+        has_updatable_input = any(
+            value is not None and not _is_missing(value)
+            for value in (name, description, priority_id, performers, end_at, board_column_id, status)
+        )
+        if not has_updatable_input:
+            placeholder_endpoint = endpoint_template.format(
+                ws_slug=resolved_ws,
+                task_slug=task_slug if not _is_missing(task_slug) else "{task_slug}",
+            )
+            return _validation_error(
+                method=method,
+                endpoint=placeholder_endpoint,
+                error="At least one field to patch must be provided (name, description, priority_id, performers, end_at, board_column_id, or status)",
+            )
+
+        lookup_client = None
+        if _is_missing(task_slug) and task_id is not None and not _is_missing(task_id):
+            task_id_text = str(task_id)
+            if not looks_like_task_uuid(task_id_text):
+                lookup_client = _get_client(config)
+
+        resolved_task_ref, id_err = _resolve_task_identifier(
+            task_slug,
+            task_id,
+            method=method,
+            endpoint=endpoint_template.format(ws_slug=resolved_ws, task_slug="{task_slug}"),
+            client=lookup_client,
+            ws_slug=resolved_ws,
+        )
+        if id_err is not None:
+            return id_err
+        assert resolved_task_ref is not None
+        task_slug = resolved_task_ref
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+
+        client = lookup_client or _get_client(config)
+
+        resolved_board_column_id = board_column_id
+        status_applied = False
+        if status is not None and board_column_id is None:
+            get_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
+            try:
+                status_task_data = client.request("GET", get_endpoint)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method="GET", endpoint=get_endpoint)
+
+            status_task_obj = _extract_task_object(status_task_data)
+            columns = _fetch_board_columns_for_task(
+                client,
+                config,
+                resolved_ws,
+                status_task_obj,
+            )
+            resolved_board_column_id = _find_board_column_for_status(columns, status)
+            if resolved_board_column_id is None:
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint,
+                    error=f"Could not resolve status '{status}' to a board column",
+                    field="status",
+                )
+            status_applied = True
 
         # Validate: at least one updatable field must be provided
         provided_fields = _compact_params(
@@ -1459,17 +1832,15 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 "priority_id": priority_id,
                 "performers": performers,
                 "end_at": end_at,
-                "board_column_id": board_column_id,
+                "board_column_id": resolved_board_column_id,
             }
         )
         if not provided_fields:
             return _validation_error(
                 method=method,
                 endpoint=endpoint,
-                error="At least one field to patch must be provided (name, description, priority_id, performers, end_at, or board_column_id)",
+                error="At least one field to patch must be provided (name, description, priority_id, performers, end_at, board_column_id, or status)",
             )
-
-        client = _get_client(config)
 
         if merge:
             # Step 1: GET current task state
@@ -1506,12 +1877,18 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
 
+            changed_fields = list(provided_fields.keys())
+            if status_applied:
+                changed_fields.append("status")
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
             result["_meta"] = {
-                "changed_fields": list(provided_fields.keys()),
+                "changed_fields": changed_fields,
                 "previous_values": previous_values,
                 "merge": True,
             }
+            if status_applied:
+                result["_meta"]["status"] = status
+                result["_meta"]["resolved_board_column_id"] = resolved_board_column_id
             return result
 
         else:
@@ -1521,11 +1898,17 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
+            changed_fields = list(provided_fields.keys())
+            if status_applied:
+                changed_fields.append("status")
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
             result["_meta"] = {
-                "changed_fields": list(provided_fields.keys()),
+                "changed_fields": changed_fields,
                 "merge": False,
             }
+            if status_applied:
+                result["_meta"]["status"] = status
+                result["_meta"]["resolved_board_column_id"] = resolved_board_column_id
             return result
 
     @mcp_server.tool(annotations=_ann(idi=True))
@@ -1802,21 +2185,56 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         date_from: str | None = None,
         date_to: str | None = None,
     ) -> dict[str, Any]:
-        """Get weekly task calendar for an oTask workspace."""
+        """Get weekly task calendar for an oTask workspace.
+
+        Upstream weekly ``/tasks/calendar`` is unavailable on many workspaces.
+        When that route returns 404, this tool falls back to
+        ``/tasks/month-calendar`` for the month containing ``date_from`` (or the
+        current month). Prefer ``otask_task_month_calendar`` for explicit month views.
+        """
     
-        method = "POST"
+        method = "GET"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/calendar"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
-        body = _compact_params({"date_from": date_from, "date_to": date_to})
+        params = _compact_params({"date_from": date_from, "date_to": date_to}) or None
         client = _get_client(config)
         try:
-            data = client.request(method, endpoint, json=body or None)
+            data = client.request(method, endpoint, params=params)
         except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+            if exc.status_code != 404:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+
+            month_source = date_from or date_to
+            if month_source and len(month_source) >= 7:
+                month = month_source[:7]
+            else:
+                month = datetime.now(UTC).strftime("%Y-%m")
+
+            fallback_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/month-calendar"
+            fallback_params = {"month": month}
+            try:
+                data = client.request("GET", fallback_endpoint, params=fallback_params)
+            except OtaskAPIError as fallback_exc:
+                err = _normalize_error(fallback_exc, method="GET", endpoint=fallback_endpoint)
+                err["alternative_tool"] = "otask_task_month_calendar"
+                err["_meta"] = {
+                    "weekly_calendar_unavailable": True,
+                    "alternative_tool": "otask_task_month_calendar",
+                }
+                return err
+
+            result = _normalize_success(method="GET", endpoint=fallback_endpoint, data=data)
+            result["_meta"] = {
+                "fallback": "month_calendar",
+                "requested_weekly_endpoint": endpoint,
+                "alternative_tool": "otask_task_month_calendar",
+                "month": month,
+            }
+            return result
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
@@ -2273,7 +2691,11 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         remind_at: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Set a reminder on an oTask task."""
+        """Set a reminder on an oTask task.
+
+        ``remind_at`` is mapped to upstream JSON fields ``date`` (and ``time`` when
+        an ISO datetime is provided).
+        """
     
         method = "POST"
         config = _config_factory()
@@ -2282,13 +2704,19 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
-        body = _compact_params({"date": remind_at, "remind_at": remind_at})
+        body = build_task_reminder_body(remind_at)
     
         client = _get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+            if _reminder_date_validation_error(exc):
+                try:
+                    data = client.request(method, endpoint, data=body)
+                except OtaskAPIError as retry_exc:
+                    return _normalize_error(retry_exc, method=method, endpoint=endpoint)
+            else:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))

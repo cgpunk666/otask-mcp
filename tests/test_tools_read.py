@@ -218,6 +218,11 @@ def test_project_get_uses_summary_endpoint(fake_setup: dict[str, Any]) -> None:
 
 
 def test_project_boards_list_uses_catalog_endpoint(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "data": {
+            "boards": [{"id": 10, "slug": "kanban", "name": "Kanban", "position": 1, "columns": []}],
+        },
+    }
     result = server.otask_project_boards_list("proj-1")
 
     assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards"
@@ -678,7 +683,7 @@ def test_tasks_compact_list_validates_max_pages(fake_setup: dict[str, Any]) -> N
     result = server.otask_tasks_compact_list(max_pages=0)
 
     assert result["ok"] is False
-    assert result["error"] == "max_pages must be >= 1"
+    assert result["error"] == "max_pages must be >= 1."
     assert result["field"] == "max_pages"
 
 
@@ -1384,7 +1389,7 @@ def test_project_boards_compact_list_fallback_can_include_raw(monkeypatch: pytes
     assert result["ok"] is True
     assert result["fallback"] is True
     assert result["data"]["count"] == 1
-    assert result["data"]["raw"] == summary
+    assert result["data"]["raw"]["boards"][0]["slug"] == "kanban"
 
 
 # ---------------------------------------------------------------------------
@@ -1412,6 +1417,7 @@ def test_payments_list_uses_expected_endpoint_and_filters(fake_setup: dict[str, 
         "path": "/api/v1/ws/main/payments",
         "params": {
             "project_id": 5,
+            "user_id": 10,
             "member_id": 10,
             "category_id": 2,
             "date_from": "2026-01-01",
@@ -1971,10 +1977,10 @@ def test_task_files_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> N
     result = server.otask_task_files_list(task_slug="abc-1")
 
     assert result["ok"] is True
-    assert result["method"] == "PUT"
+    assert result["method"] == "POST"
     assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/files/get"
     req = last_request(fake_setup)
-    assert req["method"] == "PUT"
+    assert req["method"] == "POST"
     assert req["path"] == "/api/v1/ws/main/tasks/abc-1/files/get"
 
 
@@ -2296,7 +2302,7 @@ def test_article_create_sends_title_in_body_not_name(fake_setup: dict[str, Any])
 
     assert result["ok"] is True
     req = last_request(fake_setup)
-    assert req["json"] == {"title": "My Article", "content": "Some text", "parent_id": 5}
+    assert req["json"] == {"title": "My Article", "parent_id": 5}
     assert "name" not in req["json"]
 
 
@@ -2548,7 +2554,7 @@ def test_task_patch_merge_true_includes_changed_fields_and_previous_values(fake_
     assert meta["merge"] is True
     assert sorted(meta["changed_fields"]) == ["end_at", "performers"]
     assert meta["previous_values"]["end_at"] == "2026-06-01T00:00:00Z"
-    assert meta["previous_values"]["performers"] == [10]
+    assert meta["previous_values"]["performers"] == [{"id": 10, "full_name": "User A"}]
 
 
 def test_task_patch_missing_ws_returns_error(monkeypatch: pytest.MonkeyPatch) -> None:

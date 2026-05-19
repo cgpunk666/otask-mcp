@@ -194,6 +194,13 @@ def register_consolidated_finance_members_tools(
                     error="Missing required payment create field(s): name",
                     missing_fields=["name"],
                 )
+            if _is_missing(date):
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint,
+                    error="Missing required payment create field(s): date",
+                    missing_fields=["date"],
+                )
 
             body = build_payment_create_body(
                 name=name,

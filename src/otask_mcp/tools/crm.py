@@ -8,6 +8,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
 from otask_mcp.tools._crm_helpers import (
+    build_crm_company_api_body,
     build_crm_contact_api_body,
     build_crm_deal_api_body,
     build_deal_list_lookups,
@@ -111,7 +112,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             "responsible": _pick_name(company.get("responsible") or company.get("manager")),
             "created_at": company.get("created_at"),
             "updated_at": company.get("updated_at"),
-            "url": company.get("url") or company.get("link"),
+            "url": company.get("url") or company.get("website") or company.get("link"),
         }
 
     def _compact_crm_deal(
@@ -129,6 +130,57 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             compact_people=_compact_people,
             funnel_name=funnel_name,
             lookups=lookups,
+        )
+
+    def _resolve_slug_identifier(
+        slug: str | int | None,
+        entity_id: int | str | None,
+        *,
+        slug_field: str,
+        method: str,
+        endpoint: str,
+    ) -> tuple[str | None, dict[str, Any] | None]:
+        """Accept slug or numeric id and return a URL path segment."""
+
+        if not _is_missing(slug):
+            return str(slug), None
+        if entity_id is not None and not _is_missing(entity_id):
+            return str(entity_id), None
+        return None, _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error=f"{slug_field} or {slug_field.replace('_slug', '_id')} must be provided",
+            field=slug_field,
+        )
+
+    def _resolve_deal_identifier(
+        deal_slug: str | int | None,
+        deal_id: int | str | None,
+        *,
+        method: str,
+        endpoint: str,
+    ) -> tuple[str | None, dict[str, Any] | None]:
+        return _resolve_slug_identifier(
+            deal_slug,
+            deal_id,
+            slug_field="deal_slug",
+            method=method,
+            endpoint=endpoint,
+        )
+
+    def _resolve_company_identifier(
+        company_slug: str | int | None,
+        company_id: int | str | None,
+        *,
+        method: str,
+        endpoint: str,
+    ) -> tuple[str | None, dict[str, Any] | None]:
+        return _resolve_slug_identifier(
+            company_slug,
+            company_id,
+            slug_field="company_slug",
+            method=method,
+            endpoint=endpoint,
         )
 
     # ------------------------------------------------------------------
@@ -452,16 +504,64 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
                 missing_fields=["name"],
             )
 
-        body = _compact_params(
-            {
-                "name": name,
-                "email": email,
-                "phone": phone,
-                "website": website,
-                "address": address,
-                "description": description,
-            }
+        body = build_crm_company_api_body(
+            name=name,
+            email=email,
+            phone=phone,
+            website=website,
+            address=address,
+            description=description,
         )
+
+        client = _get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(idi=True))
+    def otask_crm_company_update(
+        company_slug: str | int | None = None,
+        company_id: int | str | None = None,
+        ws_slug: str | None = None,
+        name: str | None = None,
+        website: str | None = None,
+        description: str | None = None,
+    ) -> dict[str, Any]:
+        """Update a CRM company by slug or id.
+
+        ``company_id`` (int) can be used as alternative to ``company_slug``.
+        """
+
+        method = "PATCH"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/companies/{company}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+
+        resolved_company, id_err = _resolve_company_identifier(
+            company_slug,
+            company_id,
+            method=method,
+            endpoint=endpoint_template,
+        )
+        if id_err is not None:
+            return id_err
+
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, company=resolved_company)
+        body = build_crm_company_api_body(
+            name=name,
+            website=website,
+            description=description,
+        )
+        if not body:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="CRM company update body must not be empty",
+            )
 
         client = _get_client(config)
         try:
@@ -529,8 +629,15 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_crm_deal_get(deal_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
-        """Fetch a single CRM deal by slug."""
+    def otask_crm_deal_get(
+        deal_slug: str | int | None = None,
+        deal_id: int | str | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Fetch a single CRM deal by slug or id.
+
+        ``deal_id`` (int) can be used as alternative to ``deal_slug``.
+        """
 
         method = "GET"
         config = _config_factory()
@@ -538,7 +645,17 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals/{deal_slug}"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=deal_slug)
+
+        resolved_deal, id_err = _resolve_deal_identifier(
+            deal_slug,
+            deal_id,
+            method=method,
+            endpoint=endpoint_template,
+        )
+        if id_err is not None:
+            return id_err
+
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=resolved_deal)
         client = _get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
@@ -547,7 +664,8 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
 
     @mcp_server.tool(annotations=_ann(idi=True))
     def otask_crm_deal_update(
-        deal_slug: str,
+        deal_slug: str | int | None = None,
+        deal_id: int | str | None = None,
         ws_slug: str | None = None,
         name: str | None = None,
         funnel_id: int | str | None = None,
@@ -557,7 +675,10 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         company_id: int | str | None = None,
         description: str | None = None,
     ) -> dict[str, Any]:
-        """Update a CRM deal by slug."""
+        """Update a CRM deal by slug or id.
+
+        ``deal_id`` (int) can be used as alternative to ``deal_slug``.
+        """
 
         method = "PATCH"
         config = _config_factory()
@@ -565,7 +686,17 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals/{deal_slug}"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=deal_slug)
+
+        resolved_deal, id_err = _resolve_deal_identifier(
+            deal_slug,
+            deal_id,
+            method=method,
+            endpoint=endpoint_template,
+        )
+        if id_err is not None:
+            return id_err
+
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=resolved_deal)
         body = build_crm_deal_api_body(
             name=name,
             funnel_id=funnel_id,
@@ -587,10 +718,13 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
     def otask_crm_deal_delete(
-        deal_slug: str,
+        deal_slug: str | int | None = None,
+        deal_id: int | str | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
         """Delete a CRM deal permanently.
+
+        ``deal_id`` (int) can be used as alternative to ``deal_slug``.
 
         WARNING: This is a destructive operation. There is no undo.
         """
@@ -600,7 +734,17 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals/{deal_slug}"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=deal_slug)
+
+        resolved_deal, id_err = _resolve_deal_identifier(
+            deal_slug,
+            deal_id,
+            method=method,
+            endpoint=endpoint_template,
+        )
+        if id_err is not None:
+            return id_err
+
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=resolved_deal)
 
         client = _get_client(config)
         data, err = _do_request(client, config, method, endpoint)

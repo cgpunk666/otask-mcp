@@ -195,12 +195,22 @@ class OtaskClient:
         *,
         params: dict[str, Any] | None = None,
         json: Any = None,
+        data: Any = None,
         files: Any = None,
         auth: bool = True,
     ) -> Any:
         """Send an oTask API request and return a JSON-serializable result."""
 
-        return self._request(method, path, params=params, json=json, files=files, auth=auth, retried=False)
+        return self._request(
+            method,
+            path,
+            params=params,
+            json=json,
+            data=data,
+            files=files,
+            auth=auth,
+            retried=False,
+        )
 
     def _request(
         self,
@@ -209,6 +219,7 @@ class OtaskClient:
         *,
         params: dict[str, Any] | None,
         json: Any,
+        data: Any,
         files: Any,
         auth: bool,
         retried: bool,
@@ -228,6 +239,7 @@ class OtaskClient:
                 path,
                 params=params,
                 json=json,
+                data=data,
                 files=files,
                 headers=headers,
             )
@@ -240,6 +252,7 @@ class OtaskClient:
                     path,
                     params=params,
                     json=json,
+                    data=data,
                     files=files,
                     auth=auth,
                     retried=retried,
@@ -271,6 +284,7 @@ class OtaskClient:
                 path,
                 params=params,
                 json=json,
+                data=data,
                 files=files,
                 auth=auth,
                 retried=retried,
@@ -291,6 +305,7 @@ class OtaskClient:
                 path,
                 params=params,
                 json=json,
+                data=data,
                 files=files,
                 auth=auth,
                 retried=retried,
@@ -306,6 +321,7 @@ class OtaskClient:
                 path,
                 params=params,
                 json=json,
+                data=data,
                 files=files,
                 auth=auth,
                 retried=True,

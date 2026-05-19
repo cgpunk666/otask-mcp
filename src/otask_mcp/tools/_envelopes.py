@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Callable
 
 DEFAULT_LIST_KEYS: tuple[str, ...] = (
     "data",
@@ -476,6 +476,132 @@ def extract_boards_from_payload(payload: Any) -> list[dict[str, Any]]:
         if synthesized:
             return synthesized
     return []
+
+
+def extract_status_columns_from_calendar(payload: Any) -> list[dict[str, Any]]:
+    """Build board columns from month-calendar ``options.statuses`` groups."""
+
+    if not isinstance(payload, dict):
+        return []
+
+    data = payload.get("data", payload)
+    if isinstance(data, dict) and isinstance(data.get("data"), dict):
+        data = data["data"]
+
+    options = data.get("options") if isinstance(data, dict) else None
+    if not isinstance(options, dict):
+        return []
+
+    statuses = options.get("statuses")
+    if not isinstance(statuses, list):
+        return []
+
+    columns: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for status in statuses:
+        if not isinstance(status, dict):
+            continue
+
+        name = status.get("name")
+        col_type = status.get("type")
+        ids = status.get("ids")
+        if isinstance(ids, list) and ids:
+            id_list = ids
+        elif status.get("id") is not None:
+            id_list = [status["id"]]
+        else:
+            continue
+
+        for col_id in id_list:
+            key = str(col_id)
+            if key in seen:
+                continue
+            seen.add(key)
+            column: dict[str, Any] = {"id": col_id, "name": name}
+            if col_type is not None:
+                column["type"] = col_type
+            columns.append(column)
+    return columns
+
+
+def _normalize_reminder_time(time_part: str) -> str:
+    """Normalize ISO time to ``HH:MM`` for the oTask reminder API."""
+
+    cleaned = time_part.replace("Z", "").strip()
+    if not cleaned:
+        return ""
+
+    for separator in ("+", "-"):
+        offset_index = cleaned.find(separator, 1)
+        if offset_index > 0:
+            cleaned = cleaned[:offset_index]
+            break
+
+    segments = cleaned.split(":")
+    if len(segments) >= 2:
+        return f"{segments[0]}:{segments[1]}"
+    return cleaned
+
+
+def build_task_reminder_body(remind_at: str) -> dict[str, str]:
+    """Map MCP ``remind_at`` to oTask reminder JSON fields (``date``, optional ``time``)."""
+
+    text = remind_at.strip()
+    if "T" in text:
+        date_part, time_part = text.split("T", 1)
+        body: dict[str, str] = {"date": date_part}
+        normalized_time = _normalize_reminder_time(time_part)
+        if normalized_time:
+            body["time"] = normalized_time
+        return body
+    return {"date": text}
+
+
+def looks_like_task_uuid(value: str) -> bool:
+    """Return True when ``value`` looks like a task slug UUID."""
+
+    text = value.strip()
+    if len(text) != 36:
+        return False
+    parts = text.split("-")
+    return len(parts) == 5 and all(part.isalnum() for part in parts)
+
+
+def lookup_task_slug_by_id(
+    client: Any,
+    ws_slug: str,
+    task_id: int | str,
+    *,
+    extract_task_items: Callable[[Any], list[dict[str, Any]]],
+    extract_response_meta: Callable[[Any], dict[str, Any]],
+) -> str | None:
+    """Resolve a numeric task id to its UUID slug via ``GET /tasks`` pagination."""
+
+    target = str(task_id)
+    endpoint = f"/api/v1/ws/{ws_slug}/tasks"
+    last_page = 1
+    for page in range(1, 6):
+        try:
+            data = client.request("GET", endpoint, params={"page": page, "per_page": 100})
+        except Exception:
+            return None
+
+        for task in extract_task_items(data):
+            if str(task.get("id")) != target:
+                continue
+            slug = task.get("slug")
+            if slug:
+                return str(slug)
+
+        meta = extract_response_meta(data)
+        last_page_raw = meta.get("last_page") or meta.get("pages")
+        try:
+            last_page = max(int(last_page_raw or 1), 1)
+        except (TypeError, ValueError):
+            last_page = 1
+        if page >= last_page:
+            break
+    return None
 
 
 def build_interval_add_body(

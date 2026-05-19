@@ -31,7 +31,7 @@ BUDGET = {
         "max_param_chars": 12_000,
     },
     "consolidated+short": {
-        "max_tools": 125,
+        "max_tools": 127,
         "max_schema_chars": 95_000,   # generous ~20% headroom over ~81k
         "max_desc_chars": 35_000,
         "max_param_chars": 35_000,

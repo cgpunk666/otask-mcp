@@ -155,8 +155,10 @@ def register_articles_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         ws_slug: str | None = None,
         name: str | None = None,
         content: str | None = None,
+        parent_id: int | str | None = None,
+        parent_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Update a knowledge base article by slug. At least one of ``name`` or ``content`` is required."""
+        """Update a knowledge base article by slug. At least one field is required."""
 
         method = "POST"
         config = _config_factory()
@@ -169,6 +171,8 @@ def register_articles_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
             {
                 "title": name,
                 "content": content,
+                "parent_id": parent_id,
+                "parent_slug": parent_slug,
             }
         )
         if not body:

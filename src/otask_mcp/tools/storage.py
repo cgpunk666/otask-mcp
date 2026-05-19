@@ -10,6 +10,7 @@ from mcp.types import ToolAnnotations as _TA
 from otask_mcp.tools._storage_helpers import (
     build_storage_create_folder_body,
     build_storage_upload_file_variants,
+    extract_storage_root_folder_slug,
     normalize_optional_storage_slug,
 )
 
@@ -95,7 +96,10 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         ws_slug: str | None = None,
         parent_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Create a folder in storage."""
+        """Create a folder in storage.
+
+        If ``parent_slug`` is omitted, creates in workspace root folder.
+        """
 
         method = "POST"
         config = _config_factory()
@@ -114,7 +118,35 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             )
 
         assert name is not None
-        body = build_storage_create_folder_body(name=name, parent_slug=parent_slug)
+        resolved_parent_slug = normalize_optional_storage_slug(parent_slug)
+        if resolved_parent_slug is None:
+            browse_endpoint = f"/api/v1/ws/{resolved_ws}/storages"
+            client = _get_client(config)
+            try:
+                browse_data = client.request("GET", browse_endpoint)
+            except OtaskAPIError as exc:
+                if exc.status_code == 500:
+                    browse_endpoint = f"/api/v1/ws/{resolved_ws}/storages/media"
+                    try:
+                        browse_data = client.request("GET", browse_endpoint)
+                    except OtaskAPIError as fallback_exc:
+                        return _normalize_error(
+                            fallback_exc,
+                            method="GET",
+                            endpoint=browse_endpoint,
+                        )
+                else:
+                    return _normalize_error(exc, method="GET", endpoint=browse_endpoint)
+
+            resolved_parent_slug = extract_storage_root_folder_slug(browse_data)
+            if resolved_parent_slug is None:
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint,
+                    error="Could not resolve workspace root storage folder; pass parent_slug explicitly",
+                )
+
+        body = build_storage_create_folder_body(name=name, parent_slug=resolved_parent_slug)
 
         client = _get_client(config)
         try:

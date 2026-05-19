@@ -717,7 +717,15 @@
     "section": "Финансы",
     "title": "Создать платеж",
     "method": "POST",
-    "path": "/api/v1/ws/{ws_slug}/payments/create"
+    "path": "/api/v1/ws/{ws_slug}/payments/create",
+    "mcp_tool": "otask_payment_create",
+    "required_params": [
+      "name",
+      "date"
+    ],
+    "param_descriptions": {
+      "date": "Payment date (YYYY-MM-DD)"
+    }
   },
   {
     "section": "Финансы",
@@ -1215,7 +1223,13 @@
     "section": "CRM",
     "title": "Обновить поле компании",
     "method": "PATCH",
-    "path": "/api/v1/ws/{ws_slug}/crm/companies/{company}"
+    "path": "/api/v1/ws/{ws_slug}/crm/companies/{company}",
+    "mcp_tool": "otask_crm_company_update",
+    "param_descriptions": {
+      "company_slug": "Company slug or numeric id",
+      "company_id": "Alternative to company_slug",
+      "website": "Company website URL (maps to API field url)"
+    }
   },
   {
     "section": "CRM",
@@ -1407,7 +1421,12 @@
     "section": "База знаний",
     "title": "Обновить документ",
     "method": "POST",
-    "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}/update"
+    "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}/update",
+    "mcp_tool": "otask_article_update",
+    "param_descriptions": {
+      "parent_id": "Parent article id for hierarchy",
+      "parent_slug": "Parent article slug for hierarchy"
+    }
   },
   {
     "section": "База знаний",
