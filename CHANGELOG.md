@@ -7,51 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.11.2] - 2026-05-25
+## [1.3.0] - 2026-05-25
+
+### Added
+- `otask_crm_company_update`: new tool for updating company fields
+- `otask_workspace_cleanup`: bulk delete by name prefix (dry_run + confirm modes)
+- `otask_tool_search`: Russian→English synonym expansion (20 terms), `auto_expanded` boolean
+- `otask_help`: added `ws_slug` to all examples, documented `otask_task_create_subtask`, board_column_id workflow
+- `otask_article_update`: support `parent_id` and `parent_slug`
+- `otask_tasks_list`: add `search` parameter (maps to API `query`/`search`)
+- `tests/test_wave4_fixes.py`: Wave 4 regression tests (reminder body, calendar fallback, status resolution, completed-column type resolution)
 
 ### Fixed
 - `otask_task_set_reminder`: normalize `remind_at` → JSON `date` + `HH:MM` `time` (API expects `10:00`, not seconds); retry with form-encoded body on date validation 422
-- `otask_task_patch`: resolve `status` shorthand via board column `type` (`completed`, `in_progress`, `new`, `review`) before fuzzy name matching; fall back to month-calendar `options.statuses` when board endpoints are empty/unavailable
+- `otask_task_calendar`: change HTTP method from POST to GET (fixes 405); fall back to `GET /tasks/month-calendar` when weekly route returns 404
+- `otask_task_patch` / `otask_task_tree`: accept `task_id` (int) as alias for `task_slug`; resolve numeric `task_id` to UUID slug via paginated `GET /tasks`
+- `otask_task_patch`: accept `status` shorthand ("done"/"in_progress"/"review"/"todo"); resolve via board column `type` (`completed`, `in_progress`, `new`, `review`) before fuzzy name matching; fall back to month-calendar `options.statuses` when board endpoints are empty/unavailable; fuzzy RU/EN status shorthand matching; project-board fallback when workspace boards are empty; validate updatable fields before creating client for `task_id` lookup
+- `otask_crm_deal_update` / `get` / `delete`: accept `deal_id` (int) as alias for `deal_slug`
 - `otask_crm_company_create` / `update`: map MCP `website` → API field `url`
-
-### Added
-- `tests/test_wave4_fixes.py`: regression for completed-column type resolution
-
-## [0.11.1] - 2026-05-25
-
-### Fixed
-- `otask_task_set_reminder`: map `remind_at` → JSON `date`/`time` (fixes upstream 422)
-- `otask_task_calendar`: fall back to `GET /tasks/month-calendar` when weekly route returns 404
-- `otask_task_patch` / `otask_task_tree`: resolve numeric `task_id` to UUID slug via paginated `GET /tasks`
-- `otask_task_patch`: fuzzy RU/EN status shorthand matching; project-board fallback when workspace boards are empty
-- `otask_task_patch`: validate updatable fields before creating client for `task_id` lookup
-- `otask_crm_company_create` / `update`: map MCP `website` → API field `website` (not `url`)
-- `OtaskClient.request`: support `data=` for form-encoded POST bodies
-
-### Added
-- `tests/test_wave4_fixes.py`: Wave 4 regression tests (reminder body, calendar fallback, status resolution)
-
-## [0.11.0] - 2026-05-25
-
-### Fixed
-- `otask_task_set_reminder`: map `remind_at` → `date` in API body (fixes upstream 422)
-- `otask_task_calendar`: change HTTP method from POST to GET (fixes 405)
+- `otask_payment_create`: `date` now required in schema with validation
+- `otask_storage_create_folder`: `parent_slug` optional (defaults to workspace root)
 - `otask_call`: sync docstring with destructive-tool block policy
 - `otask_schema_summary` / `otask_tool_schema`: resolve hidden tools from full registry (not just exposed)
-- `otask_task_patch` / `otask_task_tree`: accept `task_id` (int) as alias for `task_slug`
-- `otask_task_patch`: accept `status` shorthand ("done"/"in_progress"/"review"/"todo") resolved via board column
-- `otask_tasks_list`: add `search` parameter (maps to API `query`/`search`)
-- `otask_payment_create`: `date` now required in schema with validation
-- `otask_crm_deal_update` / `get` / `delete`: accept `deal_id` (int) as alias for `deal_slug`
-- `otask_storage_create_folder`: `parent_slug` optional (defaults to workspace root)
-- `otask_crm_company_create`: map `website` → `url` in API body
+- `OtaskClient.request`: support `data=` for form-encoded POST bodies
 
-### Added
-- `otask_tool_search`: Russian→English synonym expansion (20 terms), `auto_expanded` boolean
-- `otask_crm_company_update`: new tool for updating company fields
-- `otask_workspace_cleanup`: bulk delete by name prefix (dry_run + confirm modes)
-- `otask_help`: added `ws_slug` to all examples, documented `otask_task_create_subtask`, board_column_id workflow
-- `otask_article_update`: support `parent_id` and `parent_slug`
+### Quality
+- 624 tests passing across regression waves 1–5
+- `ruff check` + `mypy` clean
 
 ## [1.2.0] - 2026-05-25
 
