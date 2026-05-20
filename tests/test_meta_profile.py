@@ -296,6 +296,71 @@ def test_tool_search_russian_query_expands_to_english() -> None:
     assert any("task" in tool["name"] for tool in result["tools"])
 
 
+def test_tool_search_russian_vocabulary_broad() -> None:
+    """Several Russian domain terms should expand and return matches."""
+    from otask_mcp.tools.discovery import _RU_EN
+
+    assert len(_RU_EN) >= 80
+
+    for term in ("файл", "платеж", "исполнитель", "компания", "статья"):
+        result = server.otask_tool_search(query=term)
+        assert result["count"] >= 1, f"No results for Russian term '{term}'"
+        assert result["auto_expanded"] is True
+
+
+def test_tool_search_category_filter_storage() -> None:
+    """category=storage limits results to storage tools."""
+    result = server.otask_tool_search(query="файл", category="storage")
+
+    assert result["count"] >= 1
+    assert result["filters"]["category"] == "storage"
+    for tool in result["tools"]:
+        assert tool["category"] == "storage"
+        assert tool["name"].startswith("otask_storage")
+
+
+def test_tool_search_category_filter_crm() -> None:
+    """category=crm returns CRM company/contact tools with required_params."""
+    result = server.otask_tool_search(query="crm", category="crm")
+
+    assert result["count"] >= 1
+    assert result["filters"]["category"] == "crm"
+    for tool in result["tools"]:
+        assert tool["category"] == "crm"
+        assert "crm" in tool["name"]
+        assert "required_params" in tool
+        assert isinstance(tool["required_params"], list)
+
+
+def test_tool_search_russian_ispolnitel() -> None:
+    """Russian 'исполнитель' should match performer-related tools."""
+    result = server.otask_tool_search(query="исполнитель")
+
+    assert result["count"] >= 1
+    assert result["auto_expanded"] is True
+    names = " ".join(t["name"] for t in result["tools"])
+    assert "member" in names or "task" in names or "performer" in names.lower()
+
+
+def test_tool_search_required_params_in_results() -> None:
+    """Each search result includes required_params list from tool schema."""
+    result = server.otask_tool_search(query="otask_task_get")
+
+    assert result["count"] >= 1
+    task_get = [t for t in result["tools"] if t["name"] == "otask_task_get"]
+    assert len(task_get) == 1
+    assert "required_params" in task_get[0]
+    assert "task_slug" in task_get[0]["required_params"]
+
+
+def test_tool_search_invalid_category() -> None:
+    """Invalid category returns validation error."""
+    result = server.otask_tool_search(query="task", category="invalid")
+
+    assert result.get("ok") is False
+    assert "Invalid category" in result.get("error", "")
+
+
 def test_tool_search_auto_expanded_false_when_not_applied() -> None:
     """auto_expanded should be false (not null) when no expansion ran."""
     result = server.otask_tool_search(query="zzzz_nonexistent_tool_xyz")
@@ -313,6 +378,7 @@ def test_tool_search_returns_filters() -> None:
     assert result["filters"]["domain"] == "tasks"
     assert result["filters"]["action"] == "write"
     assert result["filters"]["read_only"] is False
+    assert result["filters"]["category"] is None
 
 
 # ── Phase 2: relevance scoring ──────────────────────────────────────────────

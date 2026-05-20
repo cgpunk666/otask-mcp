@@ -28,25 +28,154 @@ _SCHEMA_CACHE_MAXSIZE = 200
 
 # ── Search auto-expand: domain synonyms for 0-result recovery ────────────────
 _RU_EN: dict[str, str] = {
+    # Tasks
     "задача": "task",
     "задачи": "tasks",
+    "задач": "tasks",
+    "задачу": "task",
+    "задание": "task",
+    "задания": "task",
+    "тикет": "ticket",
+    "тикеты": "tickets",
+    "подзадача": "subtask",
+    "подзадачи": "subtasks",
+    "дерево": "tree",
+    "исполнитель": "performer",
+    "исполнители": "performers",
+    "назначить": "assign",
+    "дедлайн": "deadline",
+    "срок": "deadline",
+    "приоритет": "priority",
+    "статус": "status",
+    "напомнить": "remind",
+    "напоминание": "reminder",
+    "напоминания": "reminder",
+    "календарь": "calendar",
+    "комментарий": "comment",
+    "комментарии": "comments",
+    "трекер": "tracker",
+    "время": "time",
+    "таймер": "timer",
+    "список": "list",
+    "поиск": "search",
+    # Projects
     "проект": "project",
     "проекты": "projects",
+    "проектов": "projects",
+    "архивировать": "archive",
+    "пин": "pin",
+    "доска": "board",
+    "доски": "boards",
+    "колонка": "column",
+    "колонки": "columns",
+    "этап": "stage",
+    "этапы": "stage",
+    # Finance
     "платёж": "payment",
     "платеж": "payment",
     "платежи": "payments",
+    "платежа": "payment",
+    "оплата": "payment",
+    "счёт": "invoice",
+    "счет": "invoice",
+    "счета": "invoices",
+    "расход": "expense",
+    "расходы": "expense",
+    "доход": "income",
+    "доходы": "income",
+    "транзакция": "transaction",
+    "транзакции": "transaction",
     "финансы": "finance",
     "финансовый": "finance",
-    "удалить": "delete",
-    "создать": "create",
-    "участник": "member",
-    "участники": "members",
+    "бюджет": "budget",
+    "категория": "category",
+    "категории": "categories",
+    # CRM
+    "crm": "crm",
+    "компания": "company",
+    "компании": "companies",
+    "клиент": "client",
+    "клиенты": "clients",
+    "контрагент": "client",
+    "контрагенты": "clients",
     "сделка": "deal",
     "сделки": "deals",
+    "контакт": "contact",
+    "контакты": "contacts",
+    "лид": "lead",
+    "лиды": "leads",
+    "воронка": "funnel",
+    "воронки": "funnel",
+    # Storage
+    "файл": "file",
+    "файлы": "files",
+    "хранилище": "storage",
+    "загрузить": "upload",
+    "скачать": "download",
+    "папка": "folder",
+    "папки": "folders",
+    "документ": "document",
+    "документы": "documents",
+    # Articles
     "статья": "article",
     "статьи": "articles",
-    "хранилище": "storage",
+    "wiki": "wiki",
+    "знания": "knowledge",
+    "знаний": "knowledge",
+    "база": "knowledge",
+    "документация": "documentation",
+    # Members
+    "участник": "member",
+    "участники": "members",
+    "участников": "members",
+    "команда": "team",
+    "пользователь": "user",
+    "пользователи": "users",
+    "роль": "role",
+    "роли": "roles",
+    "приглашение": "invite",
+    "пригласить": "invite",
+    "сотрудник": "member",
+    "сотрудники": "members",
+    # Workspace
+    "воркспейс": "workspace",
+    "рабочее": "workspace",
+    "пространство": "workspace",
+    "обзор": "overview",
+    "очистка": "cleanup",
+    # Discovery
+    "помощь": "help",
+    "справка": "help",
+    "схема": "schema",
+    "инструмент": "tool",
+    "инструменты": "tools",
+    # Common actions
+    "создать": "create",
+    "обновить": "update",
+    "удалить": "delete",
+    "получить": "get",
+    "добавить": "add",
+    "переместить": "move",
+    "отчёт": "report",
+    "отчет": "report",
+    "отчёты": "reports",
+    "отчеты": "reports",
+    "тег": "tag",
+    "теги": "tags",
 }
+
+# User-facing search categories (distinct from classify_domain internal tags)
+_SEARCH_CATEGORIES: frozenset[str] = frozenset({
+    "tasks",
+    "projects",
+    "finance",
+    "crm",
+    "storage",
+    "articles",
+    "members",
+    "workspace",
+    "discovery",
+})
 
 _SEARCH_SYNONYMS: dict[str, list[str]] = {
     "tasks": ["projects", "boards"],
@@ -72,6 +201,73 @@ _SEARCH_SYNONYMS: dict[str, list[str]] = {
     "статьи": ["articles"],
     "склад": ["storage"],
 }
+
+
+def _classify_search_category(tool_name: str) -> str:
+    """Map a tool name to a user-facing search category.
+
+    Categories are coarser than ``classify_domain`` internal tags and are used
+    by the ``category`` filter on ``otask_tool_search``.
+    """
+
+    if tool_name.startswith(("otask_task", "otask_tasks", "otask_kanban")):
+        return "tasks"
+    if tool_name.startswith(
+        ("otask_comment", "otask_comments", "otask_tag", "otask_custom_field")
+    ):
+        return "tasks"
+    if tool_name.startswith(("otask_task_column", "otask_task_columns")):
+        return "tasks"
+    if tool_name.startswith(("otask_project", "otask_projects", "otask_board")):
+        return "projects"
+    if tool_name.startswith(("otask_payment", "otask_payments")):
+        return "finance"
+    if tool_name.startswith(("otask_crm_deal", "otask_crm_deals")):
+        return "finance"
+    if tool_name.startswith(
+        (
+            "otask_crm_company",
+            "otask_crm_companies",
+            "otask_crm_contact",
+            "otask_crm_contacts",
+            "otask_crm_funnel",
+        )
+    ):
+        return "crm"
+    if tool_name.startswith("otask_storage"):
+        return "storage"
+    if tool_name.startswith(("otask_article", "otask_articles")):
+        return "articles"
+    if tool_name.startswith(
+        ("otask_member", "otask_members", "otask_role", "otask_roles", "otask_team")
+    ):
+        return "members"
+    if tool_name.startswith("otask_workspace"):
+        return "workspace"
+    if tool_name.startswith(
+        (
+            "otask_schema",
+            "otask_tool",
+            "otask_help",
+            "otask_call",
+        )
+    ):
+        return "discovery"
+    if tool_name in ("otask_teams_list",):
+        return "workspace"
+    return "discovery" if classify_domain(tool_name) == "discovery" else "workspace"
+
+
+def _extract_required_params(tool_obj: Any) -> list[str]:
+    """Return required parameter names from a tool's JSON schema."""
+    params = getattr(tool_obj, "parameters", None)
+    if not params or not isinstance(params, dict):
+        return []
+    required: list[str] = params.get("required", []) or []
+    properties = params.get("properties", {}) or {}
+    if not isinstance(properties, dict):
+        return list(required)
+    return [p for p in required if p in properties]
 
 # ── Help topics ──────────────────────────────────────────────────────────────
 
@@ -628,6 +824,7 @@ def register_discovery_tools(
     def otask_tool_search(
         query: str,
         domain: str | None = None,
+        category: str | None = None,
         action: str | None = None,
         read_only: bool | None = None,
     ) -> dict[str, Any]:
@@ -638,13 +835,20 @@ def register_discovery_tools(
         whether the tool is directly callable through the current profile.
 
         Returns matching tool names with relevance scores, descriptions,
-        domain tags, related tools, and inferred example arguments.
-        Filters: ``domain`` (tasks/crm/projects/members/finance/etc.),
-        ``action`` (read/write), ``read_only`` (True = only read tools).
+        domain tags, ``required_params``, related tools, and inferred example
+        arguments. Filters:
 
-        Auto-expands: when 0 results, tries domain synonyms and Russian→English
-        token translation (e.g. ``задача`` → ``task``). Returned ``auto_expanded``
-        is ``true`` when translation/synonyms were applied, otherwise ``false``.
+        - ``domain`` — internal domain tag (tasks/crm/projects/members/finance/etc.)
+        - ``category`` — coarse bucket: ``tasks``, ``projects``, ``finance``,
+          ``crm``, ``storage``, ``articles``, ``members``, ``workspace``,
+          ``discovery``
+        - ``action`` — ``read`` or ``write``
+        - ``read_only`` — when ``True``, only read tools
+
+        Russian queries are supported: known Russian tokens are auto-translated
+        to English before matching (e.g. ``задача`` → ``task``, ``файл`` → ``file``,
+        ``исполнитель`` → ``performer``). When translation or domain synonyms
+        were applied, ``auto_expanded`` is ``true``.
 
         Use this to discover what oTask operations are available before
         calling them with ``otask_tool_schema`` and ``otask_call``.
@@ -653,6 +857,7 @@ def register_discovery_tools(
         def _run_search(
             q: str | None,
             dom: str | None,
+            cat: str | None,
             act: str | None,
             ro: bool | None,
         ) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
@@ -673,6 +878,7 @@ def register_discovery_tools(
             for tool_name in sorted(search_tools.keys()):
                 tool_obj = search_tools[tool_name]
                 tool_domain = classify_domain(tool_name)
+                tool_category = _classify_search_category(tool_name)
                 tool_action = classify_operation(tool_name)
                 tool_tag = domain_tag(tool_name)
                 description = (tool_obj.description or "").strip()
@@ -682,6 +888,8 @@ def register_discovery_tools(
                     description = description[bracket_end + 2:]
 
                 if dom and tool_domain != dom:
+                    continue
+                if cat and tool_category != cat:
                     continue
                 if act and tool_action != act:
                     continue
@@ -693,32 +901,53 @@ def register_discovery_tools(
                 relevance = _compute_relevance(query, tool_name, description)
                 related = _find_related_tools(tool_name, tool_domain, search_tools)
                 example_args = _infer_example_args(tool_obj)
+                required_params = _extract_required_params(tool_obj)
 
                 results.append({
                     "name": tool_name,
                     "description": description,
                     "domain": tool_domain,
+                    "category": tool_category,
                     "action": tool_action,
                     "tag": tool_tag,
                     "relevance_score": relevance["score"],
                     "relevance_kind": relevance["kind"],
+                    "required_params": required_params,
                     "related_tools": related,
                     "example_args": example_args,
                     "exposed": tool_name in _tools,
                 })
 
             results.sort(key=lambda r: r["relevance_score"], reverse=True)
-            filters = {"domain": dom, "action": act, "read_only": ro}
+            filters = {
+                "domain": dom,
+                "category": cat,
+                "action": act,
+                "read_only": ro,
+            }
             return results, filters, search_tools
+
+        cat_norm = (category or "").strip().casefold() or None
+        if cat_norm and cat_norm not in _SEARCH_CATEGORIES:
+            return _validation_error(
+                method="otask_tool_search",
+                endpoint="",
+                error=(
+                    f"Invalid category '{category}'. "
+                    f"Valid values: {', '.join(sorted(_SEARCH_CATEGORIES))}"
+                ),
+            )
 
         translated_query, ru_expanded = _translate_ru_query(query or "")
         if ru_expanded:
             results, filters, _ = _run_search(
-                translated_query, domain, action, read_only
+                translated_query, domain, cat_norm, action, read_only
             )
             auto_expanded = bool(results)
         else:
-            results, filters, _ = _run_search(query, domain, action, read_only)
+            results, filters, _ = _run_search(
+                query, domain, cat_norm, action, read_only
+            )
             auto_expanded = False
 
         # ── Auto-expand: 0 results → try domain synonyms ───────────────
@@ -726,7 +955,7 @@ def register_discovery_tools(
             if domain and domain in _SEARCH_SYNONYMS:
                 for synonym_domain in _SEARCH_SYNONYMS[domain]:
                     syn_results, _, _ = _run_search(
-                        query, synonym_domain, action, read_only
+                        query, synonym_domain, cat_norm, action, read_only
                     )
                     if syn_results:
                         auto_expanded = True
@@ -740,7 +969,7 @@ def register_discovery_tools(
                     if ru_word in query_norm or ru_word in query_tokens:
                         for en_domain in en_domains:
                             syn_results, _, _ = _run_search(
-                                query, en_domain, action, read_only
+                                query, en_domain, cat_norm, action, read_only
                             )
                             if syn_results:
                                 auto_expanded = True
