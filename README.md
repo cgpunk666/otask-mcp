@@ -269,6 +269,7 @@ pytest --cov=otask_mcp --cov-report=term-missing
 
 - `docs/cookbook.md`
 - `docs/setup-linux-macos-windows.md`
+- `docs/enterprise-roadmap.md`
 
 ---
 

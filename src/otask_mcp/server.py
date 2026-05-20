@@ -123,10 +123,43 @@ def _normalize_success(*, method: str, endpoint: str, data: Any) -> dict[str, An
     }
 
 
-def _error_code_for_endpoint(status_code: int | None, endpoint: str) -> str:
-    """Map HTTP status + endpoint to stable MCP error codes."""
+_FEATURE_GATED_ENDPOINT_HINTS = (
+    "/kanbans",
+    "/payments",
+    "/finance",
+)
 
-    if status_code == 404 and "/kanbans" in endpoint:
+_FEATURE_GATED_BODY_HINTS = (
+    "неизвестный тип",
+    "module unavailable",
+    "feature unavailable",
+    "not available for your plan",
+    "тариф",
+)
+
+
+def _is_feature_unavailable_404(*, status_code: int | None, endpoint: str, body: Any) -> bool:
+    """Classify 404 responses that likely come from feature-gated modules.
+
+    oTask can return 404 for unavailable paid modules (for example, kanban),
+    which is operationally different from a missing record.
+    """
+
+    if status_code != 404:
+        return False
+
+    endpoint_text = endpoint.casefold()
+    if any(hint in endpoint_text for hint in _FEATURE_GATED_ENDPOINT_HINTS):
+        return True
+
+    body_text = str(body).casefold()
+    return any(hint in body_text for hint in _FEATURE_GATED_BODY_HINTS)
+
+
+def _error_code_for_endpoint(status_code: int | None, endpoint: str, *, body: Any = None) -> str:
+    """Map HTTP status + endpoint/body to stable MCP error codes."""
+
+    if _is_feature_unavailable_404(status_code=status_code, endpoint=endpoint, body=body):
         return "feature_unavailable"
     if status_code == 404:
         return "not_found"
@@ -142,7 +175,7 @@ def _error_code_for_endpoint(status_code: int | None, endpoint: str) -> str:
 def _normalize_error(error: OtaskAPIError, *, method: str, endpoint: str) -> dict[str, Any]:
     """Wrap a normalized client error with endpoint metadata."""
 
-    error_code = _error_code_for_endpoint(error.status_code, endpoint)
+    error_code = _error_code_for_endpoint(error.status_code, endpoint, body=error.body)
     message = error.message
     if error_code == "feature_unavailable":
         message = "Feature unavailable in current oTask plan/workspace"
