@@ -53,6 +53,12 @@ set +a
 python scripts/smoke_otask.py
 ```
 
+For live contract verification (classifies expected feature-gated 404 vs real failures):
+
+```bash
+python scripts/live_contract_smoke.py
+```
+
 What this validates:
 
 - Required env vars are present
