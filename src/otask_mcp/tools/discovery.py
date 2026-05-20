@@ -272,6 +272,42 @@ def _extract_required_params(tool_obj: Any) -> list[str]:
 # ── Help topics ──────────────────────────────────────────────────────────────
 
 HELP_TOPICS: dict[str, dict[str, Any]] = {
+    "getting_started": {
+        "summary": "Connect to oTask and run your first workspace-scoped calls.",
+        "tools": [
+            "otask_teams_list",
+            "otask_workspace_overview",
+            "otask_tool_search",
+            "otask_tool_schema",
+            "otask_call",
+            "otask_help",
+        ],
+        "example": (
+            "1. otask_teams_list() → copy the workspace UUID (ws_slug)\n"
+            "2. otask_workspace_overview(ws_slug='<your-ws-slug>')\n"
+            "3. otask_tool_search(query='task', category='tasks')\n"
+            "4. otask_call(tool_name='otask_tasks_compact_list', args={'ws_slug': '<your-ws-slug>'})"
+        ),
+        "tips": [
+            "ws_slug is the workspace UUID from otask_teams_list — not the human-readable name.",
+            "Pass ws_slug to every workspace-scoped tool unless OTASK_DEFAULT_WS_SLUG is set.",
+            "Discovery flow: otask_workspace_overview → otask_tool_search(category=...) → otask_call.",
+            "For ws_slug details see otask_help(topic='ws_slug').",
+        ],
+        "next_tool": "otask_teams_list",
+    },
+    "ws_slug": {
+        "summary": "What ws_slug is and how to find the correct workspace UUID.",
+        "tools": ["otask_teams_list", "otask_workspace_overview", "otask_auth_status"],
+        "example": "otask_teams_list()",
+        "tips": [
+            "ws_slug is a UUID string like '866076a5-0711-4045-8b42-00d5b1e6f70c'.",
+            "Do not use the workspace display name as ws_slug — the API returns 404.",
+            "Set OTASK_DEFAULT_WS_SLUG env var to skip passing ws_slug on every call.",
+            "otask_teams_list shows all workspaces you can access with their slugs.",
+        ],
+        "next_tool": "otask_teams_list",
+    },
     "assign-performer": {
         "summary": "Assign a performer to a task using their user_id.",
         "tools": [
@@ -365,8 +401,8 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "type='expense', date='2026-05-20')"
         ),
         "tips": [
-            "Payment types: 100=income, 200=expense.",
-            "date is required (YYYY-MM-DD).",
+            "Payment types: expense=200, income=100 (aliases or numeric type_id).",
+            "Required: name, date (YYYY-MM-DD), type.",
             "Use date_from/date_to to scope list results.",
             "otask_payment_categories_list returns category IDs for filtering.",
         ],
@@ -742,7 +778,7 @@ def register_discovery_tools(
         Returns a summary, relevant tool names, example call, tips, and
         a recommended next tool to call.
 
-        **Topics**: assign-performer, create-subtask, update-task, create-project,
+        **Topics**: getting_started, ws_slug, assign-performer, create-subtask, update-task, create-project,
         manage-priorities, payments, articles, crm-deal, boards, members,
         tasks-overview, workspace-setup, all (default)
 

@@ -203,9 +203,11 @@ def test_help_known_next_tools() -> None:
 
 # ── Phase 2: all 12 topics present ─────────────────────────────────────────
 
-def test_all_twelve_topics_present() -> None:
-    """All 12 help topics defined in the plan are present."""
+def test_all_help_topics_present() -> None:
+    """All documented help topics are present in otask_help(topic='all')."""
     required_topics = {
+        "getting_started",
+        "ws_slug",
         "assign-performer",
         "create-subtask",
         "update-task",

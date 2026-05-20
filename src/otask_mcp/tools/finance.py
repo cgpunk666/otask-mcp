@@ -21,6 +21,7 @@ from ._envelopes import (
     merge_payment_update_body,
     normalize_export_format,
     payment_type_id,
+    payment_type_id,
     resolve_type_id,
 )
 
@@ -255,8 +256,8 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
     def otask_payment_create(
         name: str,
         date: str,
+        type: str,
         amount: float | int | str | None = None,
-        type: str | None = None,
         project_id: int | str | None = None,
         member_id: int | str | None = None,
         category_id: int | str | None = None,
@@ -265,10 +266,12 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
     ) -> dict[str, Any]:
         """Create a payment.
 
-        Required: ``name``, ``date`` (Payment date, YYYY-MM-DD).
+        Required: ``name``, ``date`` (Payment date, YYYY-MM-DD), ``type``.
 
-        The MCP parameters ``date`` and ``type`` are mapped to the API fields
-        ``payment_date`` and ``type_id`` respectively.
+        ``type`` accepts ``expense`` (200), ``income`` (100), or numeric
+        ``100``/``200``. Mapped to API field ``type_id``.
+
+        The MCP parameter ``date`` is mapped to the API field ``payment_date``.
         """
 
         method = "POST"
@@ -292,6 +295,20 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
                 endpoint=endpoint,
                 error="Missing required payment create field(s): date",
                 missing_fields=["date"],
+            )
+        if _is_missing(type):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Missing required payment create field(s): type",
+                missing_fields=["type"],
+            )
+        if payment_type_id(type) is None:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Invalid payment type. Use 'expense' (200), 'income' (100), or numeric 100/200.",
+                field="type",
             )
 
         body = build_payment_create_body(

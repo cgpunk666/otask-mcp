@@ -67,12 +67,22 @@ def fake_setup(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 
 
 def test_tasks_list_maps_search_to_query(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "data": [
+            {"id": 1, "slug": "task-a", "name": "urgent bug fix"},
+            {"id": 2, "slug": "task-b", "name": "other"},
+        ],
+        "meta": {"total": 2},
+    }
     result = server.otask_tasks_list(search="urgent bug")
 
     assert result["ok"] is True
     req = fake_setup["clients"][-1].requests[0]
     assert req["params"]["query"] == "urgent bug"
     assert req["params"]["search"] == "urgent bug"
+    assert req["params"]["title"] == "urgent bug"
+    assert result["_meta"]["filtered_client_side"] is True
+    assert len(result["data"]["data"]) == 1
 
 
 def test_task_tree_accepts_task_id(monkeypatch: pytest.MonkeyPatch) -> None:

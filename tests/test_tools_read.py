@@ -374,6 +374,7 @@ def test_tasks_list_uses_expected_filters(fake_setup: dict[str, Any]) -> None:
         "params": {
             "separate_subtasks": True,
             "project": "proj-1",
+            "filter[project]": "proj-1",
             "performer": 10,
             "priority": "high",
             "per_page": 50,

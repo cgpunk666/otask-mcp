@@ -201,6 +201,20 @@ def register_consolidated_finance_members_tools(
                     error="Missing required payment create field(s): date",
                     missing_fields=["date"],
                 )
+            if _is_missing(type):
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint,
+                    error="Missing required payment create field(s): type",
+                    missing_fields=["type"],
+                )
+            if payment_type_id(type) is None:
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint,
+                    error="Invalid payment type. Use 'expense' (200), 'income' (100), or numeric 100/200.",
+                    field="type",
+                )
 
             body = build_payment_create_body(
                 name=name,

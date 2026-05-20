@@ -293,6 +293,8 @@ def build_tasks_list_params(
             "created_at_to": created_at_to,
             "search": search,
             "query": search,
+            "title": search,
+            "name": search,
         }
     )
 
@@ -557,14 +559,98 @@ def build_task_reminder_body(remind_at: str) -> dict[str, str]:
     return {"date": text}
 
 
-def looks_like_task_uuid(value: str) -> bool:
-    """Return True when ``value`` looks like a task slug UUID."""
+def looks_like_uuid(value: str) -> bool:
+    """Return True when ``value`` looks like a UUID slug (task/project/etc.)."""
 
     text = value.strip()
     if len(text) != 36:
         return False
     parts = text.split("-")
     return len(parts) == 5 and all(part.isalnum() for part in parts)
+
+
+def looks_like_task_uuid(value: str) -> bool:
+    """Return True when ``value`` looks like a task slug UUID."""
+
+    return looks_like_uuid(value)
+
+
+def extract_project_items(payload: Any) -> list[dict[str, Any]]:
+    """Extract project dicts from panel/projects list payloads."""
+
+    if isinstance(payload, dict):
+        projects_wrapper = payload.get("projects")
+        if isinstance(projects_wrapper, dict):
+            nested = unwrap_list(projects_wrapper, keys=("data", "projects", "items", "results"))
+            if nested:
+                return nested
+        inner = payload.get("data")
+        if isinstance(inner, dict):
+            nested = extract_project_items(inner)
+            if nested:
+                return nested
+
+    return unwrap_list(payload, keys=("projects", "data", "items", "results", *DEFAULT_LIST_KEYS))
+
+
+def _project_list_meta(payload: Any) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        return {}
+    for candidate in (payload, payload.get("data"), payload.get("meta")):
+        if isinstance(candidate, dict) and isinstance(candidate.get("meta"), dict):
+            return candidate["meta"]
+        if isinstance(candidate, dict) and candidate.get("last_page") is not None:
+            return candidate
+    return {}
+
+
+def lookup_project_id_by_slug(
+    client: Any,
+    ws_slug: str,
+    project_ref: str,
+    *,
+    extract_project_items_fn: Callable[[Any], list[dict[str, Any]]] | None = None,
+) -> int | None:
+    """Resolve a project UUID slug (or slug string) to integer ``project_id``."""
+
+    extract = extract_project_items_fn or extract_project_items
+    target = str(project_ref).strip()
+    if not target:
+        return None
+
+    endpoint = f"/api/v1/ws/{ws_slug}/panel/projects"
+    last_page = 1
+    for page in range(1, 6):
+        try:
+            data = client.request("GET", endpoint, params={"page": page, "per_page": 100})
+        except Exception:
+            return None
+
+        for project in extract(data):
+            if not isinstance(project, dict):
+                continue
+            slug = project.get("slug")
+            pid = project.get("id")
+            if slug is not None and str(slug) == target:
+                try:
+                    return int(pid)
+                except (TypeError, ValueError):
+                    return None
+            if pid is not None and str(pid) == target:
+                try:
+                    return int(pid)
+                except (TypeError, ValueError):
+                    return None
+
+        meta = _project_list_meta(data)
+        last_page_raw = meta.get("last_page") or meta.get("pages")
+        try:
+            last_page = max(int(last_page_raw or 1), 1)
+        except (TypeError, ValueError):
+            last_page = 1
+        if page >= last_page:
+            break
+    return None
 
 
 def lookup_task_slug_by_id(

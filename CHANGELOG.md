@@ -7,11 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- `otask_tool_search`: expanded Russian→English dictionary (124 terms), optional `category` filter (`tasks`, `projects`, `finance`, `crm`, `storage`, `articles`, `members`, `workspace`, `discovery`), `required_params` and `category` on each result; additional regression tests in `tests/test_meta_profile.py`
+## [1.3.1] - 2026-05-25
+
+### Fixed
+- `otask_tasks_list`: pass `search` via shared `build_tasks_list_params` (`query`, `search`, `title`, `name`); apply client-side `post_filter_tasks` fallback when upstream ignores search filters
+- `otask_payment_create`: `type` is now required in schema and validated (`expense`/`income` or `100`/`200`)
+- `otask_help`: add `getting_started` and `ws_slug` onboarding topics (fixes `guide: null` for getting_started)
+- `otask_task_create` / `otask_task_create_subtask`: resolve UUID `project_slug` / `project_id` to integer id via `otask_projects_list` before POST (fixes 500 on UUID project_id)
 
 ### Quality
-- 630 tests passing (624 at v1.3.0 + tool_search expansion tests)
+- Regression tests for v1.3.1 fixes in `tests/test_v131_fixes.py`
 
 ## [1.3.0] - 2026-05-25
 

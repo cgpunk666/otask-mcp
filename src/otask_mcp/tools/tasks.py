@@ -18,8 +18,10 @@ from ._envelopes import (
     extract_created_task_identity,
     extract_status_columns_from_calendar,
     extract_subtasks_from_task,
+    lookup_project_id_by_slug,
     lookup_task_slug_by_id,
     looks_like_task_uuid,
+    looks_like_uuid,
     merge_task_patch_body,
     merge_task_update_body,
     post_filter_tasks,
@@ -221,6 +223,64 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             endpoint=endpoint,
             error="task_slug or task_id must be provided",
             field="task_slug",
+        )
+
+    def _replace_task_items_in_payload(payload: Any, tasks: list[dict[str, Any]]) -> Any:
+        """Write filtered task rows back into the upstream list envelope."""
+
+        if isinstance(payload, list):
+            return tasks
+        if isinstance(payload, dict):
+            updated = dict(payload)
+            for key in ("data", "tasks", "items", "results"):
+                if isinstance(updated.get(key), list):
+                    updated[key] = tasks
+                    return updated
+            updated["data"] = tasks
+            return updated
+        return tasks
+
+    def _resolve_project_id(
+        project_id: int | str | None,
+        project_slug: str | None,
+        *,
+        client: Any,
+        ws_slug: str,
+        method: str,
+        endpoint: str,
+    ) -> tuple[int | None, dict[str, Any] | None]:
+        """Accept integer id, numeric string, UUID slug, or ``project_slug`` alias."""
+
+        ref = project_id if project_id is not None else project_slug
+        if ref is None or _is_missing(ref):
+            return None, None
+
+        if isinstance(ref, int):
+            return ref, None
+
+        text = str(ref).strip()
+        if text.isdigit():
+            return int(text), None
+
+        if looks_like_uuid(text) or project_slug is not None:
+            resolved = lookup_project_id_by_slug(client, ws_slug, text)
+            if resolved is not None:
+                return resolved, None
+            return None, _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error=f"Project not found for slug: {text}",
+                field="project_id" if project_id is not None else "project_slug",
+            )
+
+        resolved = lookup_project_id_by_slug(client, ws_slug, text)
+        if resolved is not None:
+            return resolved, None
+        return None, _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error=f"Project not found: {text}",
+            field="project_id" if project_id is not None else "project_slug",
         )
 
     def _column_display_name(column: dict[str, Any]) -> str:
@@ -465,27 +525,25 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
-        params = _compact_params(
-            {
-                "page": page,
-                "per_page": per_page,
-                "separate_subtasks": separate_subtasks,
-                "project": project,
-                "performer": performer,
-                "tag": tag,
-                "priority": priority,
-                "column_value": column_value,
-                "status_id": status_id,
-                "query": search,
-                "search": search,
-                "end_at_from": end_at_from,
-                "end_at_to": end_at_to,
-                "start_at_from": start_at_from,
-                "start_at_to": start_at_to,
-                "created_at_from": created_at_from,
-                "created_at_to": created_at_to,
-            }
+        params = build_tasks_list_params(
+            compact_params=_compact_params,
+            per_page=per_page,
+            separate_subtasks=separate_subtasks,
+            project=project,
+            performer=performer,
+            tag=tag,
+            priority=priority,
+            column_value=column_value,
+            status_id=status_id,
+            date_from=end_at_from,
+            date_to=end_at_to,
+            start_at_from=start_at_from,
+            start_at_to=start_at_to,
+            created_at_from=created_at_from,
+            created_at_to=created_at_to,
+            search=search,
         )
+        params = _compact_params({**params, "page": page})
         client = _get_client(config)
         data, err = _do_request(
             client,
@@ -497,7 +555,22 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         )
         if err is not None:
             return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        tasks = _extract_task_items(data)
+        filtered_tasks, client_filtered = post_filter_tasks(
+            tasks,
+            project=project,
+            search=search,
+            date_from=end_at_from,
+            date_to=end_at_to,
+        )
+        if client_filtered:
+            data = _replace_task_items_in_payload(data, filtered_tasks)
+
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        if client_filtered:
+            result["_meta"] = {"filtered_client_side": True}
+        return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_tasks_compact_list(
@@ -1450,6 +1523,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         description: str | None = None,
         priority_id: int | str | None = None,
         project_id: int | str | None = None,
+        project_slug: str | None = None,
         custom_fields: dict[str, Any] | list[Any] | None = None,
         performers: list[int] | list[str] | None = None,
     ) -> dict[str, Any]:
@@ -1461,7 +1535,9 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         ``board_column_id`` is not, the first column of the board is used
         automatically (fetched via the project boards endpoint).
     
-        ``project_id`` accepts either a UUID string or an integer.
+        ``project_id`` accepts an integer id or a UUID slug (resolved via
+        ``otask_projects_list``). Prefer ``project_slug`` for UUID slugs.
+        Use ``otask_projects_list(ws_slug)`` to get both ``id`` and ``slug``.
         ``priority_id``: 1=low, 2=medium, 3=high, 4=critical.
         ``performers``: array of user_id integers from ``otask_members_list``.
         """
@@ -1490,15 +1566,18 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 config, resolved_ws, board_id
             )
     
-        # --- Normalize project_id (UUID or integer) ---
-        normalized_project_id = project_id
-        if project_id is not None and isinstance(project_id, str):
-            try:
-                normalized_project_id = int(project_id)
-            except ValueError:
-                # Looks like a UUID — pass it through as-is
-                pass
-    
+        client = _get_client(config)
+        normalized_project_id, project_err = _resolve_project_id(
+            project_id,
+            project_slug,
+            client=client,
+            ws_slug=resolved_ws,
+            method=method,
+            endpoint=endpoint,
+        )
+        if project_err is not None:
+            return project_err
+
         # Normalize: treat empty performers list as not provided
         normalized_performers = performers if performers else None
 
@@ -1517,7 +1596,6 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             }
         )
     
-        client = _get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -1550,6 +1628,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         description: str | None = None,
         priority_id: int | str | None = None,
         project_id: int | str | None = None,
+        project_slug: str | None = None,
         custom_fields: dict[str, Any] | list[Any] | None = None,
         performers: list[int] | list[str] | None = None,
     ) -> dict[str, Any]:
@@ -1557,6 +1636,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
 
         Combines task creation + parent linking. ``name`` and ``parent_slug`` are required.
         The child task inherits the parent's project if ``project_id`` is not specified.
+        ``project_slug`` accepts a UUID slug and is resolved to integer ``project_id``.
         """
 
         method = "POST"
@@ -1583,15 +1663,15 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 missing_fields=["parent_slug"],
             )
 
+        client = _get_client(config)
         project_inherited = False
+        effective_project_id = project_id
+        effective_project_slug = project_slug
 
-        # --- If project_id not given, inherit from parent task ---
-        resolved_project_id = project_id
-        if project_id is None:
+        if effective_project_id is None and effective_project_slug is None:
             parent_lookup = "/api/v1/ws/{ws_slug}/tasks/{slug}".format(
                 ws_slug=resolved_ws, slug=parent_slug
             )
-            client = _get_client(config)
             try:
                 parent_data = client.request("GET", parent_lookup)
             except OtaskAPIError:
@@ -1608,16 +1688,19 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                     )
                 )
                 if _pid is not None:
-                    resolved_project_id = _pid
+                    effective_project_id = _pid
                     project_inherited = True
 
-        # --- Normalize project_id (UUID or integer) ---
-        normalized_project_id = resolved_project_id
-        if resolved_project_id is not None and isinstance(resolved_project_id, str):
-            try:
-                normalized_project_id = int(resolved_project_id)
-            except ValueError:
-                pass
+        normalized_project_id, project_err = _resolve_project_id(
+            effective_project_id,
+            effective_project_slug,
+            client=client,
+            ws_slug=resolved_ws,
+            method=method,
+            endpoint=endpoint,
+        )
+        if project_err is not None:
+            return project_err
 
         # --- Auto-discover board_column_id when board_id is given without one ---
         resolved_board_column_id = board_column_id
@@ -1645,7 +1728,6 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         )
 
         # --- Step 1: Create the task ---
-        client = _get_client(config)
         try:
             create_data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:

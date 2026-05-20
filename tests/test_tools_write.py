@@ -84,13 +84,36 @@ def test_task_create_with_only_name_and_project_id(fake_setup: dict[str, Any]) -
     assert json_body["project_id"] == 5
 
 
-def test_task_create_with_project_id_as_uuid_string(fake_setup: dict[str, Any]) -> None:
-    """project_id accepts a UUID-like string and passes it through."""
-    result = server.otask_task_create(name="Task with UUID", project_id="abc123-de45")
+def test_task_create_with_project_id_as_uuid_string(monkeypatch: pytest.MonkeyPatch) -> None:
+    """project_id UUID slug is resolved to integer id before create."""
+
+    projects_response = {
+        "data": [{"id": 99, "slug": "abc123-de45-6789-abcd-ef0123456789", "name": "P"}]
+    }
+    create_response = {"ok": True, "id": 1, "slug": "task-1"}
+
+    class RoutingClient(FakeClient):
+        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+            self.requests.append({"method": method, "path": path, "params": params, **kwargs})
+            if path.endswith("/panel/projects"):
+                return projects_response
+            return create_response
+
+    clients: list[RoutingClient] = []
+    cfg = OtaskConfig(user="u", password="p", base_url="https://api.test", default_ws_slug="main")
+    monkeypatch.setattr(server, "_config_factory", lambda: cfg)
+    monkeypatch.setattr(
+        server,
+        "_client_factory",
+        lambda config=None: clients.append(RoutingClient()) or clients[-1],
+    )
+
+    result = server.otask_task_create(name="Task with UUID", project_id="abc123-de45-6789-abcd-ef0123456789")
 
     assert result["ok"] is True
-    json_body = last_request(fake_setup)["json"]
-    assert json_body["project_id"] == "abc123-de45"
+    json_body = clients[-1].requests[-1]["json"]
+    assert json_body["project_id"] == 99
+    assert isinstance(json_body["project_id"], int)
 
 
 def test_task_create_with_project_id_as_numeric_string(fake_setup: dict[str, Any]) -> None:
@@ -488,22 +511,30 @@ def test_payment_create_posts_required_and_optional_fields_omitting_none(fake_se
 
 
 def test_payment_create_with_only_name(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_payment_create(name="Simple payment", date="2026-05-20")
+    result = server.otask_payment_create(name="Simple payment", date="2026-05-20", type="expense")
 
     assert result["ok"] is True
     json_body = last_request(fake_setup)["json"]
     assert json_body == {
         "description": "Simple payment",
         "payment_date": "2026-05-20",
+        "type_id": 200,
     }
+
+
+def test_payment_create_validates_type_is_required(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_payment_create(name="Simple payment", date="2026-05-20", type="")
+
+    assert result["ok"] is False
+    assert result["missing_fields"] == ["type"]
 
 
 @pytest.mark.parametrize(
     "kwargs",
     [
-        {"name": "", "date": "2026-05-20"},
-        {"name": "", "date": "2026-05-20"},
-        {"name": " ", "date": "2026-05-20"},
+        {"name": "", "date": "2026-05-20", "type": "expense"},
+        {"name": "", "date": "2026-05-20", "type": "expense"},
+        {"name": " ", "date": "2026-05-20", "type": "expense"},
     ],
 )
 def test_payment_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
@@ -518,7 +549,7 @@ def test_payment_create_validates_name_is_required(fake_setup: dict[str, Any], k
 
 
 def test_payment_create_validates_date_is_required(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_payment_create(name="Simple payment", date="")
+    result = server.otask_payment_create(name="Simple payment", date="", type="expense")
 
     assert result["ok"] is False
     assert result["missing_fields"] == ["date"]
@@ -831,7 +862,7 @@ def test_storage_write_tools_return_safe_error_when_ws_missing(
 @pytest.mark.parametrize(
     "tool,args,endpoint",
     [
-        (server.otask_payment_create, {"name": "Pay", "date": "2026-05-20"}, "/api/v1/ws/{ws_slug}/payments/create"),
+        (server.otask_payment_create, {"name": "Pay", "date": "2026-05-20", "type": "expense"}, "/api/v1/ws/{ws_slug}/payments/create"),
         (server.otask_payment_update, {"payment_slug": "pay-1", "name": "New"}, "/api/v1/ws/{ws_slug}/payments/{payment_slug}/update"),
         (server.otask_payments_delete, {"payment_ids": [1]}, "/api/v1/ws/{ws_slug}/payments/destroy"),
         (server.otask_payment_category_create, {"name": "Cat"}, "/api/v1/ws/{ws_slug}/payments/categories"),
