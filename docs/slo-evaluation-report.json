@@ -1,0 +1,32 @@
+{
+  "policy": {
+    "max_failure_rate": 0.05,
+    "max_p95_latency_ms": 500,
+    "max_expected_feature_unavailable": 3
+  },
+  "checks": [
+    {
+      "name": "failure_rate",
+      "ok": true,
+      "actual": 0.0,
+      "threshold": 0.05,
+      "detail": "failure=0, events=4"
+    },
+    {
+      "name": "p95_latency_ms",
+      "ok": true,
+      "actual": 144,
+      "threshold": 500,
+      "detail": "from observability-report.latency.p95_ms"
+    },
+    {
+      "name": "expected_feature_unavailable",
+      "ok": true,
+      "actual": 0,
+      "threshold": 3,
+      "detail": "from live-contract-smoke-report.counts.expected_feature_unavailable"
+    }
+  ],
+  "pass": true,
+  "exit_code": 0
+}

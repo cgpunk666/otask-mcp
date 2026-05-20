@@ -35,6 +35,9 @@ jobs:
       - name: Generate coverage report artifacts
         run: python scripts/generate_coverage_report.py
 
+      - name: Generate observability report artifacts
+        run: python scripts/generate_observability_report.py
+
       - name: Live contract smoke preflight
         id: live_smoke_preflight
         shell: bash
@@ -53,6 +56,12 @@ jobs:
         if: steps.live_smoke_preflight.outputs.run_live_smoke != 'true'
         run: python scripts/live_contract_smoke.py --safe --output docs/live-contract-smoke-report.json
 
+      - name: Evaluate SLO policy gate
+        run: python scripts/evaluate_slo_policy.py
+
+      - name: Release governance preflight
+        run: python scripts/release_preflight.py --allow-dirty-git
+
       - name: Upload CI reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -61,5 +70,9 @@ jobs:
           path: |
             docs/coverage-report.json
             docs/coverage-report.md
+            docs/observability-report.json
+            docs/observability-report.md
             docs/live-contract-smoke-report.json
+            docs/slo-evaluation-report.json
+            docs/release-preflight-report.json
           if-no-files-found: error
