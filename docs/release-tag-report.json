@@ -1,0 +1,54 @@
+{
+  "ok": true,
+  "exit_code": 0,
+  "generated_at": "2026-05-20T23:39:24.817888+00:00",
+  "version": "0.6.1",
+  "expected_tag": "v0.6.1",
+  "tag": "v0.6.1",
+  "checks": [
+    {
+      "name": "version_consistency",
+      "ok": true,
+      "details": "pyproject and package __version__ are consistent",
+      "data": {
+        "pyproject": "0.6.1",
+        "package_init": "0.6.1"
+      }
+    },
+    {
+      "name": "changelog_release_section",
+      "ok": true,
+      "details": "changelog contains release section for current version",
+      "data": {
+        "version": "0.6.1",
+        "release_date": "2026-05-21"
+      }
+    },
+    {
+      "name": "tag_matches_version",
+      "ok": true,
+      "details": "tag matches expected version-derived tag",
+      "data": {
+        "expected_tag": "v0.6.1",
+        "provided_tag": "v0.6.1"
+      }
+    },
+    {
+      "name": "git_tag_state",
+      "ok": true,
+      "details": "tag does not exist yet",
+      "data": {
+        "tag": "v0.6.1",
+        "head_commit": "7be7f6c52753e9f70ddf7b091267bec489c57e05",
+        "tag_exists": false
+      }
+    }
+  ],
+  "action": {
+    "mode": "dry-run",
+    "tag": "v0.6.1",
+    "head_commit": "7be7f6c52753e9f70ddf7b091267bec489c57e05",
+    "created": false,
+    "status": "would_create"
+  }
+}

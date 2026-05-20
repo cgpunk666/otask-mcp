@@ -17,7 +17,10 @@
   - Note: script now prints a concise human summary line and emits a JSON object report (instead of legacy bare list), including `preflight`, `checks`, `counts`, and `exit_code`.
 - [ ] SLO policy gate checked (`python scripts/evaluate_slo_policy.py`) against `config/slo-policy.json`
 - [ ] Release governance preflight passes (`python scripts/release_preflight.py --release-version <x.y.z>`)
-- [ ] CI artifacts reviewed: `docs/coverage-report.json`, `docs/coverage-report.md`, `docs/observability-report.json`, `docs/observability-report.md`, `docs/live-contract-smoke-report.json`, `docs/slo-evaluation-report.json`, `docs/release-preflight-report.json`
+- [ ] Release tag dry-run passes (`python scripts/release_tag.py`)
+- [ ] Release tag applied only after verification (`python scripts/release_tag.py --apply`)
+- [ ] CI artifacts reviewed: `docs/coverage-report.json`, `docs/coverage-report.md`, `docs/observability-report.json`, `docs/observability-report.md`, `docs/live-contract-smoke-report.json`, `docs/slo-evaluation-report.json`, `docs/release-preflight-report.json`, `docs/release-tag-report.json`
+- [ ] Nightly drift workflow green (`.github/workflows/nightly-drift.yml`), drift summary reviewed: `docs/nightly-drift-summary.json` / `docs/nightly-drift-summary.md`
 - [ ] Package install tested: `python -m pip install -e .`
 
 ## Security gates

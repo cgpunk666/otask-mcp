@@ -2,7 +2,7 @@
   "ok": true,
   "exit_code": 0,
   "release_version": "0.6.1",
-  "generated_at": "2026-05-20T23:02:50.156105+00:00",
+  "generated_at": "2026-05-20T23:33:01.631743+00:00",
   "checks": [
     {
       "name": "version_consistency",
@@ -50,32 +50,32 @@
         "present": [
           {
             "path": "docs/coverage-report.json",
-            "modified_at": "2026-05-20T22:34:09.447454+00:00",
-            "age_hours": 0.48
+            "modified_at": "2026-05-20T23:33:00.143734+00:00",
+            "age_hours": 0.0
           },
           {
             "path": "docs/coverage-report.md",
-            "modified_at": "2026-05-20T22:34:09.448454+00:00",
-            "age_hours": 0.48
+            "modified_at": "2026-05-20T23:33:00.143734+00:00",
+            "age_hours": 0.0
           },
           {
             "path": "docs/observability-report.json",
-            "modified_at": "2026-05-20T23:02:44.307005+00:00",
+            "modified_at": "2026-05-20T23:33:00.206734+00:00",
             "age_hours": 0.0
           },
           {
             "path": "docs/observability-report.md",
-            "modified_at": "2026-05-20T23:02:44.307005+00:00",
+            "modified_at": "2026-05-20T23:33:00.206734+00:00",
             "age_hours": 0.0
           },
           {
             "path": "docs/live-contract-smoke-report.json",
-            "modified_at": "2026-05-20T22:34:10.450458+00:00",
-            "age_hours": 0.48
+            "modified_at": "2026-05-20T23:33:01.217739+00:00",
+            "age_hours": 0.0
           },
           {
             "path": "docs/slo-evaluation-report.json",
-            "modified_at": "2026-05-20T23:02:44.390005+00:00",
+            "modified_at": "2026-05-20T23:33:01.541740+00:00",
             "age_hours": 0.0
           }
         ]
@@ -87,27 +87,17 @@
       "severity": "warning",
       "details": "Working tree has uncommitted changes.",
       "data": {
-        "changed_count": 19,
+        "changed_count": 9,
         "changed_preview": [
-          " M .github/workflows/quality.yml",
           " M README.md",
           " M docs/release-checklist.md",
-          "?? config/slo-policy.json",
-          "?? docs/observability-events.sample.jsonl",
-          "?? docs/observability-report.json",
-          "?? docs/observability-report.md",
-          "?? docs/release-governance.md",
-          "?? docs/release-preflight-report.json",
-          "?? docs/slo-evaluation-report.json",
-          "?? scripts/evaluate_slo_policy.py",
-          "?? scripts/generate_observability_report.py",
-          "?? scripts/release_preflight.py",
-          "?? src/otask_mcp/observability_metrics.py",
-          "?? src/otask_mcp/release_governance.py",
-          "?? src/otask_mcp/slo_policy.py",
-          "?? tests/test_observability_metrics.py",
-          "?? tests/test_release_governance.py",
-          "?? tests/test_slo_policy.py"
+          " M docs/release-governance.md",
+          "?? .github/workflows/nightly-drift.yml",
+          "?? docs/release-tag-report.json",
+          "?? scripts/generate_drift_summary.py",
+          "?? scripts/release_tag.py",
+          "?? src/otask_mcp/release_tagging.py",
+          "?? tests/test_release_tagging.py"
         ],
         "ci": false,
         "enforced": false,
