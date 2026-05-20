@@ -763,3 +763,294 @@ def test_project_boards_compact_list_fallback_can_include_raw(monkeypatch: pytes
     assert result["fallback"] is True
     assert result["data"]["count"] == 1
     assert result["data"]["raw"] == summary
+
+
+# ---------------------------------------------------------------------------
+# Finance read tools
+# ---------------------------------------------------------------------------
+
+
+def test_payments_list_uses_expected_endpoint_and_filters(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_payments_list(
+        project_id=5,
+        member_id=10,
+        category_id=2,
+        date_from="2026-01-01",
+        date_to="2026-05-20",
+        page=1,
+        per_page=25,
+    )
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/payments"
+    assert last_request(fake_setup) == {
+        "method": "GET",
+        "path": "/api/v1/ws/main/payments",
+        "params": {
+            "project_id": 5,
+            "member_id": 10,
+            "category_id": 2,
+            "date_from": "2026-01-01",
+            "date_to": "2026-05-20",
+            "page": 1,
+            "per_page": 25,
+        },
+    }
+
+
+def test_payments_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_payments_list(ws_slug="finance-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/finance-ws/payments"
+    assert last_request(fake_setup) == {
+        "method": "GET",
+        "path": "/api/v1/ws/finance-ws/payments",
+        "params": {},
+    }
+
+
+def test_payments_list_omits_none_params(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_payments_list()
+
+    assert result["ok"] is True
+    assert last_request(fake_setup)["params"] == {}
+
+
+def test_payment_categories_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_payment_categories_list()
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/payments/categories"
+    assert last_request(fake_setup) == {
+        "method": "GET",
+        "path": "/api/v1/ws/main/payments/categories",
+        "params": None,
+    }
+
+
+def test_payment_categories_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_payment_categories_list(ws_slug="finance-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/finance-ws/payments/categories"
+
+
+def test_payment_analytics_uses_expected_endpoint_and_filters(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_payment_analytics(
+        date_from="2026-01-01",
+        date_to="2026-05-20",
+        project_id=3,
+    )
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/payments/analytics"
+    assert last_request(fake_setup) == {
+        "method": "GET",
+        "path": "/api/v1/ws/main/payments/analytics",
+        "params": {
+            "date_from": "2026-01-01",
+            "date_to": "2026-05-20",
+            "project_id": 3,
+        },
+    }
+
+
+def test_payment_analytics_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_payment_analytics(ws_slug="finance-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/finance-ws/payments/analytics"
+    assert last_request(fake_setup)["params"] == {}
+
+
+# ---------------------------------------------------------------------------
+# Storage read tools
+# ---------------------------------------------------------------------------
+
+
+def test_storage_browse_root_uses_storages_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_storage_browse()
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/storages"
+    assert last_request(fake_setup) == {
+        "method": "GET",
+        "path": "/api/v1/ws/main/storages",
+        "params": None,
+    }
+
+
+def test_storage_browse_folder_uses_folder_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_storage_browse(folder_slug="folder-42")
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/storages/folder-42"
+    assert last_request(fake_setup) == {
+        "method": "GET",
+        "path": "/api/v1/ws/main/storages/folder-42",
+        "params": None,
+    }
+
+
+def test_storage_browse_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_storage_browse(ws_slug="other-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/other-ws/storages"
+
+
+def test_storage_browse_folder_with_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_storage_browse(ws_slug="other-ws", folder_slug="f1")
+
+    assert result["endpoint"] == "/api/v1/ws/other-ws/storages/f1"
+
+
+def test_storage_download_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_storage_download(media_slug="media-7")
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/storages/media/media-7/download"
+    assert last_request(fake_setup) == {
+        "method": "GET",
+        "path": "/api/v1/ws/main/storages/media/media-7/download",
+        "params": None,
+    }
+
+
+def test_storage_download_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_storage_download(media_slug="m1", ws_slug="files-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/files-ws/storages/media/m1/download"
+
+
+@pytest.mark.parametrize("media_slug", [None, "", "   "])
+def test_storage_download_validates_media_slug_required(fake_setup: dict[str, Any], media_slug: str | None) -> None:
+    result = server.otask_storage_download(media_slug=media_slug)
+
+    assert result["ok"] is False
+    assert "media_slug" in result["error"]
+    assert result["missing_fields"] == ["media_slug"]
+
+
+def test_storage_browse_returns_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
+    fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
+    result = server.otask_storage_browse()
+
+    assert result["ok"] is False
+    assert "ws_slug is required" in result["error"]
+    assert result["method"] == "GET"
+
+
+def test_storage_download_returns_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
+    fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
+    result = server.otask_storage_download(media_slug="x")
+
+    assert result["ok"] is False
+    assert "ws_slug is required" in result["error"]
+    assert result["method"] == "GET"
+
+
+def test_finance_read_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
+    fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
+
+    cases = [
+        (server.otask_payments_list, {}),
+        (server.otask_payment_categories_list, {}),
+        (server.otask_payment_analytics, {}),
+    ]
+
+    for tool, args in cases:
+        result = tool(**args)
+        assert result["ok"] is False
+        assert "ws_slug is required" in result["error"]
+        assert result["method"] == "GET"
+
+    assert fake_setup["clients"] == []
+
+
+# ---------------------------------------------------------------------------
+# CRM deal get (read)
+# ---------------------------------------------------------------------------
+
+
+def test_crm_deal_get_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_deal_get("deal-42", ws_slug="sales")
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/sales/crm/deals/deal-42"
+    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/sales/crm/deals/deal-42", "params": None}
+
+
+def test_crm_deal_get_defaults_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_deal_get("deal-7")
+
+    assert result["endpoint"] == "/api/v1/ws/main/crm/deals/deal-7"
+
+
+# ---------------------------------------------------------------------------
+# Clients read tools
+# ---------------------------------------------------------------------------
+
+
+def test_clients_list_uses_expected_endpoint_and_filters(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_clients_list(page=2, per_page=10, search="Acme")
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/clients"
+    assert last_request(fake_setup) == {
+        "method": "GET",
+        "path": "/api/v1/ws/main/clients",
+        "params": {"page": 2, "per_page": 10, "search": "Acme"},
+    }
+
+
+def test_clients_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_clients_list(ws_slug="other-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/other-ws/clients"
+
+
+def test_clients_list_omits_none_params(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_clients_list()
+
+    assert result["ok"] is True
+    assert last_request(fake_setup)["params"] == {}
+
+
+# ---------------------------------------------------------------------------
+# Knowledge Base read tools
+# ---------------------------------------------------------------------------
+
+
+def test_articles_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_articles_list()
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/articles"
+    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/main/articles", "params": None}
+
+
+def test_articles_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_articles_list(ws_slug="kb-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/kb-ws/articles"
+
+
+# ---------------------------------------------------------------------------
+# New read tools — ws_slug missing
+# ---------------------------------------------------------------------------
+
+
+def test_new_read_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
+    fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
+
+    cases = [
+        (server.otask_crm_deal_get, {"deal_slug": "deal-1"}),
+        (server.otask_clients_list, {}),
+        (server.otask_articles_list, {}),
+    ]
+
+    for tool, args in cases:
+        result = tool(**args)
+        assert result["ok"] is False
+        assert "ws_slug is required" in result["error"]
+        assert result["method"] == "GET"
+
+    assert fake_setup["clients"] == []

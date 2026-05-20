@@ -1208,6 +1208,866 @@ def otask_comment_add(
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
+# ---------------------------------------------------------------------------
+# Finance tools
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool()
+def otask_payments_list(
+    ws_slug: str | None = None,
+    project_id: int | str | None = None,
+    member_id: int | str | None = None,
+    category_id: int | str | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    page: int | None = None,
+    per_page: int | None = None,
+) -> dict[str, Any]:
+    """List payments with optional filters (date range, project, member, category)."""
+
+    method = "GET"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/payments"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+    params = _compact_params(
+        {
+            "project_id": project_id,
+            "member_id": member_id,
+            "category_id": category_id,
+            "date_from": date_from,
+            "date_to": date_to,
+            "page": page,
+            "per_page": per_page,
+        }
+    )
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint, params=params)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_payment_create(
+    name: str | None = None,
+    amount: float | int | str | None = None,
+    type: str | None = None,
+    date: str | None = None,
+    project_id: int | str | None = None,
+    member_id: int | str | None = None,
+    category_id: int | str | None = None,
+    description: str | None = None,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Create a payment."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/payments/create"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+    if _is_missing(name):
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Missing required payment create field(s): name",
+            missing_fields=["name"],
+        )
+
+    body = _compact_params(
+        {
+            "name": name,
+            "amount": amount,
+            "type": type,
+            "date": date,
+            "project_id": project_id,
+            "member_id": member_id,
+            "category_id": category_id,
+            "description": description,
+        }
+    )
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_payment_update(
+    payment_slug: str,
+    ws_slug: str | None = None,
+    name: str | None = None,
+    amount: float | int | str | None = None,
+    type: str | None = None,
+    date: str | None = None,
+    description: str | None = None,
+) -> dict[str, Any]:
+    """Update a payment."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/payments/{payment_slug}/update"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, payment_slug=payment_slug)
+    body = _compact_params(
+        {
+            "name": name,
+            "amount": amount,
+            "type": type,
+            "date": date,
+            "description": description,
+        }
+    )
+    if not body:
+        return _validation_error(method=method, endpoint=endpoint, error="Payment update body must not be empty")
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_payments_delete(
+    payment_ids: list[int] | list[str] | None = None,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Delete payments (batch)."""
+
+    method = "DELETE"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/payments/destroy"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+    if not payment_ids:
+        return _validation_error(method=method, endpoint=endpoint, error="payment_ids must not be empty")
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json={"ids": payment_ids})
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_payment_categories_list(
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """List payment categories."""
+
+    method = "GET"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/payments/categories"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_payment_category_create(
+    name: str | None = None,
+    type: str | None = None,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Create a payment category."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/payments/categories"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+    if _is_missing(name):
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Missing required payment category create field(s): name",
+            missing_fields=["name"],
+        )
+
+    body = _compact_params({"name": name, "type": type})
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_payment_analytics(
+    ws_slug: str | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    project_id: int | str | None = None,
+) -> dict[str, Any]:
+    """Get finance analytics."""
+
+    method = "GET"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/payments/analytics"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+    params = _compact_params(
+        {
+            "date_from": date_from,
+            "date_to": date_to,
+            "project_id": project_id,
+        }
+    )
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint, params=params)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+# ---------------------------------------------------------------------------
+# Storage tools
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool()
+def otask_storage_browse(
+    ws_slug: str | None = None,
+    folder_slug: str | None = None,
+) -> dict[str, Any]:
+    """Browse storage (root listing or a specific folder's contents)."""
+
+    method = "GET"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    if folder_slug:
+        endpoint_template = "/api/v1/ws/{ws_slug}/storages/{folder_slug}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, folder_slug=folder_slug)
+    else:
+        endpoint_template = "/api/v1/ws/{ws_slug}/storages"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_storage_create_folder(
+    name: str | None = None,
+    ws_slug: str | None = None,
+    parent_slug: str | None = None,
+) -> dict[str, Any]:
+    """Create a folder in storage."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/storages/media/create-folder"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+    if _is_missing(name):
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Missing required storage folder create field(s): name",
+            missing_fields=["name"],
+        )
+
+    body: dict[str, Any] = {"name": name}
+    if parent_slug is not None:
+        body["parent_id"] = parent_slug
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_storage_upload(
+    file_path: str | None = None,
+    ws_slug: str | None = None,
+    folder_slug: str | None = None,
+) -> dict[str, Any]:
+    """Upload a file to storage from a local path."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    if folder_slug:
+        endpoint_template = "/api/v1/ws/{ws_slug}/storages/{folder_slug}/upload"
+    else:
+        endpoint_template = "/api/v1/ws/{ws_slug}/storages/media/upload"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    if folder_slug:
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, folder_slug=folder_slug)
+    else:
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+    if _is_missing(file_path):
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Missing required storage upload field(s): file_path",
+            missing_fields=["file_path"],
+        )
+
+    # Read file from local filesystem
+    import os
+
+    assert file_path is not None  # guaranteed by _is_missing check above
+    expanded_path = os.path.expanduser(file_path)
+    if not os.path.isfile(expanded_path):
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error=f"File not found: {file_path}",
+        )
+
+    filename = os.path.basename(expanded_path)
+    with open(expanded_path, "rb") as fobj:
+        file_bytes = fobj.read()
+
+    files = {"file": (filename, file_bytes)}
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, files=files)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_storage_download(
+    media_slug: str | None = None,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Download a file from storage (returns download URL or file data)."""
+
+    method = "GET"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/storages/media/{media_slug}/download"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    if _is_missing(media_slug):
+        return _validation_error(
+            method=method,
+            endpoint=endpoint_template.format(ws_slug=resolved_ws, media_slug=""),
+            error="Missing required storage download field(s): media_slug",
+            missing_fields=["media_slug"],
+        )
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, media_slug=media_slug)
+
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_storage_rename(
+    media_slug: str | None = None,
+    new_name: str | None = None,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Rename a file or folder in storage."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/storages/media/{media_slug}/editname"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+
+    # Validate before formatting endpoint to avoid KeyError on media_slug
+    missing: list[str] = []
+    if _is_missing(media_slug):
+        missing.append("media_slug")
+    if _is_missing(new_name):
+        missing.append("new_name")
+    if missing:
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, media_slug=media_slug or "")
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error=f"Missing required storage rename field(s): {', '.join(missing)}",
+            missing_fields=missing,
+        )
+
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, media_slug=media_slug)
+    body = {"name": new_name}
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_storage_delete(
+    media_ids: list[int] | list[str] | None = None,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Delete files/folders from storage (batch)."""
+
+    method = "DELETE"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/storages/media/destroy"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+    if not media_ids:
+        return _validation_error(method=method, endpoint=endpoint, error="media_ids must not be empty")
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json={"ids": media_ids})
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+# ---------------------------------------------------------------------------
+# CRM Write tools
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool()
+def otask_crm_contact_create(
+    name: str | None = None,
+    email: str | None = None,
+    phone: str | None = None,
+    company_id: int | str | None = None,
+    position: str | None = None,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Create a CRM contact. ``name`` is required and maps to the API's display
+    name field."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/crm/contacts/create"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+    if _is_missing(name):
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Missing required CRM contact create field(s): name",
+            missing_fields=["name"],
+        )
+
+    body = _compact_params(
+        {
+            "name": name,
+            "email": email,
+            "phone": phone,
+            "company_id": company_id,
+            "position": position,
+        }
+    )
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_crm_contact_update(
+    contact_slug: str,
+    ws_slug: str | None = None,
+    name: str | None = None,
+    email: str | None = None,
+    phone: str | None = None,
+    company_id: int | str | None = None,
+    position: str | None = None,
+) -> dict[str, Any]:
+    """Update a CRM contact by slug. Pass ``name`` to update the display name."""
+
+    method = "PATCH"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/crm/contacts/{contact_slug}"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, contact_slug=contact_slug)
+    body = _compact_params(
+        {
+            "name": name,
+            "email": email,
+            "phone": phone,
+            "company_id": company_id,
+            "position": position,
+        }
+    )
+    if not body:
+        return _validation_error(method=method, endpoint=endpoint, error="CRM contact update body must not be empty")
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_crm_company_create(
+    name: str | None = None,
+    email: str | None = None,
+    phone: str | None = None,
+    website: str | None = None,
+    address: str | None = None,
+    description: str | None = None,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Create a CRM company. Only ``name`` is required."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/crm/companies/create"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+    if _is_missing(name):
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Missing required CRM company create field(s): name",
+            missing_fields=["name"],
+        )
+
+    body = _compact_params(
+        {
+            "name": name,
+            "email": email,
+            "phone": phone,
+            "website": website,
+            "address": address,
+            "description": description,
+        }
+    )
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_crm_deal_create(
+    name: str | None = None,
+    funnel_id: int | str | None = None,
+    status_id: int | str | None = None,
+    budget: float | int | str | None = None,
+    contact_id: int | str | None = None,
+    company_id: int | str | None = None,
+    description: str | None = None,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Create a CRM deal. ``name`` is required.
+
+    When specifying ``funnel_id`` you **must** also provide ``status_id``
+    (and vice-versa).  The ``status_id`` must be a valid stage belonging to
+    the given ``funnel_id``; otherwise the API returns 404 "Этап не найден".
+    """
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+    if _is_missing(name):
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Missing required CRM deal create field(s): name",
+            missing_fields=["name"],
+        )
+
+    body = _compact_params(
+        {
+            "name": name,
+            "funnel_id": funnel_id,
+            "status_id": status_id,
+            "budget": budget,
+            "contact_id": contact_id,
+            "company_id": company_id,
+            "description": description,
+        }
+    )
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        err = _normalize_error(exc, method=method, endpoint=endpoint)
+        # Provide a helpful hint when status_id does not belong to funnel_id.
+        if exc.status_code == 404 and "Этап не найден" in (exc.message or ""):
+            err["error"] = (
+                exc.message
+                + " — verify that status_id belongs to the specified funnel_id."
+            )
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_crm_deal_get(deal_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
+    """Fetch a single CRM deal by slug."""
+
+    method = "GET"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals/{deal_slug}"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=deal_slug)
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_crm_deal_update(
+    deal_slug: str,
+    ws_slug: str | None = None,
+    name: str | None = None,
+    funnel_id: int | str | None = None,
+    status_id: int | str | None = None,
+    budget: float | int | str | None = None,
+    description: str | None = None,
+) -> dict[str, Any]:
+    """Update a CRM deal by slug."""
+
+    method = "PATCH"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals/{deal_slug}"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=deal_slug)
+    body = _compact_params(
+        {
+            "name": name,
+            "funnel_id": funnel_id,
+            "status_id": status_id,
+            "budget": budget,
+            "description": description,
+        }
+    )
+    if not body:
+        return _validation_error(method=method, endpoint=endpoint, error="CRM deal update body must not be empty")
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+# ---------------------------------------------------------------------------
+# Clients tools
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool()
+def otask_clients_list(
+    ws_slug: str | None = None,
+    page: int | None = None,
+    per_page: int | None = None,
+    search: str | None = None,
+) -> dict[str, Any]:
+    """List clients with optional pagination and search filters."""
+
+    method = "GET"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/clients"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+    params = _compact_params(
+        {
+            "page": page,
+            "per_page": per_page,
+            "search": search,
+        }
+    )
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint, params=params)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_client_create(
+    name: str | None = None,
+    email: str | None = None,
+    phone: str | None = None,
+    company_name: str | None = None,
+    description: str | None = None,
+    ws_slug: str | None = None,
+) -> dict[str, Any]:
+    """Create a client. Only ``name`` is required."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/clients/create"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+    if _is_missing(name):
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Missing required client create field(s): name",
+            missing_fields=["name"],
+        )
+
+    body = _compact_params(
+        {
+            "name": name,
+            "email": email,
+            "phone": phone,
+            "company_name": company_name,
+            "description": description,
+        }
+    )
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_client_update(
+    client_slug: str,
+    ws_slug: str | None = None,
+    name: str | None = None,
+    email: str | None = None,
+    phone: str | None = None,
+    company_name: str | None = None,
+    description: str | None = None,
+) -> dict[str, Any]:
+    """Update a client by slug."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/clients/{client_slug}/update"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, client_slug=client_slug)
+    body = _compact_params(
+        {
+            "name": name,
+            "email": email,
+            "phone": phone,
+            "company_name": company_name,
+            "description": description,
+        }
+    )
+    if not body:
+        return _validation_error(method=method, endpoint=endpoint, error="Client update body must not be empty")
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+# ---------------------------------------------------------------------------
+# Knowledge Base tools
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool()
+def otask_articles_list(ws_slug: str | None = None) -> dict[str, Any]:
+    """List knowledge base articles in a workspace."""
+
+    method = "GET"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/articles"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
 @mcp.tool()
 def otask_raw_request(
     method: str,
