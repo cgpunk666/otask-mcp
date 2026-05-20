@@ -589,7 +589,14 @@ def test_api_error_is_returned_with_endpoint_metadata(fake_setup: dict[str, Any]
         "path": "/api/v1/teams",
         "body": {"message": "boom"},
         "endpoint": "/api/v1/teams",
-        "detail": {"method": "GET", "endpoint": "/api/v1/teams", "path": "/api/v1/teams", "body": {"message": "boom"}},
+        "error_code": "request_failed",
+        "detail": {
+            "method": "GET",
+            "endpoint": "/api/v1/teams",
+            "path": "/api/v1/teams",
+            "body": {"message": "boom"},
+            "error_code": "request_failed",
+        },
     }
 
 

@@ -9,6 +9,7 @@
 - Auth, Teams, Members & Roles, Projects CRUD, Boards CRUD, Tasks, Task Timers/Intervals/Files, Task Meta (duplicate, move, archive, reminders, calendar, parent), Comments, CRM (contacts, companies, deals), CRM Funnels & Statuses CRUD, Payments & Finance, Storage, Knowledge Base, Reports, Tags CRUD, Custom Fields, Clients, Search.
 - Локальный поиск по каталогу endpoint'ов (без сети).
 - Guarded `raw_request` для нестандартных endpoint'ов.
+- Единая taxonomy ошибок: `error_code` (`feature_unavailable`, `not_found`, `validation_failed`, `rate_limited`, ...).
 - Runtime reuses one in-process oTask client/token per config to avoid repeated `POST /auth/login` calls and reduce login rate-limit risk.
 
 ## Безопасность по умолчанию

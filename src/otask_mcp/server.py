@@ -123,17 +123,45 @@ def _normalize_success(*, method: str, endpoint: str, data: Any) -> dict[str, An
     }
 
 
+def _error_code_for_endpoint(status_code: int | None, endpoint: str) -> str:
+    """Map HTTP status + endpoint to stable MCP error codes."""
+
+    if status_code == 404 and "/kanbans" in endpoint:
+        return "feature_unavailable"
+    if status_code == 404:
+        return "not_found"
+    if status_code == 422:
+        return "validation_failed"
+    if status_code == 429:
+        return "rate_limited"
+    if status_code in {401, 403}:
+        return "forbidden"
+    return "request_failed"
+
+
 def _normalize_error(error: OtaskAPIError, *, method: str, endpoint: str) -> dict[str, Any]:
     """Wrap a normalized client error with endpoint metadata."""
 
+    error_code = _error_code_for_endpoint(error.status_code, endpoint)
+    message = error.message
+    if error_code == "feature_unavailable":
+        message = "Feature unavailable in current oTask plan/workspace"
+
     return _make_error(
-        error.message,
+        message,
         status_code=error.status_code,
-        detail={"method": method.upper(), "endpoint": endpoint, "path": error.path, "body": error.body},
+        detail={
+            "method": method.upper(),
+            "endpoint": endpoint,
+            "path": error.path,
+            "body": error.body,
+            "error_code": error_code,
+        },
         method=method.upper(),
         endpoint=endpoint,
         path=error.path,
         body=error.body,
+        error_code=error_code,
     )
 
 

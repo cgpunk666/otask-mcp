@@ -8,7 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Placeholder for next release.
+- v0.6.1 hardening track started.
+- Live contract smoke script: `scripts/live_contract_smoke.py` with expected feature-gated 404 classification.
+
+### Changed
+- Unified error taxonomy via `error_code` in normalized tool errors.
+
+### Fixed
+- Kanban 404 responses are now mapped to `feature_unavailable` for clearer operator feedback.
 
 ## [0.6.0] - 2026-05-21
 
