@@ -8,7 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- `otask_tool_search`: expanded Russian→English dictionary (~100 terms), optional `category` filter (`tasks`, `projects`, `finance`, `crm`, `storage`, `articles`, `members`, `workspace`, `discovery`), `required_params` and `category` on each result
+- `otask_tool_search`: expanded Russian→English dictionary (124 terms), optional `category` filter (`tasks`, `projects`, `finance`, `crm`, `storage`, `articles`, `members`, `workspace`, `discovery`), `required_params` and `category` on each result; additional regression tests in `tests/test_meta_profile.py`
+
+### Quality
+- 630 tests passing (624 at v1.3.0 + tool_search expansion tests)
 
 ## [1.3.0] - 2026-05-25
 

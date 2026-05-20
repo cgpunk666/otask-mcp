@@ -2,7 +2,7 @@
 
 Ниже — типовые сценарии использования инструментов `otask-mcp` из MCP-клиента.
 
-> Обновлено для v1.0.0: milestone release — 169 tools, 7 profiles, consolidated CRUD, agent-first scenario tools.
+> Обновлено для v1.3.0: 183 tools (full), expanded `otask_tool_search` (124-term RU→EN, `category` filter, `required_params`), bulk cleanup, CRM company update.
 >
 > Ранее для v1.0.0: добавлены рецепты для Consolidated Tools.
 >
@@ -587,11 +587,17 @@ Raw list-инструменты (`otask_tasks_list`, `otask_task_list_get*`) о�
 
 ### Agent Onboarding — первичное обнаружение workspace
 
-Агент при запуске должен обнаружить рабочее пространство и получить его обзор. Пайплайн:
+Агент при запуске должен обнаружить рабочее пространство и получить его обзор. Пайплайн (v1.3.0+):
 
 ```
-otask_help("all") → otask_member_resolve(query="John") → otask_workspace_overview(ws_slug="marketing")
+otask_help(topic="tasks-overview")
+  → otask_tool_search(query="задача", category="tasks")   # RU OK; смотри required_params
+  → otask_workspace_resolve(query="Marketing")            # если slug неизвестен
+  → otask_workspace_overview(ws_slug="<uuid>")
+  → otask_member_resolve(query="John", ws_slug="<uuid>")
 ```
+
+**Важно:** `ws_slug` — UUID workspace (не имя). Задай `OTASK_DEFAULT_WS_SLUG` или передавай в каждом вызове.
 
 Инструмент: `otask_workspace_overview`
 

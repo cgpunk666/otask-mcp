@@ -1,6 +1,6 @@
 # Диагностика проблем (Troubleshooting)
 
-> Актуально для `otask-mcp v1.1.1+`
+> Актуально для `otask-mcp v1.3.0+`
 
 ## `otask_auth_status`: нет кредов
 
@@ -172,3 +172,13 @@
 - не коммить `.env`,
 - держи секреты в secret manager,
 - при подозрении утечки сразу ротируй креды.
+
+---
+
+## Known API limitations (MCP workarounds)
+
+| Tool | Issue | Notes |
+|------|-------|-------|
+| `otask_task_set_reminder` | API-side 422 on some payloads | MCP normalizes `remind_at` and retries form-encoded body; full fix pending backend |
+| `otask_crm_company_create` / `otask_crm_company_update` | `website` field not persisted by API | MCP maps `website` → `url`; verify in UI after create/update |
+| `otask_task_calendar` | No weekly calendar route | Falls back to `GET /tasks/month-calendar` when weekly returns 404 |

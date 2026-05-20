@@ -12,17 +12,24 @@
 
 ## Коротко о важном
 
-- Версия: **1.2.0**
+- Версия: **1.3.0**
 - Python: **3.11+**
-- Инструментов: **174** (169 domain + 5 discovery, включая `otask_call_batch`)
+- Инструментов: **183** (full profile; meta — 6 discovery tools, incl. `otask_call_batch`)
+- Тестов: **630**
 - Default профиль инструментов: **`meta`** (минимум tool-noise)
-- Ключевые фичи: batch-вызовы, response compaction (auto-strip метаданных), schema cache, search auto-expand (рус→англ / domain синонимы)
+- Ключевые фичи: batch-вызовы, response compaction (auto-strip метаданных), schema cache, search auto-expand (124-term RU→EN словарь / domain синонимы), bulk workspace cleanup
 - Режимы работы (профили):
   - `meta` — discovery/scenario-first, минимальный набор для навигации и роутинга.
   - `core` — повседневная работа по задачам/проектам без лишнего шума.
   - `consolidated` — компактный универсальный набор для mixed-use.
   - `full` — полный каталог инструментов для edge-cases и глубокого админства.
   - scoped-профили — узкие доменные срезы (tasks/crm/projects/finance и т.д.).
+
+### Новое в v1.3.0
+
+- `otask_workspace_cleanup` — массовая очистка сущностей по префиксу имени (`dry_run` + `confirm`)
+- `otask_crm_company_update` — обновление полей CRM-компании
+- Wave 4 fixes: reminder body, calendar fallback, status resolution, schema discovery для hidden tools
 
 ---
 
@@ -119,28 +126,67 @@ hermes mcp test otask
 
 ---
 
+## otask_tool_search
+
+Discovery-инструмент для поиска по полному каталогу (включая tools, скрытые текущим профилем). Каждый результат содержит `exposed`, `category`, `required_params`, `related_tools` и `example_args`.
+
+**Русский язык:** 124-term RU→EN словарь — запросы вроде `задача`, `сделка`, `исполнитель` автоматически переводятся перед матчингом. При срабатывании перевода или domain-синонимов в ответе будет `auto_expanded: true`.
+
+**Фильтр `category`:** `tasks`, `projects`, `finance`, `crm`, `storage`, `articles`, `members`, `workspace`, `discovery`.
+
+Пример:
+
+```json
+{
+  "query": "задача",
+  "category": "tasks"
+}
+```
+
+Дополнительные фильтры: `domain`, `action` (`read`/`write`), `read_only`.
+
+---
+
 ## For AI agents
 
-Use scenario-first routing:
-1. `otask_help(topic="tasks-overview")`
-2. `otask_workspace_resolve(query="...")` (if needed)
-3. `otask_workspace_overview()`
-4. `otask_member_resolve(query="...")`
-5. Choose focused tools:
+**Workspace slug обязателен:** передавай `ws_slug` (UUID) в каждый workspace-scoped вызов или задай `OTASK_DEFAULT_WS_SLUG`. Имя workspace как строка даст 404.
+
+Scenario-first routing:
+
+1. `otask_help(topic="tasks-overview")` — workflow и релевантные tools
+2. `otask_tool_search(query="...", category="tasks")` — discovery с RU-поддержкой и `required_params`
+3. `otask_workspace_resolve(query="...")` (если slug неизвестен)
+4. `otask_workspace_overview(ws_slug="...")`
+5. `otask_member_resolve(query="...", ws_slug="...")`
+6. Выбери focused tools:
    - `otask_tasks_for_member(...)`
    - `otask_board_snapshot(...)`
    - `otask_task_tree(...)`
    - `otask_tasks_digest(...)`
-6. Use safe updates: `otask_task_patch(..., merge=True)`
+7. Безопасные обновления: `otask_task_patch(..., merge=True)`
 
-**New in v1.2.0:** batch multiple reads with `otask_call_batch`:
+**Batch reads (v1.2.0+):** несколько чтений одним round-trip через `otask_call_batch`:
+
 ```json
 [
-  {"tool_name": "otask_tasks_for_member", "args": {"performer": "John"}},
-  {"tool_name": "otask_members_list", "args": {}},
-  {"tool_name": "otask_workspace_overview", "args": {}}
+  {"tool_name": "otask_tasks_for_member", "args": {"performer": "John", "ws_slug": "866076a5-0711-4045-8b42-00d5b1e6f70c"}},
+  {"tool_name": "otask_members_list", "args": {"ws_slug": "866076a5-0711-4045-8b42-00d5b1e6f70c"}},
+  {"tool_name": "otask_workspace_overview", "args": {"ws_slug": "866076a5-0711-4045-8b42-00d5b1e6f70c"}}
 ]
 ```
-One round-trip instead of three. All calls are independent — a failure in one doesn't stop others.
 
-Avoid defaulting to raw workspace-wide scans when compact/scenario tools are enough.
+**Bulk cleanup (v1.3.0):** `otask_workspace_cleanup(prefix="...", dry_run=True)` — сначала dry-run, затем `confirm=True`.
+
+Избегай raw workspace-wide scans, когда хватает compact/scenario tools.
+
+---
+
+## Known limitations
+
+| Tool | Issue | Workaround |
+|------|-------|------------|
+| `otask_task_set_reminder` | API-side bug (422 на части payload) | Workaround в MCP есть; полный fix — на стороне backend |
+| `otask_crm_company_create` / `otask_crm_company_update` | Поле `website` не сохраняется в API | MCP маппит `website` → `url`; persistence зависит от backend |
+| `otask_task_calendar` | Нет weekly view в API | Fallback на `month_calendar` |
+
+Подробнее: [docs/troubleshooting.md](docs/troubleshooting.md)
