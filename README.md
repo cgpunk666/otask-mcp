@@ -5,7 +5,7 @@
 
 ## Что умеет
 
-- **105 типизированных инструментов** для работы со всем функционалом oTask API.
+- **149 типизированных инструментов** для работы со всем функционалом oTask API.
 - Auth, Teams, Members & Roles, Projects CRUD, Boards CRUD, Tasks, Task Timers/Intervals/Files, Task Meta (duplicate, move, archive, reminders, calendar, parent), Comments, CRM (contacts, companies, deals), CRM Funnels & Statuses CRUD, Payments & Finance, Storage, Knowledge Base, Reports, Tags CRUD, Custom Fields, Clients, Search.
 - Локальный поиск по каталогу endpoint'ов (без сети).
 - Guarded `raw_request` для нестандартных endpoint'ов.
@@ -309,7 +309,7 @@ CRM-инструменты используют read-only endpoint’ы oTask и
 
 ---
 
-## Инструменты (105 total)
+## Инструменты (149 total)
 
 ### Auth & System (2)
 - `otask_auth_status` — статус авторизации
@@ -344,7 +344,7 @@ CRM-инструменты используют read-only endpoint’ы oTask и
 ### Task Meta (9)
 - `otask_task_duplicate` / `otask_task_move` / `otask_task_archive`
 - `otask_task_set_parent` / `otask_task_set_reminder` / `otask_task_remove_reminder`
-- `otask_task_calendar` / `otask_task_month_calendar` / `otask_task_columns_list`
+- `otask_task_calendar` / `otask_task_month_calendar` / `otask_kanban_list`
 
 ### Comments (2)
 - `otask_comments_list` / `otask_comment_add`

@@ -1525,12 +1525,12 @@ def test_task_month_calendar_uses_explicit_workspace(fake_setup: dict[str, Any])
 
 
 # ---------------------------------------------------------------------------
-# otask_task_columns_list tests
+# otask_kanban_list tests
 # ---------------------------------------------------------------------------
 
 
-def test_task_columns_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_columns_list()
+def test_kanban_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_kanban_list()
 
     assert result["ok"] is True
     assert result["method"] == "GET"
@@ -1540,8 +1540,8 @@ def test_task_columns_list_uses_expected_endpoint(fake_setup: dict[str, Any]) ->
     assert req["path"] == "/api/v1/ws/main/kanbans"
 
 
-def test_task_columns_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_columns_list(ws_slug="team-x")
+def test_kanban_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_kanban_list(ws_slug="team-x")
 
     assert result["endpoint"] == "/api/v1/ws/team-x/kanbans"
 
@@ -1559,7 +1559,7 @@ def test_task_meta_read_tools_return_safe_error_when_ws_missing(fake_setup: dict
         (server.otask_task_archive, {"task_slug": "abc-1"}),
         (server.otask_task_remove_reminder, {"task_slug": "abc-1"}),
         (server.otask_task_month_calendar, {"month": "2025-06"}),
-        (server.otask_task_columns_list, {}),
+        (server.otask_kanban_list, {}),
     ]
 
     for tool, args in cases:

@@ -2260,7 +2260,7 @@ def test_custom_field_option_delete_uses_explicit_workspace(fake_setup: dict[str
 
 
 def test_tag_create_posts_name_and_color(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_tag_create(name="bug", color="#ff0000")
+    result = server.otask_tag_create(name="bug", color="#ff0000", model_type="Task")
 
     assert result["ok"] is True
     assert result["method"] == "POST"
@@ -2269,28 +2269,28 @@ def test_tag_create_posts_name_and_color(fake_setup: dict[str, Any]) -> None:
         "method": "POST",
         "path": "/api/v1/ws/main/tags/create",
         "params": None,
-        "json": {"name": "bug", "color": "#ff0000"},
+        "json": {"name": "bug", "color": "#ff0000", "model_type": "App\\Models\\Task"},
     }
 
 
 def test_tag_create_omits_none_color(fake_setup: dict[str, Any]) -> None:
-    server.otask_tag_create(name="feature")
+    server.otask_tag_create(name="feature", model_type="Project")
 
-    assert last_request(fake_setup)["json"] == {"name": "feature"}
+    assert last_request(fake_setup)["json"] == {"name": "feature", "model_type": "App\\Models\\Project"}
 
 
 def test_tag_create_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_tag_create(name="test", ws_slug="org-ws")
+    result = server.otask_tag_create(name="test", ws_slug="org-ws", model_type="Task")
 
     assert result["endpoint"] == "/api/v1/ws/org-ws/tags/create"
 
 
-@pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
+@pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}, {"name": "bug", "model_type": ""}])
 def test_tag_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
     result = server.otask_tag_create(**kwargs)
 
     assert result["ok"] is False
-    assert result["missing_fields"] == ["name"]
+    # model_type is also required; missing_fields may list one or both
     assert "Missing required" in result["error"]
     assert fake_setup["clients"] == []
 

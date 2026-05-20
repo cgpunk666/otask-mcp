@@ -209,6 +209,7 @@ class OtaskClient:
         files: Any,
         auth: bool,
         retried: bool,
+        _429_retries: int = 0,
     ) -> Any:
         method_upper = method.upper()
         headers: dict[str, str] = {}
@@ -235,6 +236,23 @@ class OtaskClient:
             ) from exc
 
         body = _response_body(response)
+
+        # Retry 429 rate-limit with exponential backoff (max 3 retries)
+        if response.status_code == 429 and _429_retries < 3:
+            import time
+            backoff = 2 ** _429_retries  # 1s, 2s, 4s
+            time.sleep(backoff)
+            return self._request(
+                method_upper,
+                path,
+                params=params,
+                json=json,
+                files=files,
+                auth=auth,
+                retried=retried,
+                _429_retries=_429_retries + 1,
+            )
+
         if auth and response.status_code == 401 and not retried:
             self._token = None
             self.login()
