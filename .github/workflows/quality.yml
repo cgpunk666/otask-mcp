@@ -7,7 +7,7 @@ on:
     branches: ["master", "main"]
 
 jobs:
-  lint-and-typecheck:
+  enterprise-checks:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -28,3 +28,38 @@ jobs:
 
       - name: Mypy
         run: mypy src/otask_mcp
+
+      - name: Pytest
+        run: pytest -q
+
+      - name: Generate coverage report artifacts
+        run: python scripts/generate_coverage_report.py
+
+      - name: Live contract smoke preflight
+        id: live_smoke_preflight
+        shell: bash
+        run: |
+          if [[ -n "${OTASK_USER:-}" && -n "${OTASK_PASSWORD:-}" && ( -n "${OTASK_DEFAULT_WS_SLUG:-}" || -n "${OTASK_WS_SLUG:-}" ) ]]; then
+            echo "run_live_smoke=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_live_smoke=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Live contract smoke (with credentials)
+        if: steps.live_smoke_preflight.outputs.run_live_smoke == 'true'
+        run: python scripts/live_contract_smoke.py --output docs/live-contract-smoke-report.json
+
+      - name: Live contract smoke (safe preflight artifact)
+        if: steps.live_smoke_preflight.outputs.run_live_smoke != 'true'
+        run: python scripts/live_contract_smoke.py --safe --output docs/live-contract-smoke-report.json
+
+      - name: Upload CI reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-reports-${{ github.run_id }}
+          path: |
+            docs/coverage-report.json
+            docs/coverage-report.md
+            docs/live-contract-smoke-report.json
+          if-no-files-found: error

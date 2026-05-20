@@ -254,7 +254,11 @@ hermes mcp test otask
 
 - GitHub Actions:
   - `.github/workflows/ci.yml` (pytest + wheel build)
-  - `.github/workflows/quality.yml` (ruff + mypy)
+  - `.github/workflows/quality.yml` (ruff + mypy + pytest + coverage report generation + live contract smoke)
+  - quality workflow публикует CI-артефакты:
+    - `docs/coverage-report.json`
+    - `docs/coverage-report.md`
+    - `docs/live-contract-smoke-report.json`
 - Локальные проверки:
 
 ```bash

@@ -10,6 +10,7 @@ from mcp.server.fastmcp import FastMCP
 from .client import OtaskAPIError, OtaskClient
 from .config import OtaskConfig
 from .endpoints import search_endpoints
+from .structured_logging import ensure_correlation_id, log_tool_event
 
 mcp = FastMCP("otask")
 
@@ -260,6 +261,16 @@ def _resolve_ws_slug(config: OtaskConfig, ws_slug: str | None) -> str | None:
     return ws_slug or config.default_ws_slug
 
 
+def _extract_ws_slug_from_endpoint(endpoint: str) -> str | None:
+    """Extract workspace slug from common /ws/{slug}/ paths."""
+
+    marker = "/ws/"
+    if marker not in endpoint:
+        return None
+    tail = endpoint.split(marker, 1)[1]
+    return tail.split("/", 1)[0] or None
+
+
 def _pick_name(value: Any) -> Any:
     """Return a compact display object for nested oTask entities."""
 
@@ -476,21 +487,82 @@ def _do_request(
     config: OtaskConfig,
     method: str,
     endpoint: str,
+    *,
+    tool_name: str | None = None,
+    ws_slug: str | None = None,
+    correlation_id: str | None = None,
     **request_kwargs: Any,
 ) -> tuple[Any, dict[str, Any] | None]:
     """Execute an API request, returning (data, None) on success or (None, error_dict) on failure.
 
     Catches OtaskAPIError, httpx.TimeoutException, and httpx.ConnectError.
+    Emits one structured log line for both success and failure paths.
     """
 
+    import time
+
+    cid = ensure_correlation_id(correlation_id, request_kwargs.get("params"), request_kwargs.get("json"))
+    started_at = time.perf_counter()
     try:
         data = client.request(method, endpoint, **request_kwargs)
     except OtaskAPIError as exc:
-        return None, _normalize_error(exc, method=method, endpoint=endpoint)
+        duration_ms = int((time.perf_counter() - started_at) * 1000)
+        normalized = _normalize_error(exc, method=method, endpoint=endpoint)
+        log_tool_event(
+            level="error",
+            event="otask.api.request",
+            tool_name=tool_name,
+            path=endpoint,
+            ws_slug=ws_slug,
+            correlation_id=cid,
+            duration_ms=duration_ms,
+            status="error",
+            error_code=normalized.get("error_code"),
+        )
+        return None, normalized
     except httpx.TimeoutException:
-        return None, _timeout_error(config, method=method, endpoint=endpoint)
+        duration_ms = int((time.perf_counter() - started_at) * 1000)
+        timeout_err = _timeout_error(config, method=method, endpoint=endpoint)
+        log_tool_event(
+            level="error",
+            event="otask.api.request",
+            tool_name=tool_name,
+            path=endpoint,
+            ws_slug=ws_slug,
+            correlation_id=cid,
+            duration_ms=duration_ms,
+            status="error",
+            error_code="timeout",
+        )
+        return None, timeout_err
     except httpx.ConnectError:
-        return None, _connect_error(config, method=method, endpoint=endpoint)
+        duration_ms = int((time.perf_counter() - started_at) * 1000)
+        conn_err = _connect_error(config, method=method, endpoint=endpoint)
+        log_tool_event(
+            level="error",
+            event="otask.api.request",
+            tool_name=tool_name,
+            path=endpoint,
+            ws_slug=ws_slug,
+            correlation_id=cid,
+            duration_ms=duration_ms,
+            status="error",
+            error_code="connect_error",
+        )
+        return None, conn_err
+
+    duration_ms = int((time.perf_counter() - started_at) * 1000)
+    log_tool_event(
+        level="info",
+        event="otask.api.request",
+        tool_name=tool_name,
+        path=endpoint,
+        ws_slug=ws_slug,
+        correlation_id=cid,
+        duration_ms=duration_ms,
+        status="ok",
+        error_code=None,
+    )
     return data, None
 
 
@@ -499,7 +571,14 @@ def _get_json(method: str, endpoint: str, *, params: dict[str, Any] | None = Non
 
     config = _config_factory()
     client = _get_client(config)
-    data, err = _do_request(client, config, method, endpoint, params=params)
+    data, err = _do_request(
+        client,
+        config,
+        method,
+        endpoint,
+        params=params,
+        ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+    )
     if err is not None:
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -511,7 +590,14 @@ def _post_json(endpoint: str, *, body: dict[str, Any] | None = None) -> dict[str
     method = "POST"
     config = _config_factory()
     client = _get_client(config)
-    data, err = _do_request(client, config, method, endpoint, json=body or {})
+    data, err = _do_request(
+        client,
+        config,
+        method,
+        endpoint,
+        json=body or {},
+        ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+    )
     if err is not None:
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -631,7 +717,14 @@ def otask_projects_list(
         }
     )
     client = _get_client(config)
-    data, err = _do_request(client, config, method, endpoint, params=params)
+    data, err = _do_request(
+        client,
+        config,
+        method,
+        endpoint,
+        params=params,
+        ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+    )
     if err is not None:
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -791,7 +884,14 @@ def otask_tasks_list(
         }
     )
     client = _get_client(config)
-    data, err = _do_request(client, config, method, endpoint, params=params)
+    data, err = _do_request(
+        client,
+        config,
+        method,
+        endpoint,
+        params=params,
+        ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+    )
     if err is not None:
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -852,7 +952,14 @@ def otask_tasks_compact_list(
     )
 
     client = _get_client(config)
-    data, err = _do_request(client, config, method, endpoint, params=params)
+    data, err = _do_request(
+        client,
+        config,
+        method,
+        endpoint,
+        params=params,
+        ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+    )
     if err is not None:
         return err
 
@@ -1306,7 +1413,14 @@ def otask_payments_list(
         }
     )
     client = _get_client(config)
-    data, err = _do_request(client, config, method, endpoint, params=params)
+    data, err = _do_request(
+        client,
+        config,
+        method,
+        endpoint,
+        params=params,
+        ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+    )
     if err is not None:
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -1506,7 +1620,14 @@ def otask_payment_analytics(
         }
     )
     client = _get_client(config)
-    data, err = _do_request(client, config, method, endpoint, params=params)
+    data, err = _do_request(
+        client,
+        config,
+        method,
+        endpoint,
+        params=params,
+        ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+    )
     if err is not None:
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -2016,7 +2137,14 @@ def otask_clients_list(
         }
     )
     client = _get_client(config)
-    data, err = _do_request(client, config, method, endpoint, params=params)
+    data, err = _do_request(
+        client,
+        config,
+        method,
+        endpoint,
+        params=params,
+        ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+    )
     if err is not None:
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -2404,7 +2532,14 @@ def otask_members_list(
     endpoint = endpoint_template.format(ws_slug=resolved_ws)
     params = _compact_params({"page": page, "per_page": per_page, "search": search})
     client = _get_client(config)
-    data, err = _do_request(client, config, method, endpoint, params=params)
+    data, err = _do_request(
+        client,
+        config,
+        method,
+        endpoint,
+        params=params,
+        ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+    )
     if err is not None:
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -2940,7 +3075,14 @@ def otask_project_tasks(
         }
     )
     client = _get_client(config)
-    data, err = _do_request(client, config, method, endpoint, params=params)
+    data, err = _do_request(
+        client,
+        config,
+        method,
+        endpoint,
+        params=params,
+        ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+    )
     if err is not None:
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
