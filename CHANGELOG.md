@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-05-21
+
 ### Added
 - v0.6.1 hardening track started.
 - Live contract smoke script: `scripts/live_contract_smoke.py` with expected feature-gated 404 classification.
