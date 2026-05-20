@@ -75,6 +75,33 @@ def test_help_getting_started_returns_guide() -> None:
         "ws_slug" in tip for tip in result["guide"]["tips"]
     )
     assert "getting_started" in HELP_TOPICS
+    assert "getting_started" in result["available_topics"]
+
+
+def test_mcp_registry_uses_discovery_help() -> None:
+    tool = server.mcp._tool_manager._tools["otask_help"]
+    assert tool.fn.__module__ == "otask_mcp.tools.discovery"
+
+
+def test_payment_create_missing_type_via_call(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_call(
+        tool_name="otask_payment_create",
+        args={"name": "Rent", "date": "2026-05-20", "ws_slug": "main"},
+    )
+
+    assert result["ok"] is False
+    assert "type is required" in result["error"]
+    assert result.get("missing_fields") == ["type"]
+
+
+def test_payment_create_missing_name_via_call(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_call(
+        tool_name="otask_payment_create",
+        args={"date": "2026-05-20", "type": "expense", "ws_slug": "main"},
+    )
+
+    assert result["ok"] is False
+    assert result.get("missing_fields") == ["name"]
 
 
 def test_tasks_list_search_sends_query_params_and_filters_client_side(fake_setup: dict[str, Any]) -> None:
@@ -95,7 +122,8 @@ def test_payment_create_requires_type(fake_setup: dict[str, Any]) -> None:
     result = server.otask_payment_create(name="Rent", date="2026-05-20", type="")
 
     assert result["ok"] is False
-    assert "type" in result.get("missing_fields", [])
+    assert "type is required" in result["error"]
+    assert result.get("missing_fields") == ["type"]
 
 
 def test_payment_create_rejects_invalid_type(fake_setup: dict[str, Any]) -> None:

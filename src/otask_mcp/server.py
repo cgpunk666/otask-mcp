@@ -957,11 +957,7 @@ _SCENARIOS_TOOL_EXPORTS = register_scenarios_tools(mcp)
 globals().update(_SCENARIOS_TOOL_EXPORTS)
 
 # Meta-profile discovery tools (always registered for otask_tool_search/build-inventory)
-# Suppress duplicate-tool warning: otask_help exists in both misc.py and discovery.py;
-# the discovery.py version (registered last) takes precedence.
-mcp._tool_manager.warn_on_duplicate_tools = False
 _DISCOVERY_TOOL_EXPORTS = register_discovery_tools(mcp, helpers=globals())
-mcp._tool_manager.warn_on_duplicate_tools = True
 globals().update(_DISCOVERY_TOOL_EXPORTS)
 
 # Snapshot of ALL registered tools BEFORE profile filtering.

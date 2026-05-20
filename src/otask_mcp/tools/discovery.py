@@ -269,6 +269,31 @@ def _extract_required_params(tool_obj: Any) -> list[str]:
         return list(required)
     return [p for p in required if p in properties]
 
+def _canonical_help_topic(value: str) -> str:
+    """Normalize help topic input for lookup (spaces/underscores/hyphens equivalent)."""
+
+    return re.sub(r"[\s_-]+", "-", (value or "").lower().strip())
+
+
+def _resolve_help_topic(topic: str) -> str | None:
+    """Return the HELP_TOPICS key for *topic*, or None when unknown."""
+
+    normalized = _canonical_help_topic(topic)
+    if not normalized:
+        return None
+
+    canonical_keys = {_canonical_help_topic(key): key for key in HELP_TOPICS}
+
+    if normalized in canonical_keys:
+        return canonical_keys[normalized]
+
+    for canonical_key, original_key in canonical_keys.items():
+        if normalized in canonical_key or canonical_key in normalized:
+            return original_key
+
+    return None
+
+
 # ── Help topics ──────────────────────────────────────────────────────────────
 
 HELP_TOPICS: dict[str, dict[str, Any]] = {
@@ -785,7 +810,7 @@ def register_discovery_tools(
         When called without a topic, returns the full guide for all topics.
         """
 
-        normalized = topic.lower().strip().replace(" ", "-")
+        normalized = _canonical_help_topic(topic)
 
         _tools = mcp_server._tool_manager._tools
         is_restricted = len(_tools) < 10
@@ -817,30 +842,17 @@ def register_discovery_tools(
                 "profile_warning": profile_warning,
             }
 
-        # Exact match
-        if normalized in HELP_TOPICS:
-            entry = HELP_TOPICS[normalized]
+        resolved_key = _resolve_help_topic(topic)
+        if resolved_key is not None:
+            entry = HELP_TOPICS[resolved_key]
             nt = entry.get("next_tool")
             return {
-                "topic": normalized,
+                "topic": resolved_key,
                 "guide": entry,
                 "available_topics": list(HELP_TOPICS.keys()),
                 "next_tool_callable": nt in _tools if nt else None,
                 "profile_warning": profile_warning,
             }
-
-        # Fuzzy substring match
-        for key in HELP_TOPICS:
-            if normalized in key or key in normalized:
-                entry = HELP_TOPICS[key]
-                nt = entry.get("next_tool")
-                return {
-                    "topic": key,
-                    "guide": entry,
-                    "available_topics": list(HELP_TOPICS.keys()),
-                    "next_tool_callable": nt in _tools if nt else None,
-                    "profile_warning": profile_warning,
-                }
 
         # Fall back to endpoint search for unknown topics
         endpoint_results = search_endpoints(query=normalized, limit=5)

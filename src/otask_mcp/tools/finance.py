@@ -21,7 +21,6 @@ from ._envelopes import (
     merge_payment_update_body,
     normalize_export_format,
     payment_type_id,
-    payment_type_id,
     resolve_type_id,
 )
 
@@ -254,9 +253,9 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
 
     @mcp_server.tool(annotations=_ann())
     def otask_payment_create(
-        name: str,
-        date: str,
-        type: str,
+        name: str | None = None,
+        date: str | None = None,
+        type: str | None = None,
         amount: float | int | str | None = None,
         project_id: int | str | None = None,
         member_id: int | str | None = None,
@@ -300,10 +299,19 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _validation_error(
                 method=method,
                 endpoint=endpoint,
-                error="Missing required payment create field(s): type",
+                error="type is required. Valid values: expense, income (or 100, 200)",
                 missing_fields=["type"],
             )
-        if payment_type_id(type) is None:
+        try:
+            resolved_type_id = payment_type_id(type)
+        except TypeError:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="type is required. Valid values: expense, income (or 100, 200)",
+                missing_fields=["type"],
+            )
+        if resolved_type_id is None:
             return _validation_error(
                 method=method,
                 endpoint=endpoint,
