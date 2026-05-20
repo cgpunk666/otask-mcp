@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import httpx
 from mcp.server.fastmcp import FastMCP
 
 from .client import OtaskAPIError, OtaskClient
@@ -29,10 +30,86 @@ def _client_factory(config: OtaskConfig | None = None) -> OtaskClient:
     return OtaskClient(config)
 
 
+_DEFAULT_CLIENT_FACTORY = _client_factory
+_shared_client: OtaskClient | None = None
+_shared_client_key: tuple[Any, ...] | None = None
+
+
+def _client_cache_key(config: OtaskConfig) -> tuple[Any, ...]:
+    """Return a non-secret cache key for shared API client reuse."""
+
+    return (
+        config.base_url,
+        config.user,
+        bool(config.password),
+        config.timeout,
+        config.default_ws_slug,
+        config.enable_raw_request,
+    )
+
+
+def _reset_shared_client() -> None:
+    """Close and clear the shared oTask client.
+
+    This is intentionally public-within-module so tests can reset shared state
+    without exposing credentials or tokens.
+    """
+
+    global _shared_client, _shared_client_key
+    if _shared_client is not None:
+        _shared_client.close()
+    _shared_client = None
+    _shared_client_key = None
+
+
+def _get_client(config: OtaskConfig | None = None) -> OtaskClient:
+    """Return a process-shared oTask client for default runtime usage.
+
+    Reusing one client preserves the in-memory bearer token across MCP tool
+    calls and avoids repeated POST /auth/login calls. If tests monkeypatch
+    ``_client_factory``, preserve the old behavior and delegate directly.
+    """
+
+    if _client_factory is not _DEFAULT_CLIENT_FACTORY:
+        return _client_factory(config)
+
+    global _shared_client, _shared_client_key
+    resolved_config = config or _config_factory()
+    key = _client_cache_key(resolved_config)
+    if _shared_client is None or _shared_client_key != key:
+        _reset_shared_client()
+        _shared_client = _client_factory(resolved_config)
+        _shared_client_key = key
+    return _shared_client
+
+
 def _compact_params(params: dict[str, Any]) -> dict[str, Any]:
     """Drop query parameters that were not provided by the caller."""
 
     return {key: value for key, value in params.items() if value is not None}
+
+
+def _make_error(
+    error: str,
+    *,
+    status_code: int | None = None,
+    detail: dict[str, Any] | None = None,
+    **extra: Any,
+) -> dict[str, Any]:
+    """Return a standardized error dict used by ALL tools.
+
+    Returns ``{"ok": False, "error": str, "status_code": int | None,
+    "detail": dict | None}`` plus any extra keyword fields.
+    """
+
+    payload: dict[str, Any] = {
+        "ok": False,
+        "error": error,
+        "status_code": status_code,
+        "detail": detail,
+    }
+    payload.update(extra)
+    return payload
 
 
 def _normalize_success(*, method: str, endpoint: str, data: Any) -> dict[str, Any]:
@@ -49,32 +126,58 @@ def _normalize_success(*, method: str, endpoint: str, data: Any) -> dict[str, An
 def _normalize_error(error: OtaskAPIError, *, method: str, endpoint: str) -> dict[str, Any]:
     """Wrap a normalized client error with endpoint metadata."""
 
-    payload = error.to_dict()
-    payload.setdefault("method", method.upper())
-    payload["endpoint"] = endpoint
-    return payload
+    return _make_error(
+        error.message,
+        status_code=error.status_code,
+        detail={"method": method.upper(), "endpoint": endpoint, "path": error.path, "body": error.body},
+        method=method.upper(),
+        endpoint=endpoint,
+        path=error.path,
+        body=error.body,
+    )
 
 
 def _missing_ws_error(*, method: str, endpoint: str) -> dict[str, Any]:
-    return {
-        "ok": False,
-        "error": "ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured",
-        "method": method.upper(),
-        "endpoint": endpoint,
-    }
+    return _make_error(
+        "ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured",
+        detail={"method": method.upper(), "endpoint": endpoint},
+        method=method.upper(),
+        endpoint=endpoint,
+    )
 
 
 def _validation_error(*, method: str, endpoint: str, error: str, **extra: Any) -> dict[str, Any]:
     """Return a safe local validation error without contacting oTask."""
 
-    payload: dict[str, Any] = {
-        "ok": False,
-        "error": error,
-        "method": method.upper(),
-        "endpoint": endpoint,
-    }
-    payload.update(extra)
-    return payload
+    return _make_error(
+        error,
+        detail={"method": method.upper(), "endpoint": endpoint},
+        method=method.upper(),
+        endpoint=endpoint,
+        **extra,
+    )
+
+
+def _timeout_error(config: OtaskConfig, *, method: str, endpoint: str) -> dict[str, Any]:
+    """Return a user-friendly timeout error."""
+
+    return _make_error(
+        f"oTask API request timed out after {config.timeout}s",
+        detail={"method": method.upper(), "endpoint": endpoint},
+        method=method.upper(),
+        endpoint=endpoint,
+    )
+
+
+def _connect_error(config: OtaskConfig, *, method: str, endpoint: str) -> dict[str, Any]:
+    """Return a user-friendly connection error."""
+
+    return _make_error(
+        f"Cannot connect to oTask API at {config.base_url}",
+        detail={"method": method.upper(), "endpoint": endpoint},
+        method=method.upper(),
+        endpoint=endpoint,
+    )
 
 
 def _is_missing(value: Any) -> bool:
@@ -96,23 +199,287 @@ def _resolve_ws_slug(config: OtaskConfig, ws_slug: str | None) -> str | None:
     return ws_slug or config.default_ws_slug
 
 
+def _pick_name(value: Any) -> Any:
+    """Return a compact display object for nested oTask entities."""
+
+    if not isinstance(value, dict):
+        return value
+    return {
+        "id": value.get("id"),
+        "name": value.get("name") or value.get("title") or value.get("full_name") or value.get("full_name_short"),
+    }
+
+
+def _extract_task_items(data: Any) -> list[dict[str, Any]]:
+    """Find a task list in common oTask response shapes."""
+
+    if isinstance(data, list):
+        return [item for item in data if isinstance(item, dict)]
+    if not isinstance(data, dict):
+        return []
+
+    candidate_keys = ("tasks", "items", "records", "data")
+    for key in candidate_keys:
+        value = data.get(key)
+        if isinstance(value, list):
+            items = [item for item in value if isinstance(item, dict)]
+            if items:
+                return items
+        if isinstance(value, dict):
+            nested = _extract_task_items(value)
+            if nested:
+                return nested
+    return []
+
+
+def _extract_items(data: Any, *, candidate_keys: tuple[str, ...] = ("items", "records", "data")) -> list[dict[str, Any]]:
+    """Find a list of JSON objects in common oTask collection response shapes."""
+
+    if isinstance(data, list):
+        return [item for item in data if isinstance(item, dict)]
+    if not isinstance(data, dict):
+        return []
+
+    for key in candidate_keys:
+        value = data.get(key)
+        if isinstance(value, list):
+            items = [item for item in value if isinstance(item, dict)]
+            if items:
+                return items
+        if isinstance(value, dict):
+            nested = _extract_items(value, candidate_keys=candidate_keys)
+            if nested:
+                return nested
+    return []
+
+
+def _extract_response_meta(data: Any) -> dict[str, Any]:
+    """Return lightweight pagination/meta fields from an oTask response."""
+
+    if not isinstance(data, dict):
+        return {}
+    meta: dict[str, Any] = {}
+    for key in ("meta", "links", "pagination"):
+        if key in data:
+            meta[key] = data[key]
+    nested_data = data.get("data")
+    if isinstance(nested_data, dict):
+        for key in ("meta", "links", "pagination"):
+            if key in nested_data and key not in meta:
+                meta[key] = nested_data[key]
+    return meta
+
+
+def _compact_column(column: dict[str, Any]) -> dict[str, Any]:
+    """Project a board/status column into identifiers needed for task creation."""
+
+    return {
+        "id": column.get("id") or column.get("task_column_id") or column.get("board_column_id"),
+        "slug": column.get("slug"),
+        "name": column.get("name") or column.get("title"),
+        "position": column.get("position") or column.get("sort") or column.get("order"),
+    }
+
+
+def _extract_board_columns(board: dict[str, Any]) -> list[dict[str, Any]]:
+    """Extract columns/statuses from common board payload shapes."""
+
+    columns: list[dict[str, Any]] = []
+    for key in ("columns", "task_columns", "board_columns", "statuses", "task_statuses"):
+        value = board.get(key)
+        if isinstance(value, list):
+            columns.extend(_compact_column(item) for item in value if isinstance(item, dict))
+        elif isinstance(value, dict):
+            nested_items = _extract_items(value, candidate_keys=("columns", "task_columns", "board_columns", "statuses", "items", "data"))
+            columns.extend(_compact_column(item) for item in nested_items)
+    return columns
+
+
+def _compact_board(board: dict[str, Any]) -> dict[str, Any]:
+    """Project a raw project board into fields needed for task_create."""
+
+    return {
+        "id": board.get("id") or board.get("board_id"),
+        "slug": board.get("slug"),
+        "name": board.get("name") or board.get("title"),
+        "position": board.get("position") or board.get("sort") or board.get("order"),
+        "columns": _extract_board_columns(board),
+    }
+
+
+def _compact_task(task: dict[str, Any]) -> dict[str, Any]:
+    """Project a raw oTask task into fields agents usually need."""
+
+    performers_raw = task.get("performers") or task.get("members") or task.get("users") or []
+    if isinstance(performers_raw, dict):
+        performers_iterable = [performers_raw]
+    elif isinstance(performers_raw, list):
+        performers_iterable = performers_raw
+    else:
+        performers_iterable = []
+    performers = [_pick_name(item) for item in performers_iterable if item is not None]
+
+    return {
+        "id": task.get("id"),
+        "slug": task.get("slug"),
+        "title": task.get("name") or task.get("title"),
+        "end_at": task.get("end_at"),
+        "localtz_end_at": task.get("localtz_end_at"),
+        "status": _pick_name(task.get("status")),
+        "column": _pick_name(task.get("column") or task.get("board_column")),
+        "performers": performers,
+        "project": _pick_name(task.get("project")),
+        "priority": _pick_name(task.get("priority")),
+        "url": task.get("url") or task.get("link"),
+    }
+
+
+def _compact_people(value: Any) -> list[Any]:
+    """Return compact display objects for one or many people-like entities."""
+
+    if isinstance(value, dict):
+        iterable = [value]
+    elif isinstance(value, list):
+        iterable = value
+    else:
+        iterable = []
+    return [_pick_name(item) for item in iterable if item is not None]
+
+
+def _first_present(mapping: dict[str, Any], keys: tuple[str, ...]) -> Any:
+    """Return the first value whose key exists, preserving falsy values like 0."""
+
+    for key in keys:
+        if key in mapping:
+            return mapping[key]
+    return None
+
+
+def _compact_crm_contact(contact: dict[str, Any]) -> dict[str, Any]:
+    """Project a raw CRM contact into fields agents usually need."""
+
+    return {
+        "id": contact.get("id"),
+        "slug": contact.get("slug"),
+        "name": contact.get("name") or contact.get("title") or contact.get("full_name") or contact.get("full_name_short"),
+        "email": contact.get("email"),
+        "phone": contact.get("phone") or contact.get("phone_number"),
+        "company": _pick_name(contact.get("company")),
+        "responsible": _pick_name(contact.get("responsible") or contact.get("manager")),
+        "created_at": contact.get("created_at"),
+        "updated_at": contact.get("updated_at"),
+        "url": contact.get("url") or contact.get("link"),
+    }
+
+
+def _compact_crm_company(company: dict[str, Any]) -> dict[str, Any]:
+    """Project a raw CRM company into fields agents usually need."""
+
+    return {
+        "id": company.get("id"),
+        "slug": company.get("slug"),
+        "name": company.get("name") or company.get("title"),
+        "email": company.get("email"),
+        "phone": company.get("phone") or company.get("phone_number"),
+        "responsible": _pick_name(company.get("responsible") or company.get("manager")),
+        "created_at": company.get("created_at"),
+        "updated_at": company.get("updated_at"),
+        "url": company.get("url") or company.get("link"),
+    }
+
+
+def _compact_crm_deal(deal: dict[str, Any]) -> dict[str, Any]:
+    """Project a raw CRM deal into fields agents usually need."""
+
+    return {
+        "id": deal.get("id"),
+        "slug": deal.get("slug"),
+        "title": deal.get("title") or deal.get("name"),
+        "amount": _first_present(deal, ("amount", "budget", "price", "value")),
+        "status": _pick_name(deal.get("status") or deal.get("funnel_status")),
+        "funnel": _pick_name(deal.get("funnel")),
+        "contact": _pick_name(deal.get("contact")),
+        "company": _pick_name(deal.get("company")),
+        "responsible": _pick_name(deal.get("responsible") or deal.get("manager")),
+        "performers": _compact_people(deal.get("performers") or deal.get("members") or deal.get("users")),
+        "created_at": deal.get("created_at"),
+        "updated_at": deal.get("updated_at"),
+        "closed_at": deal.get("closed_at"),
+        "end_at": deal.get("end_at"),
+        "url": deal.get("url") or deal.get("link"),
+    }
+
+
+def _do_request(
+    client: OtaskClient,
+    config: OtaskConfig,
+    method: str,
+    endpoint: str,
+    **request_kwargs: Any,
+) -> tuple[Any, dict[str, Any] | None]:
+    """Execute an API request, returning (data, None) on success or (None, error_dict) on failure.
+
+    Catches OtaskAPIError, httpx.TimeoutException, and httpx.ConnectError.
+    """
+
+    try:
+        data = client.request(method, endpoint, **request_kwargs)
+    except OtaskAPIError as exc:
+        return None, _normalize_error(exc, method=method, endpoint=endpoint)
+    except httpx.TimeoutException:
+        return None, _timeout_error(config, method=method, endpoint=endpoint)
+    except httpx.ConnectError:
+        return None, _connect_error(config, method=method, endpoint=endpoint)
+    return data, None
+
+
 def _get_json(method: str, endpoint: str, *, params: dict[str, Any] | None = None) -> dict[str, Any]:
     """Perform a GET request and return a normalized MCP tool result."""
 
     config = _config_factory()
-    client = _client_factory(config)
-    try:
-        with client:
-            data = client.request(method, endpoint, params=params)
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint, params=params)
+    if err is not None:
+        return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+def _post_json(endpoint: str, *, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Perform a POST request with a JSON body and return a normalized tool result."""
+
+    method = "POST"
+    config = _config_factory()
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint, json=body or {})
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+def _compact_collection_response(
+    *,
+    method: str,
+    endpoint: str,
+    data: Any,
+    items: list[dict[str, Any]],
+    include_raw: bool,
+) -> dict[str, Any]:
+    """Return a normalized compact collection response with optional raw payload."""
+
+    compact_data: dict[str, Any] = {
+        "count": len(items),
+        "items": items,
+        "meta": _extract_response_meta(data),
+    }
+    if include_raw:
+        compact_data["raw"] = data
+    return _normalize_success(method=method, endpoint=endpoint, data=compact_data)
 
 
 @mcp.tool()
 def otask_health() -> dict[str, Any]:
     """Return a placeholder health check for the oTask MCP server."""
-    return {"status": "ok", "service": "otask-mcp"}
+    return {"ok": True, "status": "ok", "service": "otask-mcp"}
 
 
 @mcp.tool()
@@ -128,18 +495,20 @@ def otask_auth_status() -> dict[str, Any]:
         "base_url_configured": bool(config.base_url),
     }
     if not config.has_credentials:
-        return {
-            "ok": False,
-            "method": method,
-            "endpoint": endpoint,
-            "error": "OTASK_USER and OTASK_PASSWORD are required for authenticated requests",
-            "data": status,
-        }
+        return _make_error(
+            "OTASK_USER and OTASK_PASSWORD are required for authenticated requests",
+            detail={"method": method, "endpoint": endpoint, "data": status},
+            method=method,
+            endpoint=endpoint,
+            data=status,
+        )
 
-    client = _client_factory(config)
+    client = _get_client(config)
+    if getattr(client, "token", None):
+        status.update({"authenticated": True, "token_reused": True})
+        return _normalize_success(method=method, endpoint=endpoint, data=status)
     try:
-        with client:
-            body = client.login()
+        body = client.login()
     except OtaskAPIError as exc:
         payload = _normalize_error(exc, method=method, endpoint=endpoint)
         payload["data"] = status
@@ -200,12 +569,10 @@ def otask_projects_list(
             "per_page": per_page,
         }
     )
-    client = _client_factory(config)
-    try:
-        with client:
-            data = client.request(method, endpoint, params=params)
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint, params=params)
+    if err is not None:
+        return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -220,12 +587,71 @@ def otask_project_get(project_slug: str, ws_slug: str | None = None) -> dict[str
     if not resolved_ws:
         return _missing_ws_error(method=method, endpoint=endpoint_template)
     endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
-    client = _client_factory(config)
-    try:
-        with client:
-            data = client.request(method, endpoint)
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_project_boards_list(project_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
+    """List boards for a project using the catalog-backed read-only endpoint."""
+
+    method = "GET"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_project_boards_compact_list(project_slug: str, ws_slug: str | None = None, include_raw: bool = False) -> dict[str, Any]:
+    """List project boards and compact any embedded columns/statuses.
+
+    Use this before ``otask_task_create`` to discover ``board_id`` and, when
+    present in the boards payload, ``board_column_id`` without enabling raw
+    requests.
+    """
+
+    method = "GET"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint)
+    if err is not None:
+        return err
+
+    items = [_compact_board(board) for board in _extract_items(data, candidate_keys=("boards", "items", "records", "data"))]
+    return _compact_collection_response(method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw)
+
+
+@mcp.tool()
+def otask_project_board_tasks_list(project_slug: str, board_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
+    """List tasks for a project board using the catalog-backed read-only endpoint."""
+
+    method = "GET"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug, board_slug=board_slug)
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint)
+    if err is not None:
+        return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -233,12 +659,20 @@ def otask_project_get(project_slug: str, ws_slug: str | None = None) -> dict[str
 def otask_tasks_list(
     ws_slug: str | None = None,
     page: int | None = None,
+    per_page: int | None = None,
     separate_subtasks: bool | int | str | None = None,
     project: str | int | None = None,
     performer: str | int | None = None,
     tag: str | int | None = None,
     priority: str | int | None = None,
     column_value: str | int | None = None,
+    status_id: int | str | None = None,
+    end_at_from: str | None = None,
+    end_at_to: str | None = None,
+    start_at_from: str | None = None,
+    start_at_to: str | None = None,
+    created_at_from: str | None = None,
+    created_at_to: str | None = None,
 ) -> dict[str, Any]:
     """List tasks in a workspace with optional filters."""
 
@@ -252,21 +686,262 @@ def otask_tasks_list(
     params = _compact_params(
         {
             "page": page,
+            "per_page": per_page,
             "separate_subtasks": separate_subtasks,
             "project": project,
             "performer": performer,
             "tag": tag,
             "priority": priority,
             "column_value": column_value,
+            "status_id": status_id,
+            "end_at_from": end_at_from,
+            "end_at_to": end_at_to,
+            "start_at_from": start_at_from,
+            "start_at_to": start_at_to,
+            "created_at_from": created_at_from,
+            "created_at_to": created_at_to,
         }
     )
-    client = _client_factory(config)
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint, params=params)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_tasks_compact_list(
+    ws_slug: str | None = None,
+    page: int | None = None,
+    per_page: int | None = None,
+    separate_subtasks: bool | int | str | None = None,
+    project: str | int | None = None,
+    performer: str | int | None = None,
+    tag: str | int | None = None,
+    priority: str | int | None = None,
+    column_value: str | int | None = None,
+    status_id: int | str | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    start_at_from: str | None = None,
+    start_at_to: str | None = None,
+    created_at_from: str | None = None,
+    created_at_to: str | None = None,
+    include_raw: bool = False,
+) -> dict[str, Any]:
+    """List tasks with server-side filters and return lightweight task records.
+
+    ``date_from`` and ``date_to`` map to oTask deadline filters
+    ``end_at_from`` and ``end_at_to`` to avoid forcing agents to parse large raw
+    JSON payloads locally.
+    """
+
+    method = "GET"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/tasks"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+    params = _compact_params(
+        {
+            "page": page,
+            "per_page": per_page,
+            "separate_subtasks": separate_subtasks,
+            "project": project,
+            "performer": performer,
+            "tag": tag,
+            "priority": priority,
+            "column_value": column_value,
+            "status_id": status_id,
+            "end_at_from": date_from,
+            "end_at_to": date_to,
+            "start_at_from": start_at_from,
+            "start_at_to": start_at_to,
+            "created_at_from": created_at_from,
+            "created_at_to": created_at_to,
+        }
+    )
+
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint, params=params)
+    if err is not None:
+        return err
+
+    items = [_compact_task(task) for task in _extract_task_items(data)]
+    compact_data: dict[str, Any] = {
+        "count": len(items),
+        "items": items,
+        "meta": _extract_response_meta(data),
+    }
+    if include_raw:
+        compact_data["raw"] = data
+    result = _normalize_success(method=method, endpoint=endpoint, data=compact_data)
+    result["params"] = params
+    return result
+
+
+@mcp.tool()
+def otask_crm_funnels_list(ws_slug: str | None = None) -> dict[str, Any]:
+    """List CRM funnels in a workspace."""
+
+    method = "GET"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+    client = _get_client(config)
+    data, err = _do_request(client, config, method, endpoint)
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+@mcp.tool()
+def otask_crm_funnel_statuses_list(
+    ws_slug: str | None = None,
+    funnel_id: int | str | None = None,
+    funnel: int | str | None = None,
+    include_archive: bool | int | str | None = None,
+) -> dict[str, Any]:
+    """List CRM funnel statuses using oTask's flexible POST filter body."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/statuses"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+    body = _compact_params({"funnel_id": funnel_id, "funnel": funnel, "include_archive": include_archive})
+
+    result = _post_json(endpoint, body=body)
+    if result.get("ok") is True:
+        result["params"] = body
+    return result
+
+
+@mcp.tool()
+def otask_crm_deals_list(
+    funnel: int | str,
+    ws_slug: str | None = None,
+    page: int | None = None,
+    per_page: int | None = None,
+    query: str | None = None,
+    status_id: int | str | None = None,
+) -> dict[str, Any]:
+    """List raw CRM deals for a funnel with optional server-side filters."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/deals/list"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
+    body = _compact_params({"page": page, "per_page": per_page, "query": query, "status_id": status_id})
+
+    result = _post_json(endpoint, body=body)
+    if result.get("ok") is True:
+        result["params"] = body
+    return result
+
+
+@mcp.tool()
+def otask_crm_deals_compact_list(
+    funnel: int | str,
+    ws_slug: str | None = None,
+    page: int | None = None,
+    per_page: int | None = None,
+    query: str | None = None,
+    status_id: int | str | None = None,
+    include_raw: bool = False,
+) -> dict[str, Any]:
+    """List CRM deals for a funnel and return lightweight deal records."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/deals/list"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
+    body = _compact_params({"page": page, "per_page": per_page, "query": query, "status_id": status_id})
+
+    client = _get_client(config)
     try:
-        with client:
-            data = client.request(method, endpoint, params=params)
+        data = client.request(method, endpoint, json=body)
     except OtaskAPIError as exc:
         return _normalize_error(exc, method=method, endpoint=endpoint)
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    items = [_compact_crm_deal(deal) for deal in _extract_items(data, candidate_keys=("deals", "items", "records", "data"))]
+    result = _compact_collection_response(method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw)
+    result["params"] = body
+    return result
+
+
+@mcp.tool()
+def otask_crm_contacts_list(
+    ws_slug: str | None = None,
+    page: int | None = None,
+    per_page: int | None = None,
+    query: str | None = None,
+    include_raw: bool = False,
+) -> dict[str, Any]:
+    """List CRM contacts with pagination/search and return compact records."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/crm/contacts"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+    body = _compact_params({"page": page, "per_page": per_page, "query": query})
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+
+    items = [_compact_crm_contact(contact) for contact in _extract_items(data, candidate_keys=("contacts", "items", "records", "data"))]
+    result = _compact_collection_response(method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw)
+    result["params"] = body
+    return result
+
+
+@mcp.tool()
+def otask_crm_companies_list(
+    ws_slug: str | None = None,
+    page: int | None = None,
+    per_page: int | None = None,
+    query: str | None = None,
+    include_raw: bool = False,
+) -> dict[str, Any]:
+    """List CRM companies with pagination/search and return compact records."""
+
+    method = "POST"
+    config = _config_factory()
+    resolved_ws = _resolve_ws_slug(config, ws_slug)
+    endpoint_template = "/api/v1/ws/{ws_slug}/crm/companies"
+    if not resolved_ws:
+        return _missing_ws_error(method=method, endpoint=endpoint_template)
+    endpoint = endpoint_template.format(ws_slug=resolved_ws)
+    body = _compact_params({"page": page, "per_page": per_page, "query": query})
+
+    client = _get_client(config)
+    try:
+        data = client.request(method, endpoint, json=body)
+    except OtaskAPIError as exc:
+        return _normalize_error(exc, method=method, endpoint=endpoint)
+
+    items = [_compact_crm_company(company) for company in _extract_items(data, candidate_keys=("companies", "items", "records", "data"))]
+    result = _compact_collection_response(method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw)
+    result["params"] = body
+    return result
 
 
 @mcp.tool()
@@ -280,10 +955,9 @@ def otask_task_get(task_slug: str, ws_slug: str | None = None) -> dict[str, Any]
     if not resolved_ws:
         return _missing_ws_error(method=method, endpoint=endpoint_template)
     endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
-    client = _client_factory(config)
+    client = _get_client(config)
     try:
-        with client:
-            data = client.request(method, endpoint)
+        data = client.request(method, endpoint)
     except OtaskAPIError as exc:
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -300,13 +974,45 @@ def otask_global_search(query: str, ws_slug: str | None = None) -> dict[str, Any
     if not resolved_ws:
         return _missing_ws_error(method=method, endpoint=endpoint_template)
     endpoint = endpoint_template.format(ws_slug=resolved_ws)
-    client = _client_factory(config)
+    client = _get_client(config)
     try:
-        with client:
-            data = client.request(method, endpoint, params={"query": query})
+        data = client.request(method, endpoint, params={"query": query})
     except OtaskAPIError as exc:
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+
+def _auto_discover_board_column_id(
+    config: OtaskConfig, ws_slug: str, board_id: int | str
+) -> int | str | None:
+    """Try to fetch the first board column from the project boards endpoint.
+
+    Returns the column id (``id`` field) of the first column found, or ``None``
+    if discovery fails (non-critical — the API may still accept the task).
+    """
+    import logging
+
+    logger = logging.getLogger("otask_mcp")
+
+    try:
+        client = _get_client(config)
+        # Fetch all boards for the workspace; find the one matching board_id
+        data = client.request("GET", f"/api/v1/ws/{ws_slug}/boards")
+        boards = _extract_items(data, candidate_keys=("boards", "items", "records", "data"))
+        for board in boards:
+            board_id_val = board.get("id") or board.get("slug")
+            if str(board_id_val) == str(board_id):
+                columns = board.get("columns") or board.get("statuses") or []
+                if columns and isinstance(columns, list):
+                    first_col = columns[0]
+                    col_id = first_col.get("id")
+                    if col_id is not None:
+                        logger.debug("Auto-discovered board_column_id=%s for board_id=%s", col_id, board_id)
+                        return col_id
+                break
+    except Exception:
+        logger.debug("Could not auto-discover board_column_id for board_id=%s", board_id, exc_info=True)
+    return None
 
 
 @mcp.tool()
@@ -322,7 +1028,16 @@ def otask_task_create(
     project_id: int | str | None = None,
     custom_fields: dict[str, Any] | list[Any] | None = None,
 ) -> dict[str, Any]:
-    """Create an oTask task after validating required fields locally."""
+    """Create an oTask task after validating required fields locally.
+
+    Only ``name`` is required. ``board_id``, ``board_column_id``, and
+    ``end_at`` are optional — many oTask projects use simple task lists
+    without kanban boards. When ``board_id`` is provided but
+    ``board_column_id`` is not, the first column of the board is used
+    automatically (fetched via the project boards endpoint).
+
+    ``project_id`` accepts either a UUID string or an integer.
+    """
 
     method = "POST"
     config = _config_factory()
@@ -332,35 +1047,61 @@ def otask_task_create(
         return _missing_ws_error(method=method, endpoint=endpoint_template)
     endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
+    # --- Validate only 'name' as required ---
+    if _is_missing(name):
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Missing required task create field(s): name",
+            missing_fields=["name"],
+        )
+
+    # --- Auto-discover board_column_id when board_id is given without one ---
+    resolved_board_column_id = board_column_id
+    if board_id is not None and board_column_id is None:
+        resolved_board_column_id = _auto_discover_board_column_id(
+            config, resolved_ws, board_id
+        )
+
+    # --- Normalize project_id (UUID or integer) ---
+    normalized_project_id = project_id
+    if project_id is not None and isinstance(project_id, str):
+        try:
+            normalized_project_id = int(project_id)
+        except ValueError:
+            # Looks like a UUID — pass it through as-is
+            pass
+
     body = _compact_params(
         {
             "name": name,
-            "board_column_id": board_column_id,
+            "board_column_id": resolved_board_column_id,
             "board_id": board_id,
             "end_at": end_at,
             "comment": comment,
             "description": description,
             "priority_id": priority_id,
-            "project_id": project_id,
+            "project_id": normalized_project_id,
             "custom_fields": custom_fields,
         }
     )
-    missing_fields = [field for field in ("name", "board_column_id", "board_id", "end_at") if _is_missing(body.get(field))]
-    if missing_fields:
-        return _validation_error(
-            method=method,
-            endpoint=endpoint,
-            error="Missing required task create field(s): " + ", ".join(missing_fields),
-            missing_fields=missing_fields,
-        )
 
-    client = _client_factory(config)
+    client = _get_client(config)
     try:
-        with client:
-            data = client.request(method, endpoint, json=body)
+        data = client.request(method, endpoint, json=body)
     except OtaskAPIError as exc:
         return _normalize_error(exc, method=method, endpoint=endpoint)
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    result = _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    # --- Augment response with slug / URL when available ---
+    if isinstance(data, dict):
+        slug = data.get("slug") or data.get("data", {}).get("slug") if isinstance(data.get("data"), dict) else data.get("slug")
+        if slug:
+            result["task_slug"] = slug
+            result["task_url"] = f"{config.base_url}/{resolved_ws}/tasks/{slug}"
+
+    return result
 
 
 @mcp.tool()
@@ -378,10 +1119,9 @@ def otask_task_update(task_slug: str, json_body: dict[str, Any] | None = None, w
     if not body:
         return _validation_error(method=method, endpoint=endpoint, error="Task update body must not be empty")
 
-    client = _client_factory(config)
+    client = _get_client(config)
     try:
-        with client:
-            data = client.request(method, endpoint, json=body)
+        data = client.request(method, endpoint, json=body)
     except OtaskAPIError as exc:
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -405,10 +1145,9 @@ def otask_comments_list(
     endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
     body = _compact_params({"excepit_ids": excepit_ids, "comment_id": comment_id})
 
-    client = _client_factory(config)
+    client = _get_client(config)
     try:
-        with client:
-            data = client.request(method, endpoint, json=body)
+        data = client.request(method, endpoint, json=body)
     except OtaskAPIError as exc:
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -434,10 +1173,9 @@ def otask_comment_add(
         return _validation_error(method=method, endpoint=endpoint, error="comment must not be empty")
     body = _compact_params({"comment": comment, "parent_id": parent_id})
 
-    client = _client_factory(config)
+    client = _get_client(config)
     try:
-        with client:
-            data = client.request(method, endpoint, json=body)
+        data = client.request(method, endpoint, json=body)
     except OtaskAPIError as exc:
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -483,10 +1221,9 @@ def otask_raw_request(
         )
 
     request_params = _compact_params(params or {})
-    client = _client_factory(config)
+    client = _get_client(config)
     try:
-        with client:
-            data = client.request(method_upper, path, params=request_params or None, json=json_body, auth=True)
+        data = client.request(method_upper, path, params=request_params or None, json=json_body, auth=True)
     except OtaskAPIError as exc:
         return _normalize_error(exc, method=method_upper, endpoint=path)
     return _normalize_success(method=method_upper, endpoint=path, data=data)

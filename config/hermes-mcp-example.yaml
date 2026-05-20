@@ -12,7 +12,8 @@ mcp_servers:
       OTASK_DEFAULT_WS_SLUG: "${OTASK_DEFAULT_WS_SLUG}"
       OTASK_TIMEOUT: "${OTASK_TIMEOUT:-30}"
       # Disabled by default. Set to "1" only when you intentionally need the
-      # guarded otask_raw_request escape hatch.
+      # guarded otask_raw_request escape hatch. Prefer typed tools, including
+      # the read-only CRM wrappers, for repeated workflows.
       OTASK_ENABLE_RAW_REQUEST: "${OTASK_ENABLE_RAW_REQUEST:-0}"
     timeout: 120
     connect_timeout: 30
