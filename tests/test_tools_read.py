@@ -1045,6 +1045,7 @@ def test_new_read_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, 
         (server.otask_crm_deal_get, {"deal_slug": "deal-1"}),
         (server.otask_clients_list, {}),
         (server.otask_articles_list, {}),
+        (server.otask_article_get, {"article_slug": "art-1"}),
     ]
 
     for tool, args in cases:
@@ -1054,3 +1055,267 @@ def test_new_read_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, 
         assert result["method"] == "GET"
 
     assert fake_setup["clients"] == []
+
+
+# ---------------------------------------------------------------------------
+# Article get read tools
+# ---------------------------------------------------------------------------
+
+
+def test_article_get_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_article_get("art-42")
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/articles/art-42"
+    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/main/articles/art-42", "params": None}
+
+
+def test_article_get_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_article_get("art-7", ws_slug="kb-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/kb-ws/articles/art-7"
+
+
+def test_article_get_defaults_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_article_get("art-1")
+
+    assert result["endpoint"] == "/api/v1/ws/main/articles/art-1"
+
+
+# ---------------------------------------------------------------------------
+# Team/Workspace read tools
+# ---------------------------------------------------------------------------
+
+
+def test_members_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_members_list(page=2, per_page=10, search="alice")
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/members"
+    assert last_request(fake_setup) == {
+        "method": "GET",
+        "path": "/api/v1/ws/main/members",
+        "params": {"page": 2, "per_page": 10, "search": "alice"},
+    }
+
+
+def test_members_list_defaults_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_members_list()
+
+    assert result["endpoint"] == "/api/v1/ws/main/members"
+    assert last_request(fake_setup)["params"] == {}
+
+
+def test_members_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_members_list(ws_slug="other")
+
+    assert result["endpoint"] == "/api/v1/ws/other/members"
+
+
+def test_member_get_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_member_get(42)
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/members/42/info"
+    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/main/members/42/info", "params": None}
+
+
+def test_member_get_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_member_get(7, ws_slug="team-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/team-ws/members/7/info"
+
+
+def test_roles_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_roles_list()
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/roles"
+    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/main/roles", "params": None}
+
+
+def test_roles_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_roles_list(ws_slug="org-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/org-ws/roles"
+
+
+def test_workspace_statistics_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_workspace_statistics()
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/statistics"
+    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/main/statistics", "params": None}
+
+
+def test_workspace_statistics_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_workspace_statistics(ws_slug="analytics")
+
+    assert result["endpoint"] == "/api/v1/ws/analytics/statistics"
+
+
+def test_team_read_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
+    fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
+
+    cases = [
+        (server.otask_members_list, {}),
+        (server.otask_member_get, {"member_id": 1}),
+        (server.otask_roles_list, {}),
+        (server.otask_workspace_statistics, {}),
+    ]
+
+    for tool, args in cases:
+        result = tool(**args)
+        assert result["ok"] is False
+        assert "ws_slug is required" in result["error"]
+        assert result["method"] == "GET"
+
+    assert fake_setup["clients"] == []
+
+
+# ---------------------------------------------------------------------------
+# otask_task_timer_start tests
+# ---------------------------------------------------------------------------
+
+
+def test_task_timer_start_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_task_timer_start(task_slug="abc-1")
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/start-timer"
+    req = last_request(fake_setup)
+    assert req["method"] == "POST"
+    assert req["path"] == "/api/v1/ws/main/tasks/abc-1/start-timer"
+
+
+def test_task_timer_start_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_task_timer_start(task_slug="abc-1", ws_slug="other")
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/other/tasks/abc-1/start-timer"
+
+
+def test_task_timer_start_returns_error_on_api_failure(fake_setup: dict[str, Any]) -> None:
+    fake_setup["error"] = OtaskAPIError(status_code=404, method="POST", path="/t", message="Not found")
+    result = server.otask_task_timer_start(task_slug="abc-1")
+
+    assert result["ok"] is False
+    assert "Not found" in result["error"]
+
+
+# ---------------------------------------------------------------------------
+# otask_task_timer_stop tests
+# ---------------------------------------------------------------------------
+
+
+def test_task_timer_stop_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_task_timer_stop(task_slug="abc-1")
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/stop-timer"
+
+
+def test_task_timer_stop_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_task_timer_stop(task_slug="abc-1", ws_slug="org-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/org-ws/tasks/abc-1/stop-timer"
+
+
+# ---------------------------------------------------------------------------
+# otask_task_intervals tests
+# ---------------------------------------------------------------------------
+
+
+def test_task_intervals_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_task_intervals(task_slug="abc-1")
+
+    assert result["ok"] is True
+    assert result["method"] == "POST"
+    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/intervals/get"
+    req = last_request(fake_setup)
+    assert req["method"] == "POST"
+    assert req["path"] == "/api/v1/ws/main/tasks/abc-1/intervals/get"
+
+
+def test_task_intervals_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_task_intervals(task_slug="abc-1", ws_slug="team-x")
+
+    assert result["endpoint"] == "/api/v1/ws/team-x/tasks/abc-1/intervals/get"
+
+
+# ---------------------------------------------------------------------------
+# otask_task_files_list tests
+# ---------------------------------------------------------------------------
+
+
+def test_task_files_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_task_files_list(task_slug="abc-1")
+
+    assert result["ok"] is True
+    assert result["method"] == "PUT"
+    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/files/get"
+    req = last_request(fake_setup)
+    assert req["method"] == "PUT"
+    assert req["path"] == "/api/v1/ws/main/tasks/abc-1/files/get"
+
+
+def test_task_files_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_task_files_list(task_slug="abc-1", ws_slug="org-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/org-ws/tasks/abc-1/files/get"
+
+
+# ---------------------------------------------------------------------------
+# otask_task_calendar tests
+# ---------------------------------------------------------------------------
+
+
+def test_task_calendar_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_task_calendar(date_from="2025-01-01", date_to="2025-01-07")
+
+    assert result["ok"] is True
+    assert result["method"] == "GET"
+    assert result["endpoint"] == "/api/v1/ws/main/tasks/calendar"
+    req = last_request(fake_setup)
+    assert req["method"] == "GET"
+    assert req["path"] == "/api/v1/ws/main/tasks/calendar"
+    assert req["params"] == {"date_from": "2025-01-01", "date_to": "2025-01-07"}
+
+
+def test_task_calendar_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_task_calendar(ws_slug="org-ws")
+
+    assert result["endpoint"] == "/api/v1/ws/org-ws/tasks/calendar"
+
+
+def test_task_calendar_omits_none_params(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_task_calendar()
+
+    assert result["ok"] is True
+    req = last_request(fake_setup)
+    assert req["params"] is None
+
+
+# ---------------------------------------------------------------------------
+# task timer / intervals / files / calendar — missing ws_slug
+# ---------------------------------------------------------------------------
+
+
+def test_task_operation_read_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
+    fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
+
+    cases = [
+        (server.otask_task_timer_start, {"task_slug": "abc-1"}),
+        (server.otask_task_timer_stop, {"task_slug": "abc-1"}),
+        (server.otask_task_intervals, {"task_slug": "abc-1"}),
+        (server.otask_task_files_list, {"task_slug": "abc-1"}),
+        (server.otask_task_calendar, {}),
+    ]
+
+    for tool, args in cases:
+        result = tool(**args)
+        assert result["ok"] is False
+        assert "ws_slug is required" in result["error"]
+        assert fake_setup["clients"] == []
