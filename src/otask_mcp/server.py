@@ -608,6 +608,19 @@ def otask_project_boards_list(project_slug: str, ws_slug: str | None = None) -> 
     client = _get_client(config)
     data, err = _do_request(client, config, method, endpoint)
     if err is not None:
+        # Fallback: oTask API bug — /boards returns 404 for some projects.
+        # Extract boards from the project summary instead.
+        if err.get("status_code") == 404:
+            summary_endpoint = "/api/v1/ws/{ws_slug}/projects/{project_slug}/summary".format(
+                ws_slug=resolved_ws, project_slug=project_slug
+            )
+            proj_data, proj_err = _do_request(client, config, method, summary_endpoint)
+            if proj_err is None:
+                proj_obj = proj_data.get("data", proj_data) if isinstance(proj_data, dict) else proj_data
+                boards = proj_obj.get("boards", []) if isinstance(proj_obj, dict) else []
+                result = _normalize_success(method=method, endpoint=endpoint, data={"boards": boards})
+                result["fallback"] = True
+                return result
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -631,6 +644,20 @@ def otask_project_boards_compact_list(project_slug: str, ws_slug: str | None = N
     client = _get_client(config)
     data, err = _do_request(client, config, method, endpoint)
     if err is not None:
+        # Fallback: oTask API bug — /boards returns 404 for some projects.
+        # Extract boards from the project summary instead.
+        if err.get("status_code") == 404:
+            summary_endpoint = "/api/v1/ws/{ws_slug}/projects/{project_slug}/summary".format(
+                ws_slug=resolved_ws, project_slug=project_slug
+            )
+            proj_data, proj_err = _do_request(client, config, method, summary_endpoint)
+            if proj_err is None:
+                proj_obj = proj_data.get("data", proj_data) if isinstance(proj_data, dict) else proj_data
+                boards = proj_obj.get("boards", []) if isinstance(proj_obj, dict) else []
+                items = [_compact_board(board) for board in boards]
+                result = _compact_collection_response(method=method, endpoint=endpoint, data=proj_data, items=items, include_raw=include_raw)
+                result["fallback"] = True
+                return result
         return err
 
     items = [_compact_board(board) for board in _extract_items(data, candidate_keys=("boards", "items", "records", "data"))]
