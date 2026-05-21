@@ -74,6 +74,27 @@
 
 ## Задачи
 
+### Быстрый обзор задач исполнителя (best practice)
+
+Для запроса вида «покажи задачи Андрея по сайту» используйте узкий пайплайн, а не full workspace dump:
+
+1. `otask_members_list(search="Obukhov")` → получить `member_id`
+2. Либо board-scoped:
+   - `otask_project_board_tasks_list(project_slug, board_slug, performer=<id>, strict_performer=true)`
+3. Либо project-scoped:
+   - `otask_tasks_compact_list(project=<project_id>, performer=<id>, strict_performer=true, max_pages=3)`
+4. `otask_task_get` только для 2–3 эпиков/подзадачных деревьев
+
+Почему так:
+- меньше вызовов,
+- меньше трафика,
+- меньше ложноположительных задач «не мой исполнитель».
+
+`otask_tasks_compact_list` дополнительные оптимизации:
+- `strict_performer=true` — оставляет только задачи, где performer реально в assignees,
+- `max_pages` — сервер сам собирает несколько страниц в один ответ,
+- `include_raw` оставляйте `false` для обычного обзора (включайте только для дебага).
+
 ### Создать задачу
 
 Инструмент: `otask_task_create`

@@ -413,6 +413,32 @@ def _extract_response_meta(data: Any) -> dict[str, Any]:
                 meta[key] = nested_data[key]
     return meta
 
+def _coerce_compact_ref(value: Any) -> dict[str, Any] | None:
+    """Return ``{'id', 'name'}`` for dict/str/int values, else ``None``."""
+
+    if value is None:
+        return None
+    if isinstance(value, dict):
+        compact = _pick_name(value)
+        if isinstance(compact, dict) and (compact.get("id") is not None or compact.get("name")):
+            return compact
+        return None
+    if isinstance(value, (str, int)):
+        return {"id": None, "name": str(value)}
+    return None
+
+
+def _first_compact_ref(task: dict[str, Any], keys: tuple[str, ...]) -> dict[str, Any] | None:
+    """Return first compact ref available under one of ``keys``."""
+
+    for key in keys:
+        if key in task:
+            compact = _coerce_compact_ref(task.get(key))
+            if compact is not None:
+                return compact
+    return None
+
+
 def _compact_task(task: dict[str, Any]) -> dict[str, Any]:
     """Project a raw oTask task into fields agents usually need."""
 
@@ -425,14 +451,28 @@ def _compact_task(task: dict[str, Any]) -> dict[str, Any]:
         performers_iterable = []
     performers = [_pick_name(item) for item in performers_iterable if item is not None]
 
+    status = _first_compact_ref(task, ("status", "task_status", "board_status", "stage", "state"))
+    column = _first_compact_ref(
+        task,
+        (
+            "column",
+            "board_column",
+            "task_column",
+            "kanban_column",
+            "column_value",
+            "column_name",
+            "status_column",
+        ),
+    )
+
     return {
         "id": task.get("id"),
         "slug": task.get("slug"),
         "title": task.get("name") or task.get("title"),
         "end_at": task.get("end_at"),
         "localtz_end_at": task.get("localtz_end_at"),
-        "status": _pick_name(task.get("status")),
-        "column": _pick_name(task.get("column") or task.get("board_column")),
+        "status": status,
+        "column": column,
         "performers": performers,
         "project": _pick_name(task.get("project")),
         "priority": _pick_name(task.get("priority")),

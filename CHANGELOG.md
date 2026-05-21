@@ -7,7 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- No unreleased changes yet.
+### Added
+- `otask_tasks_compact_list`: новые optional параметры оптимизации `strict_performer` и `max_pages`.
+- `otask_project_board_tasks_list`: optional compact/filter режим (`performer`, `strict_performer`, `include_raw`) без ломки default raw-контракта.
+
+### Changed
+- Улучшена нормализация compact-задач: fallback для `status`/`column` из альтернативных полей (`board_status`, `task_status`, `column_name`, и др.).
+- Для `otask_task_create` добавлен in-memory cache auto-discovery `board_column_id` (меньше повторных запросов к `/boards`).
+- Cookbook пополнен best-practice пайплайном для project/board-scoped выборки задач вместо workspace-wide dump.
+
+### Quality
+- Добавлены тесты для strict performer фильтрации, auto-pagination (`max_pages`), enriched status/column, и board-scoped compact filtering.
+- Проверено: `pytest`, `ruff`, `mypy` — green.
 
 ## [0.6.2] - 2026-05-21
 

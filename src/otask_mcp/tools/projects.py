@@ -21,6 +21,10 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return helpers["_do_request"](*args, **kwargs)
     def _extract_items(*args: Any, **kwargs: Any) -> Any:
         return helpers["_extract_items"](*args, **kwargs)
+    def _extract_task_items(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_extract_task_items"](*args, **kwargs)
+    def _compact_task(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_compact_task"](*args, **kwargs)
     def _extract_ws_slug_from_endpoint(*args: Any, **kwargs: Any) -> Any:
         return helpers["_extract_ws_slug_from_endpoint"](*args, **kwargs)
     def _get_client(*args: Any, **kwargs: Any) -> Any:
@@ -222,8 +226,20 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
 
 
     @mcp_server.tool()
-    def otask_project_board_tasks_list(project_slug: str, board_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
-        """List tasks for a project board using the catalog-backed read-only endpoint."""
+    def otask_project_board_tasks_list(
+        project_slug: str,
+        board_slug: str,
+        ws_slug: str | None = None,
+        performer: int | str | None = None,
+        strict_performer: bool = False,
+        include_raw: bool = False,
+    ) -> dict[str, Any]:
+        """List tasks for a project board using the catalog-backed endpoint.
+
+        By default returns raw payload (backward compatible). When ``performer`` is
+        provided, adds compact ``items`` projection and optional strict assignee
+        filtering.
+        """
 
         method = "GET"
         config = _config_factory()
@@ -236,7 +252,35 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        # Keep original behavior unless compact filtering is requested.
+        if performer is None and not include_raw and not strict_performer:
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        requested_performer_id = str(performer) if performer is not None else None
+        board_tasks = _extract_task_items(data)
+        compact_items: list[dict[str, Any]] = []
+        for task in board_tasks:
+            compact = _compact_task(task)
+            if strict_performer and requested_performer_id is not None:
+                performer_ids = {
+                    str(item.get("id"))
+                    for item in (compact.get("performers") or [])
+                    if isinstance(item, dict) and item.get("id") is not None
+                }
+                if requested_performer_id not in performer_ids:
+                    continue
+            compact_items.append(compact)
+
+        payload: dict[str, Any] = {
+            "count": len(compact_items),
+            "items": compact_items,
+        }
+        if include_raw:
+            payload["raw"] = data
+        result = _normalize_success(method=method, endpoint=endpoint, data=payload)
+        result["filters"] = _compact_params({"performer": performer, "strict_performer": strict_performer})
+        return result
 
 
     @mcp_server.tool()
