@@ -40,17 +40,30 @@ And release tagging automation:
 `OTASK_TOOL_PROFILE` is a release-safe scope control for tool exposure in MCP clients.
 
 - Default is `full` (all `otask_*` tools) to keep behavior non-breaking for existing integrations.
-- Narrow profiles (`tasks-only`, `crm-only`, `projects-only`) reduce tool-noise in agent UIs and improve tool-selection precision.
+- Narrow profiles (`tasks-only`, `crm-only`, `projects-only`, `ops`) reduce tool-noise in agent UIs and improve tool-selection precision.
 - `OTASK_TOOL_INCLUDE` and `OTASK_TOOL_EXCLUDE` are CSV overrides applied after profile selection (include first, exclude last).
 
 Operator guidance:
 - Task-focused agents: `OTASK_TOOL_PROFILE=tasks-only`
 - CRM-focused agents: `OTASK_TOOL_PROFILE=crm-only`
 - Project operations agents: `OTASK_TOOL_PROFILE=projects-only`
+- Scenario-first operations agents (R1-R3/W1-W3 baseline): `OTASK_TOOL_PROFILE=ops`
 - General assistants / migration phase: `OTASK_TOOL_PROFILE=full`
 
+Override examples:
+
+```bash
+# Keep ops profile but remove destructive writes
+OTASK_TOOL_PROFILE=ops
+OTASK_TOOL_EXCLUDE=otask_task_delete,otask_project_delete
+
+# Start from projects profile and add one scenario helper
+OTASK_TOOL_PROFILE=projects-only
+OTASK_TOOL_INCLUDE=otask_member_resolve
+```
+
 Troubleshooting:
-- If startup fails with `Unknown OTASK_TOOL_PROFILE '...'`, use one of: `full`, `tasks-only`, `crm-only`, `projects-only`.
+- If startup fails with `Unknown OTASK_TOOL_PROFILE '...'`, use one of: `full`, `tasks-only`, `crm-only`, `projects-only`, `ops`.
 
 ## Exit codes
 
