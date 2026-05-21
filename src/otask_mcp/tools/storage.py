@@ -5,10 +5,15 @@ from __future__ import annotations
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations as _TA
 
 
 def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
     """Register storage tools on the provided FastMCP instance."""
+
+    def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
+        return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
+
 
     OtaskAPIError = helpers["OtaskAPIError"]
 
@@ -39,12 +44,13 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
     def _validation_error(*args: Any, **kwargs: Any) -> Any:
         return helpers["_validation_error"](*args, **kwargs)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_storage_browse(
         ws_slug: str | None = None,
         folder_slug: str | None = None,
     ) -> dict[str, Any]:
         """Browse storage (root listing or a specific folder's contents)."""
+
 
         method = "GET"
         config = _config_factory()
@@ -66,7 +72,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_storage_create_folder(
         name: str | None = None,
         ws_slug: str | None = None,
@@ -101,7 +107,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann())
     def otask_storage_upload(
         file_path: str | None = None,
         ws_slug: str | None = None,
@@ -155,7 +161,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_storage_download(
         media_slug: str | None = None,
         ws_slug: str | None = None,
@@ -183,7 +189,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_storage_rename(
         media_slug: str | None = None,
         new_name: str | None = None,
@@ -223,7 +229,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
     def otask_storage_delete(
         media_ids: list[int] | list[str] | None = None,
         ws_slug: str | None = None,

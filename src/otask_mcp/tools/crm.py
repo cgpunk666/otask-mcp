@@ -5,10 +5,15 @@ from __future__ import annotations
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations as _TA
 
 
 def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
     """Register CRM-domain tools on the provided FastMCP instance."""
+
+    def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
+        return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
+
 
     OtaskAPIError = helpers["OtaskAPIError"]
 
@@ -70,6 +75,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
     def _compact_crm_contact(contact: dict[str, Any]) -> dict[str, Any]:
         """Project a raw CRM contact into fields agents usually need."""
 
+
         return {
             "id": contact.get("id"),
             "slug": contact.get("slug"),
@@ -123,7 +129,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
     # CRM Read tools
     # ------------------------------------------------------------------
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_crm_funnels_list(ws_slug: str | None = None) -> dict[str, Any]:
         """List CRM funnels in a workspace."""
 
@@ -140,7 +146,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_crm_funnel_statuses_list(
         ws_slug: str | None = None,
         funnel_id: int | str | None = None,
@@ -163,7 +169,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             result["params"] = body
         return result
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_crm_deals_list(
         funnel: int | str,
         ws_slug: str | None = None,
@@ -188,7 +194,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             result["params"] = body
         return result
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_crm_deals_compact_list(
         funnel: int | str,
         ws_slug: str | None = None,
@@ -220,7 +226,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         result["params"] = body
         return result
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_crm_contacts_list(
         ws_slug: str | None = None,
         page: int | None = None,
@@ -250,7 +256,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         result["params"] = body
         return result
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_crm_companies_list(
         ws_slug: str | None = None,
         page: int | None = None,
@@ -284,7 +290,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
     # CRM Write tools
     # ------------------------------------------------------------------
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann())
     def otask_crm_contact_create(
         name: str | None = None,
         email: str | None = None,
@@ -329,7 +335,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_crm_contact_update(
         contact_slug: str,
         ws_slug: str | None = None,
@@ -367,7 +373,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann())
     def otask_crm_company_create(
         name: str | None = None,
         email: str | None = None,
@@ -413,7 +419,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann())
     def otask_crm_deal_create(
         name: str | None = None,
         funnel_id: int | str | None = None,
@@ -473,7 +479,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_crm_deal_get(deal_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
         """Fetch a single CRM deal by slug."""
 
@@ -490,7 +496,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_crm_deal_update(
         deal_slug: str,
         ws_slug: str | None = None,
@@ -532,7 +538,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
     # CRM Funnels CRUD
     # ------------------------------------------------------------------
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann())
     def otask_crm_funnel_create(
         name: str | None = None,
         ws_slug: str | None = None,
@@ -563,7 +569,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_crm_funnel_update(
         funnel: int | str,
         ws_slug: str | None = None,
@@ -594,7 +600,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
     def otask_crm_funnel_delete(
         funnel: int | str,
         ws_slug: str | None = None,
@@ -619,7 +625,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
     # CRM Funnel Statuses CRUD
     # ------------------------------------------------------------------
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann())
     def otask_crm_funnel_status_create(
         funnel: int | str,
         name: str | None = None,
@@ -652,7 +658,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(idi=True))
     def otask_crm_funnel_status_update(
         funnel: int | str,
         status: int | str,
@@ -687,7 +693,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool()
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
     def otask_crm_funnel_status_delete(
         funnel: int | str,
         status: int | str,
