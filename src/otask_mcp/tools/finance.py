@@ -8,6 +8,22 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
+from ._envelopes import (
+    build_category_create_body,
+    build_payment_create_body,
+    build_payments_query_params,
+    category_name_for_payment,
+    extract_category_list,
+    extract_payment_items,
+    extract_payment_object,
+    filter_payments_by_member,
+    flatten_category_tree,
+    merge_payment_update_body,
+    normalize_export_format,
+    payment_type_id,
+    resolve_type_id,
+)
+
 
 def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
     """Register finance tools on the provided FastMCP instance."""
@@ -54,40 +70,47 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
     def _validation_error(*args: Any, **kwargs: Any) -> Any:
         return helpers["_validation_error"](*args, **kwargs)
 
-    def _extract_payment_items(payload: Any) -> list[Any]:
-        """Extract payment rows from common/variant oTask response envelopes.
+    def _fetch_payment_object(
+        client: Any,
+        config: Any,
+        *,
+        resolved_ws: str,
+        payment_slug: str,
+    ) -> tuple[dict[str, Any], dict[str, Any] | None]:
+        """Load current payment state for merge-before-update flows."""
 
-        Backward compatible with prior list/dict handling while also supporting
-        nested shapes like {"data": {"items": [...]}} or {"results": [...]}.
-        """
+        get_endpoint = f"/api/v1/ws/{resolved_ws}/payments/{payment_slug}"
+        try:
+            current_data = client.request("GET", get_endpoint)
+            payment_obj = extract_payment_object(current_data)
+            if payment_obj:
+                return payment_obj, None
+        except OtaskAPIError:
+            pass
 
-        if isinstance(payload, list):
-            return payload
-        if not isinstance(payload, dict):
-            return []
+        list_endpoint = f"/api/v1/ws/{resolved_ws}/payments"
+        list_data, list_err = _do_request(
+            client,
+            config,
+            "GET",
+            list_endpoint,
+            params={"per_page": 100, "page": 1},
+            ws_slug=resolved_ws,
+        )
+        if list_err is not None:
+            return {}, list_err
 
-        # Prefer explicit payment-like keys first.
-        for key in ("payments", "items", "results", "records", "rows", "data"):
-            if key not in payload:
-                continue
-            value = payload.get(key)
-            if isinstance(value, list):
-                return value
-            if isinstance(value, dict):
-                nested = _extract_payment_items(value)
-                if nested:
-                    return nested
+        for payment in extract_payment_items(list_data):
+            if isinstance(payment, dict) and str(payment.get("slug")) == str(payment_slug):
+                return payment, None
+        return {}, _validation_error(
+            method="GET",
+            endpoint=get_endpoint,
+            error=f"Payment not found for slug: {payment_slug}",
+        )
 
-        # Fallback: recursive scan of all nested dicts/lists.
-        for value in payload.values():
-            if isinstance(value, dict):
-                nested = _extract_payment_items(value)
-                if nested:
-                    return nested
-            elif isinstance(value, list) and value and isinstance(value[0], (dict, list)):
-                # Keep non-empty structured lists as a last-resort collection.
-                return value
-        return []
+    def _build_category_map(cat_data: Any) -> dict[int | str, dict[str, Any]]:
+        return flatten_category_tree(extract_category_list(cat_data))
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_payments_list(
@@ -119,29 +142,27 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
-        params = _compact_params(
-            {
-                "project_id": project_id,
-                "member_id": member_id,
-                "category_id": category_id,
-                "date_from": date_from,
-                "date_to": date_to,
-                "page": page,
-                "per_page": per_page,
-            }
+        params = build_payments_query_params(
+            project_id=project_id,
+            member_id=member_id,
+            category_id=category_id,
+            date_from=date_from,
+            date_to=date_to,
+            page=page,
+            per_page=per_page,
+            compact_params=_compact_params,
         )
         client = _get_client(config)
 
         # --- auto_paginate path: delegate to paginate_all helper ---
         if auto_paginate:
-            pag_params = _compact_params(
-                {
-                    "project_id": project_id,
-                    "member_id": member_id,
-                    "category_id": category_id,
-                    "date_from": date_from,
-                    "date_to": date_to,
-                }
+            pag_params = build_payments_query_params(
+                project_id=project_id,
+                member_id=member_id,
+                category_id=category_id,
+                date_from=date_from,
+                date_to=date_to,
+                compact_params=_compact_params,
             )
             effective_page_size = per_page if isinstance(per_page, int) and per_page > 0 else 50
 
@@ -161,6 +182,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
                 return pag_err
 
             pag_payments = pag_result.get("items", []) if pag_result else []
+            pag_payments = filter_payments_by_member(pag_payments, member_id)
             pages_fetched = pag_result.get("pages_fetched", 0) if pag_result else 0
             truncated = pag_result.get("truncated", False) if pag_result else False
 
@@ -191,7 +213,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return err
 
         # --- enrichment ---
-        category_map: dict[int | str, str] = {}
+        category_map: dict[int | str, dict[str, Any]] = {}
         category_names_resolved = False
 
         if include_category_name:
@@ -199,29 +221,16 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             cat_client = _get_client(config)
             cat_data, cat_err = _do_request(cat_client, config, method, cat_endpoint)
             if cat_err is None and cat_data is not None:
-                cat_list: list[Any] = []
-                if isinstance(cat_data, list):
-                    cat_list = cat_data
-                elif isinstance(cat_data, dict):
-                    raw = cat_data.get("data", cat_data.get("categories", []))
-                    cat_list = raw if isinstance(raw, list) else []
-                for cat in cat_list:
-                    if isinstance(cat, dict):
-                        cid = cat.get("id")
-                        cname = cat.get("name", "")
-                        if cid is not None:
-                            category_map[cid] = cname
+                category_map = _build_category_map(cat_data)
                 category_names_resolved = bool(category_map)
 
-        # Extract payments list from response data (handles nested envelopes).
-        payments: list[Any] = _extract_payment_items(data)
+        payments: list[Any] = extract_payment_items(data)
+        payments = filter_payments_by_member(payments, member_id)
 
-        # Enrich with category_name
-        if category_map and isinstance(payments, list):
+        if isinstance(payments, list):
             for p in payments:
                 if isinstance(p, dict) and "category_name" not in p:
-                    cid = p.get("category_id")
-                    p["category_name"] = category_map.get(cid, "") if cid is not None else ""
+                    p["category_name"] = category_name_for_payment(p, category_map)
 
         # Apply max_items
         max_items_applied: int | None = None
@@ -276,17 +285,16 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
                 missing_fields=["name"],
             )
 
-        body = _compact_params(
-            {
-                "name": name,
-                "amount": amount,
-                "type_id": type,
-                "payment_date": date,
-                "project_id": project_id,
-                "member_id": member_id,
-                "category_id": category_id,
-                "description": description,
-            }
+        body = build_payment_create_body(
+            name=name,
+            amount=amount,
+            type=type,
+            date=date,
+            project_id=project_id,
+            member_id=member_id,
+            category_id=category_id,
+            description=description,
+            compact_params=_compact_params,
         )
 
         client = _get_client(config)
@@ -319,19 +327,29 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, payment_slug=payment_slug)
-        body = _compact_params(
+        overrides = _compact_params(
             {
                 "name": name,
                 "amount": amount,
-                "type_id": type,
+                "type_id": resolve_type_id(type),
                 "payment_date": date,
                 "description": description,
             }
         )
-        if not body:
+        if not overrides:
             return _validation_error(method=method, endpoint=endpoint, error="Payment update body must not be empty")
 
         client = _get_client(config)
+        current_payment, fetch_err = _fetch_payment_object(
+            client,
+            config,
+            resolved_ws=resolved_ws,
+            payment_slug=payment_slug,
+        )
+        if fetch_err is not None:
+            return fetch_err
+
+        body = merge_payment_update_body(current_payment, overrides)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -406,7 +424,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
                 missing_fields=["name"],
             )
 
-        body = _compact_params({"name": name, "type": type})
+        body = build_category_create_body(name=name, type=type, compact_params=_compact_params)
 
         client = _get_client(config)
         try:
@@ -466,7 +484,11 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
-        body = _compact_params({"format": format})
+        normalized_format, format_error = normalize_export_format(format)
+        if format_error is not None:
+            return _validation_error(method=method, endpoint=endpoint, error=format_error)
+
+        body = _compact_params({"format": normalized_format})
         client = _get_client(config)
         try:
             data = client.request(method, endpoint, json=body or None)
@@ -500,14 +522,13 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
 
         # 1. Fetch payments
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
-        params = _compact_params(
-            {
-                "date_from": date_from,
-                "date_to": date_to,
-                "project_id": project_id,
-                "member_id": member_id,
-                "per_page": 100,
-            }
+        params = build_payments_query_params(
+            date_from=date_from,
+            date_to=date_to,
+            project_id=project_id,
+            member_id=member_id,
+            per_page=100,
+            compact_params=_compact_params,
         )
         client = _get_client(config)
         data, err = _do_request(
@@ -518,7 +539,8 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return err
 
         # Normalize payments list (handles nested envelopes).
-        payments: list[Any] = _extract_payment_items(data)
+        payments: list[Any] = extract_payment_items(data)
+        payments = filter_payments_by_member(payments, member_id)
 
         # 2. Fetch categories
         cat_endpoint = f"/api/v1/ws/{resolved_ws}/payments/categories"
@@ -527,20 +549,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
 
         cat_map: dict[int | str, dict[str, Any]] = {}
         if cat_err is None and cat_data is not None:
-            cat_list: list[Any] = []
-            if isinstance(cat_data, list):
-                cat_list = cat_data
-            elif isinstance(cat_data, dict):
-                raw_c = cat_data.get("data", cat_data.get("categories", []))
-                cat_list = raw_c if isinstance(raw_c, list) else []
-            for cat in cat_list:
-                if isinstance(cat, dict):
-                    cid = cat.get("id")
-                    if cid is not None:
-                        cat_map[cid] = {
-                            "name": cat.get("name", ""),
-                            "type": cat.get("type"),
-                        }
+            cat_map = _build_category_map(cat_data)
 
         # 3. Aggregate
         total_income = 0.0
@@ -551,7 +560,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             if not isinstance(p, dict):
                 continue
             amount = float(p.get("amount") or 0)
-            ptype = p.get("type")
+            ptype = payment_type_id(p)
             cat_id = p.get("category_id")
 
             if ptype == 100:
@@ -564,7 +573,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
                     cat_info = cat_map.get(cat_id, {})
                     cat_agg[cat_id] = {
                         "id": cat_id,
-                        "name": cat_info.get("name", ""),
+                        "name": cat_info.get("name") or category_name_for_payment(p, cat_map),
                         "type": cat_info.get("type"),
                         "amount": 0.0,
                         "count": 0,
