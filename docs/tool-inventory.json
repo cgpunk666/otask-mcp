@@ -1,6 +1,9 @@
 {
   "meta": {
-    "source": "src/otask_mcp/server.py",
+    "source": [
+      "/home/clawd/workspace/otask-mcp/src/otask_mcp/server.py",
+      "/home/clawd/workspace/otask-mcp/src/otask_mcp/tools/tasks.py"
+    ],
     "classification": {
       "domain_strategy": "exact-name overrides then first-prefix match",
       "profile_strategy": "all matching prefix groups"
