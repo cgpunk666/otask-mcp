@@ -244,9 +244,9 @@ Measurable criteria:
 
 ---
 
-## Cross-wave capability preflight matrix (MVP шаблон)
+## Cross-wave capability preflight matrix (актуальное состояние для v0.6.1)
 
-Пример структуры (заполнить фактическими значениями по workspace):
+Ниже зафиксирован рабочий baseline для текущего состояния репозитория и типового workspace-профиля:
 
 - Capability: Kanban board operations
   - Requires: kanban module / board access
