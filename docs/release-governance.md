@@ -35,6 +35,23 @@ And release tagging automation:
   - local runs fail on dirty tree by default
   - CI runs are advisory-only for dirty tree (`CI=true`), with explicit guidance
 
+## Tool profiles and migration intent
+
+`OTASK_TOOL_PROFILE` is a release-safe scope control for tool exposure in MCP clients.
+
+- Default is `full` (all `otask_*` tools) to keep behavior non-breaking for existing integrations.
+- Narrow profiles (`tasks-only`, `crm-only`, `projects-only`) reduce tool-noise in agent UIs and improve tool-selection precision.
+- `OTASK_TOOL_INCLUDE` and `OTASK_TOOL_EXCLUDE` are CSV overrides applied after profile selection (include first, exclude last).
+
+Operator guidance:
+- Task-focused agents: `OTASK_TOOL_PROFILE=tasks-only`
+- CRM-focused agents: `OTASK_TOOL_PROFILE=crm-only`
+- Project operations agents: `OTASK_TOOL_PROFILE=projects-only`
+- General assistants / migration phase: `OTASK_TOOL_PROFILE=full`
+
+Troubleshooting:
+- If startup fails with `Unknown OTASK_TOOL_PROFILE '...'`, use one of: `full`, `tasks-only`, `crm-only`, `projects-only`.
+
 ## Exit codes
 
 - `0`: preflight passed

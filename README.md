@@ -63,6 +63,55 @@ cp .env.example .env
   - `OTASK_DEFAULT_WS_SLUG`
   - `OTASK_TIMEOUT` (дефолт `30`)
   - `OTASK_ENABLE_RAW_REQUEST` (дефолт `0`)
+  - `OTASK_TOOL_PROFILE` (дефолт `full`; варианты: `full`, `tasks-only`, `crm-only`, `projects-only`)
+  - `OTASK_TOOL_INCLUDE` (опционально, CSV-список имён tools для принудительного добавления)
+  - `OTASK_TOOL_EXCLUDE` (опционально, CSV-список имён tools для удаления)
+
+### Профили инструментов (снижение tool-noise)
+
+По умолчанию сервер остаётся **non-breaking**: профиль `full` публикует весь набор `otask_*` (текущее поведение без изменений).
+
+Профили нужны для агентных сред, где слишком большой список tools ухудшает выбор инструмента: меньше нерелевантных инструментов => меньше «шума» и более предсказуемые вызовы.
+
+Профили собираются по префиксам имён инструментов:
+
+- `full`: `otask_`
+- `tasks-only`: `otask_task_`, `otask_tasks_`, `otask_kanban_`, `otask_comment_`, `otask_comments_`, `otask_custom_field_`, `otask_custom_fields_`, `otask_tag_`, `otask_task_column_`, `otask_task_columns`
+- `crm-only`: `otask_crm_`
+- `projects-only`: `otask_project_`, `otask_projects_`, `otask_board_`, `otask_report_`
+
+Override-логика:
+- сначала выбирается профиль (`OTASK_TOOL_PROFILE`),
+- затем добавляются инструменты из `OTASK_TOOL_INCLUDE`,
+- затем удаляются инструменты из `OTASK_TOOL_EXCLUDE`.
+
+Примеры:
+
+```bash
+# 1) Без миграции: полная обратная совместимость
+OTASK_TOOL_PROFILE=full
+
+# 2) Агент только для задач
+OTASK_TOOL_PROFILE=tasks-only
+
+# 3) CRM-агент + точечно добавить один tool
+OTASK_TOOL_PROFILE=crm-only
+OTASK_TOOL_INCLUDE=otask_global_search
+
+# 4) Проектный агент, но убрать report-tools
+OTASK_TOOL_PROFILE=projects-only
+OTASK_TOOL_EXCLUDE=otask_report_members,otask_report_projects,otask_report_tasks
+```
+
+Рекомендации для операторов агентов:
+- task-триаж / исполнение: `tasks-only`
+- CRM-пайплайн: `crm-only`
+- PM/координация проектов: `projects-only`
+- универсальный ассистент или миграция с legacy-конфига: `full`
+
+Короткий troubleshooting:
+- Ошибка вида `Unknown OTASK_TOOL_PROFILE '...'` означает опечатку в профиле.
+- Допустимые значения: `full`, `tasks-only`, `crm-only`, `projects-only`.
 
 3. Подгрузи переменные в текущую сессию:
 
