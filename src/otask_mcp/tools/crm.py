@@ -7,6 +7,13 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
+from otask_mcp.tools._crm_helpers import (
+    build_crm_contact_api_body,
+    build_crm_deal_api_body,
+    build_deal_list_lookups,
+    compact_crm_deal,
+)
+
 
 def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
     """Register CRM-domain tools on the provided FastMCP instance."""
@@ -107,26 +114,22 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             "url": company.get("url") or company.get("link"),
         }
 
-    def _compact_crm_deal(deal: dict[str, Any]) -> dict[str, Any]:
+    def _compact_crm_deal(
+        deal: dict[str, Any],
+        *,
+        funnel_name: str | None = None,
+        lookups: dict[str, dict[Any, dict[str, Any]]] | None = None,
+    ) -> dict[str, Any]:
         """Project a raw CRM deal into fields agents usually need."""
 
-        return {
-            "id": deal.get("id"),
-            "slug": deal.get("slug"),
-            "title": deal.get("title") or deal.get("name"),
-            "amount": _first_present(deal, ("amount", "budget", "price", "value")),
-            "status": _pick_name(deal.get("status") or deal.get("funnel_status")),
-            "funnel": _pick_name(deal.get("funnel")),
-            "contact": _pick_name(deal.get("contact")),
-            "company": _pick_name(deal.get("company")),
-            "responsible": _pick_name(deal.get("responsible") or deal.get("manager")),
-            "performers": _compact_people(deal.get("performers") or deal.get("members") or deal.get("users")),
-            "created_at": deal.get("created_at"),
-            "updated_at": deal.get("updated_at"),
-            "closed_at": deal.get("closed_at"),
-            "end_at": deal.get("end_at"),
-            "url": deal.get("url") or deal.get("link"),
-        }
+        return compact_crm_deal(
+            deal,
+            pick_name=_pick_name,
+            first_present=_first_present,
+            compact_people=_compact_people,
+            funnel_name=funnel_name,
+            lookups=lookups,
+        )
 
     # ------------------------------------------------------------------
     # CRM Read tools
@@ -242,7 +245,10 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
                 return pag_err
 
             raw_items: list[Any] = pag_result.get("items", []) if pag_result else []
-            items = [_compact_crm_deal(deal) for deal in raw_items]
+            items = [
+                _compact_crm_deal(deal, funnel_name=str(funnel) if funnel is not None else None)
+                for deal in raw_items
+            ]
             compact_data: dict[str, Any] = {
                 "count": len(items),
                 "items": items,
@@ -262,7 +268,15 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
 
-        items = [_compact_crm_deal(deal) for deal in _extract_items(data, candidate_keys=("deals", "items", "records", "data"))]
+        lookups = build_deal_list_lookups(data)
+        items = [
+            _compact_crm_deal(
+                deal,
+                funnel_name=str(funnel) if funnel is not None else None,
+                lookups=lookups,
+            )
+            for deal in _extract_items(data, candidate_keys=("deals", "items", "records", "data"))
+        ]
         result = _compact_collection_response(method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw)
         result["params"] = body
         return result
@@ -359,14 +373,12 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
                 missing_fields=["name"],
             )
 
-        body = _compact_params(
-            {
-                "name": name,
-                "email": email,
-                "phone": phone,
-                "company_id": company_id,
-                "position": position,
-            }
+        body = build_crm_contact_api_body(
+            name=name,
+            email=email,
+            phone=phone,
+            company_id=company_id,
+            position=position,
         )
 
         client = _get_client(config)
@@ -395,14 +407,12 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, contact_slug=contact_slug)
-        body = _compact_params(
-            {
-                "name": name,
-                "email": email,
-                "phone": phone,
-                "company_id": company_id,
-                "position": position,
-            }
+        body = build_crm_contact_api_body(
+            name=name,
+            email=email,
+            phone=phone,
+            company_id=company_id,
+            position=position,
         )
         if not body:
             return _validation_error(method=method, endpoint=endpoint, error="CRM contact update body must not be empty")
@@ -494,16 +504,14 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
                 missing_fields=["name"],
             )
 
-        body = _compact_params(
-            {
-                "name": name,
-                "funnel_id": funnel_id,
-                "status_id": status_id,
-                "budget": budget,
-                "contact_id": contact_id,
-                "company_id": company_id,
-                "description": description,
-            }
+        body = build_crm_deal_api_body(
+            name=name,
+            funnel_id=funnel_id,
+            status_id=status_id,
+            budget=budget,
+            contact_id=contact_id,
+            company_id=company_id,
+            description=description,
         )
 
         client = _get_client(config)
@@ -545,6 +553,8 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         funnel_id: int | str | None = None,
         status_id: int | str | None = None,
         budget: float | int | str | None = None,
+        contact_id: int | str | None = None,
+        company_id: int | str | None = None,
         description: str | None = None,
     ) -> dict[str, Any]:
         """Update a CRM deal by slug."""
@@ -556,14 +566,14 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=deal_slug)
-        body = _compact_params(
-            {
-                "name": name,
-                "funnel_id": funnel_id,
-                "status_id": status_id,
-                "budget": budget,
-                "description": description,
-            }
+        body = build_crm_deal_api_body(
+            name=name,
+            funnel_id=funnel_id,
+            status_id=status_id,
+            budget=budget,
+            contact_id=contact_id,
+            company_id=company_id,
+            description=description,
         )
         if not body:
             return _validation_error(method=method, endpoint=endpoint, error="CRM deal update body must not be empty")
