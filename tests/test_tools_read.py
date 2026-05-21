@@ -361,12 +361,15 @@ def test_tasks_compact_list_extracts_nested_tasks_and_preserves_cyrillic(fake_se
             "localtz_end_at": "2026-05-20T15:00:00+03:00",
             "status": {"id": 2, "name": "В работе"},
             "column": None,
+            "column_name": None,
+            "status_name": "В работе",
             "performers": [{"id": 10117, "name": "Игорь Кулешов"}],
             "project": {"id": 3, "name": "Argument"},
             "priority": {"id": 1, "name": "Высокий"},
             "url": None,
         }
     ]
+    assert result["data"]["pagination"] == {"page": 1, "total": 1, "fetched_pages": 1}
     assert "????" not in repr(result)
     assert "raw" not in result["data"]
     assert last_request(fake_setup) == {
@@ -383,8 +386,11 @@ def test_tasks_compact_list_can_include_raw_response(fake_setup: dict[str, Any])
 
     assert result["data"]["count"] == 1
     assert result["data"]["items"][0]["title"] == "Raw task"
+    assert result["data"]["items"][0]["column_name"] is None
+    assert result["data"]["items"][0]["status_name"] is None
     assert result["data"]["raw"] == fake_setup["response"]
     assert result["data"]["meta"] == {"links": {"next": None}}
+    assert result["data"]["pagination"] == {"has_more": False, "fetched_pages": 1}
 
 
 def test_tasks_compact_list_strict_performer_filters_out_non_assignee(fake_setup: dict[str, Any]) -> None:
@@ -426,8 +432,7 @@ def test_tasks_compact_list_auto_paginates_with_max_pages(monkeypatch: pytest.Mo
 
     assert result["ok"] is True
     assert [x["slug"] for x in result["data"]["items"]] == ["p1", "p1-2", "p2"]
-    assert result["data"]["pagination"]["fetched_pages"] == 2
-    assert result["data"]["pagination"]["requested_max_pages"] == 3
+    assert result["data"]["pagination"] == {"fetched_pages": 2}
 
 
 def test_tasks_compact_list_enriches_column_and_status_from_alternate_fields(fake_setup: dict[str, Any]) -> None:
@@ -451,6 +456,56 @@ def test_tasks_compact_list_enriches_column_and_status_from_alternate_fields(fak
     item = result["data"]["items"][0]
     assert item["status"] == {"id": 9, "name": "В работе"}
     assert item["column"] == {"id": None, "name": "Review"}
+    assert item["status_name"] == "В работе"
+    assert item["column_name"] == "Review"
+
+
+def test_tasks_compact_list_enriches_from_state_and_task_column_shapes(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "items": [
+            {
+                "id": 2,
+                "slug": "t-2",
+                "title": "Task 2",
+                "state": {"id": 11, "title": "Ready"},
+                "task_column": {"id": 12, "title": "Backlog"},
+            }
+        ]
+    }
+
+    result = server.otask_tasks_compact_list()
+
+    item = result["data"]["items"][0]
+    assert item["status"] == {"id": 11, "name": "Ready"}
+    assert item["column"] == {"id": 12, "name": "Backlog"}
+    assert item["status_name"] == "Ready"
+    assert item["column_name"] == "Backlog"
+
+
+def test_tasks_compact_list_pagination_normalizes_meta_and_pagination_shapes(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "data": {
+            "tasks": [{"id": 1, "slug": "t1", "name": "Task 1"}],
+            "pagination": {
+                "page": 3,
+                "per_page": 50,
+                "total_count": 120,
+                "total_pages": 5,
+                "has_next": True,
+            },
+        }
+    }
+
+    result = server.otask_tasks_compact_list(page=3, per_page=50)
+
+    assert result["data"]["pagination"] == {
+        "page": 3,
+        "per_page": 50,
+        "total": 120,
+        "last_page": 5,
+        "has_more": True,
+        "fetched_pages": 1,
+    }
 
 
 def test_tasks_compact_list_validates_max_pages(fake_setup: dict[str, Any]) -> None:
@@ -1223,6 +1278,70 @@ def test_member_get_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
     result = server.otask_member_get(7, ws_slug="team-ws")
 
     assert result["endpoint"] == "/api/v1/ws/team-ws/members/7/info"
+
+
+def test_member_resolve_exact_match_returns_resolved(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "data": {
+            "members": [
+                {"id": 1, "name": "Alice Jones", "email": "alice@example.com", "slug": "alice"},
+                {"id": 2, "name": "Alicia", "email": "alicia@example.com", "slug": "alicia"},
+            ]
+        }
+    }
+
+    result = server.otask_member_resolve(query="alice@example.com")
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/members"
+    assert result["data"]["resolved"] == {
+        "user_id": 1,
+        "name": "Alice Jones",
+        "email": "alice@example.com",
+    }
+    assert result["data"]["ambiguous"] is False
+    assert result["data"]["matches"][0]["email"] == "alice@example.com"
+    assert last_request(fake_setup) == {
+        "method": "GET",
+        "path": "/api/v1/ws/main/members",
+        "params": {"search": "alice@example.com"},
+    }
+
+
+def test_member_resolve_ambiguous_match_sets_ambiguous_true(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "data": {
+            "members": [
+                {"id": 10, "name": "Alice Jones", "email": "alice.j@example.com", "slug": "alice-jones"},
+                {"id": 11, "name": "Alice Smith", "email": "alice.s@example.com", "slug": "alice-smith"},
+            ]
+        }
+    }
+
+    result = server.otask_member_resolve(query="alice")
+
+    assert result["ok"] is True
+    assert result["data"]["resolved"] is None
+    assert result["data"]["ambiguous"] is True
+    assert len(result["data"]["matches"]) == 2
+
+
+def test_member_resolve_not_found_returns_empty_matches(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {"data": {"members": []}}
+
+    result = server.otask_member_resolve(query="nobody")
+
+    assert result["ok"] is True
+    assert result["data"] == {"resolved": None, "matches": [], "ambiguous": False}
+
+
+def test_member_resolve_validates_query(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_member_resolve(query="   ")
+
+    assert result["ok"] is False
+    assert result["error"] == "query must not be empty"
+    assert result["field"] == "query"
+    assert fake_setup["clients"] == []
 
 
 def test_roles_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:

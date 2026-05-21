@@ -32,6 +32,9 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     def _extract_response_meta(*args: Any, **kwargs: Any) -> Any:
         return helpers["_extract_response_meta"](*args, **kwargs)
 
+    def _extract_compact_pagination(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_extract_compact_pagination"](*args, **kwargs)
+
     def _extract_task_items(*args: Any, **kwargs: Any) -> Any:
         return helpers["_extract_task_items"](*args, **kwargs)
 
@@ -80,7 +83,14 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         created_at_from: str | None = None,
         created_at_to: str | None = None,
     ) -> dict[str, Any]:
-        """List tasks in a workspace with optional filters."""
+        """List tasks in a workspace with optional filters (raw API payload).
+
+        Agent guidance:
+        - Prefer ``otask_tasks_compact_list`` for routine triage and browsing.
+        - Use this raw endpoint for advanced/debug cases where full upstream
+          payload shape is required.
+        - Avoid workspace-wide unfiltered scans; scope by project/performer/date.
+        """
     
         method = "GET"
         config = _config_factory()
@@ -199,6 +209,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         all_raw_pages: list[Any] = []
         all_tasks: list[dict[str, Any]] = []
         meta_last: dict[str, Any] = {}
+        pagination_last: dict[str, Any] = {}
         requested_performer_id = str(performer) if performer is not None else None
         fetched_pages = 0
 
@@ -238,6 +249,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
 
             all_tasks.extend(page_tasks)
             meta_last = _extract_response_meta(data)
+            pagination_last = _extract_compact_pagination(data)
             if include_raw:
                 all_raw_pages.append(data)
 
@@ -249,17 +261,14 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 break
 
         items = [_compact_task(task) for task in all_tasks]
+        pagination: dict[str, Any] = dict(pagination_last)
+        pagination["fetched_pages"] = fetched_pages
         compact_data: dict[str, Any] = {
             "count": len(items),
             "items": items,
             "meta": meta_last,
+            "pagination": pagination,
         }
-        if pages_to_fetch > 1:
-            compact_data["pagination"] = {
-                "requested_max_pages": pages_to_fetch,
-                "fetched_pages": fetched_pages,
-                "start_page": start_page,
-            }
         if include_raw:
             compact_data["raw"] = all_raw_pages if pages_to_fetch > 1 else (all_raw_pages[0] if all_raw_pages else None)
 
@@ -1456,7 +1465,14 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         page: int | None = None,
         per_page: int | None = None,
     ) -> dict[str, Any]:
-        """Get tasks using the detailed list endpoint (POST-based list with richer data)."""
+        """Get tasks via detailed POST list endpoint (advanced/raw payload).
+
+        Agent guidance:
+        - Prefer ``otask_tasks_compact_list`` for scenario-first workflows.
+        - Use this endpoint mainly for diagnostics/edge cases requiring full
+          backend response structure.
+        - Do not start with workspace-wide raw scans.
+        """
     
         method = "POST"
         config = _config_factory()
@@ -1480,7 +1496,12 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         page: int | None = None,
         per_page: int | None = None,
     ) -> dict[str, Any]:
-        """Paginate further into the tasks list (load more)."""
+        """Paginate further into the detailed raw task-list endpoint.
+
+        Advanced/debug helper for ``otask_task_list_get`` flows. For typical
+        agent work, prefer scoped ``otask_tasks_compact_list`` calls instead of
+        iterating broad raw pages.
+        """
     
         method = "POST"
         config = _config_factory()
@@ -1503,7 +1524,12 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         ws_slug: str | None = None,
         task_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Get child subtasks for tasks in list view."""
+        """Get child subtasks for the raw detailed list-view workflow.
+
+        Intended as a companion to ``otask_task_list_get`` when reconstructing
+        list-view trees. For normal retrieval, resolve candidates with
+        ``otask_tasks_compact_list`` and then use targeted ``otask_task_get``.
+        """
     
         method = "POST"
         config = _config_factory()

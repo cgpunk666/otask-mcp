@@ -76,14 +76,14 @@
 
 ### Быстрый обзор задач исполнителя (best practice)
 
-Для запроса вида «покажи задачи Андрея по сайту» используйте узкий пайплайн, а не full workspace dump:
+Для запроса вида «покажи задачи Андрея по сайту» используйте scenario-first пайплайн, а не full workspace dump:
 
-1. `otask_members_list(search="Obukhov")` → получить `member_id`
-2. Либо board-scoped:
-   - `otask_project_board_tasks_list(project_slug, board_slug, performer=<id>, strict_performer=true)`
-3. Либо project-scoped:
-   - `otask_tasks_compact_list(project=<project_id>, performer=<id>, strict_performer=true, max_pages=3)`
-4. `otask_task_get` только для 2–3 эпиков/подзадачных деревьев
+1. `otask_members_list(search="Obukhov")` → получить точный `member_id`.
+2. `otask_tasks_compact_list(project=<project_id>, performer=<id>, strict_performer=true, max_pages=3)`.
+3. При необходимости сузить по дедлайну/статусу: добавить `date_from/date_to`, `status_id`, `priority`, `tag`.
+4. `otask_task_get` только для небольшого набора кандидатов (обычно 2–3 задач), где нужен полный payload.
+
+Raw list-инструменты (`otask_tasks_list`, `otask_task_list_get*`) оставляйте для debug/edge-case сценариев, когда compact-ответа недостаточно.
 
 Почему так:
 - меньше вызовов,
