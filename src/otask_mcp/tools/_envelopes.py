@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 DEFAULT_LIST_KEYS: tuple[str, ...] = (
@@ -18,6 +19,8 @@ _PAYMENT_TYPE_ALIASES: dict[str, int] = {
     "expense": 200,
     "income": 100,
 }
+
+DEFAULT_TAG_COLOR = "#338BFF"
 
 
 def unwrap_list(
@@ -154,12 +157,353 @@ def merge_task_patch_body(task_obj: dict[str, Any], overrides: dict[str, Any]) -
         if current_priority_id is not None:
             body["priority_id"] = current_priority_id
 
-    if task_obj.get("project_id") is not None:
+    if "project_id" in overrides and overrides.get("project_id") is not None:
+        body["project_id"] = overrides["project_id"]
+    elif task_obj.get("project_id") is not None:
         body["project_id"] = task_obj["project_id"]
     elif isinstance(task_obj.get("project"), dict) and task_obj["project"].get("id") is not None:
         body["project_id"] = task_obj["project"]["id"]
 
     if task_obj.get("board_id") is not None:
         body["board_id"] = task_obj["board_id"]
+    elif isinstance(task_obj.get("board"), dict) and task_obj["board"].get("id") is not None:
+        body["board_id"] = task_obj["board"]["id"]
 
     return {key: value for key, value in body.items() if value is not None}
+
+
+def merge_task_update_body(task_obj: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
+    """Build a merged task update body for ``otask_task_update`` partial JSON bodies."""
+
+    return merge_task_patch_body(task_obj, overrides)
+
+
+def extract_created_task_identity(payload: Any) -> tuple[str | None, int | str | None]:
+    """Extract created task slug/id from heterogeneous nested create responses."""
+
+    if not isinstance(payload, dict):
+        return (None, None)
+
+    def _pick(dct: dict[str, Any]) -> tuple[str | None, int | str | None]:
+        slug_raw = dct.get("slug")
+        child_slug = str(slug_raw).strip() if isinstance(slug_raw, str) and slug_raw.strip() else None
+        child_id = dct.get("id")
+        return child_slug, child_id
+
+    data_inner = payload.get("data")
+    if isinstance(data_inner, dict):
+        nested_task = data_inner.get("task")
+        if isinstance(nested_task, dict):
+            slug, child_id = _pick(nested_task)
+            if slug:
+                return slug, child_id
+
+    for container in (
+        payload,
+        data_inner if isinstance(data_inner, dict) else None,
+        payload.get("task") if isinstance(payload.get("task"), dict) else None,
+        payload.get("item") if isinstance(payload.get("item"), dict) else None,
+        payload.get("result") if isinstance(payload.get("result"), dict) else None,
+    ):
+        if not isinstance(container, dict):
+            continue
+        slug, child_id = _pick(container)
+        if slug:
+            return slug, child_id
+
+    stack: list[Any] = [payload]
+    seen: set[int] = set()
+    slugless_id: int | str | None = None
+    max_nodes = 128
+    while stack and max_nodes > 0:
+        max_nodes -= 1
+        node = stack.pop()
+        node_id = id(node)
+        if node_id in seen:
+            continue
+        seen.add(node_id)
+        if isinstance(node, dict):
+            slug, child_id = _pick(node)
+            if slug:
+                return slug, child_id
+            if slugless_id is None and child_id is not None:
+                slugless_id = child_id
+            for value in node.values():
+                if isinstance(value, (dict, list)):
+                    stack.append(value)
+        elif isinstance(node, list):
+            for item in node:
+                if isinstance(item, (dict, list)):
+                    stack.append(item)
+
+    return None, slugless_id
+
+
+def extract_subtasks_from_task(task_obj: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return child tasks embedded on a task GET payload."""
+
+    for key in ("subtasks", "children", "child_tasks", "sub_tasks"):
+        value = task_obj.get(key)
+        if isinstance(value, list):
+            return [item for item in value if isinstance(item, dict)]
+        if isinstance(value, dict):
+            nested = unwrap_list(value, keys=("subtasks", "children", "items", "data", "tasks"))
+            if nested:
+                return nested
+    return []
+
+
+def build_tasks_list_params(
+    *,
+    compact_params,
+    per_page: int | None = None,
+    separate_subtasks: bool | int | str | None = None,
+    project: str | int | None = None,
+    performer: str | int | None = None,
+    tag: str | int | None = None,
+    priority: str | int | None = None,
+    column_value: str | int | None = None,
+    status_id: int | str | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    start_at_from: str | None = None,
+    start_at_to: str | None = None,
+    created_at_from: str | None = None,
+    created_at_to: str | None = None,
+    search: str | None = None,
+) -> dict[str, Any]:
+    """Map MCP task list filters to oTask ``/tasks`` query parameter names."""
+
+    params = compact_params(
+        {
+            "per_page": per_page,
+            "separate_subtasks": separate_subtasks,
+            "project": project,
+            "performer": performer,
+            "tag": tag,
+            "priority": priority,
+            "column_value": column_value,
+            "status_id": status_id,
+            "end_at_from": date_from,
+            "end_at_to": date_to,
+            "start_at_from": start_at_from,
+            "start_at_to": start_at_to,
+            "created_at_from": created_at_from,
+            "created_at_to": created_at_to,
+            "search": search,
+            "query": search,
+        }
+    )
+
+    if project is not None:
+        project_text = str(project).strip()
+        if project_text.isdigit():
+            params["project_id"] = int(project_text)
+            params["filter[project]"] = project_text
+        else:
+            params["filter[project]"] = project_text
+
+    return params
+
+
+def _task_project_match(task: dict[str, Any], project: str | int) -> bool:
+    target = str(project).strip()
+    if not target:
+        return True
+
+    project_id = task.get("project_id")
+    if project_id is not None and str(project_id) == target:
+        return True
+
+    project_obj = task.get("project")
+    if isinstance(project_obj, dict):
+        for field in ("id", "slug"):
+            value = project_obj.get(field)
+            if value is not None and str(value) == target:
+                return True
+    return False
+
+
+def _parse_task_date(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip().replace("Z", "+00:00")
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=UTC)
+    return parsed
+
+
+def _task_end_at_in_range(task: dict[str, Any], date_from: str | None, date_to: str | None) -> bool:
+    end_at = task.get("end_at") or task.get("deadline") or task.get("localtz_end_at")
+    parsed = _parse_task_date(end_at)
+    if parsed is None:
+        return False
+
+    if date_from:
+        start = _parse_task_date(f"{date_from}T00:00:00+00:00")
+        if start is not None and parsed < start:
+            return False
+    if date_to:
+        end = _parse_task_date(f"{date_to}T23:59:59+00:00")
+        if end is not None and parsed > end:
+            return False
+    return True
+
+
+def _task_search_match(task: dict[str, Any], search: str) -> bool:
+    needle = search.strip().casefold()
+    if not needle:
+        return True
+    for key in ("name", "title", "description", "comment"):
+        value = task.get(key)
+        if isinstance(value, str) and needle in value.casefold():
+            return True
+    return False
+
+
+def post_filter_tasks(
+    tasks: list[dict[str, Any]],
+    *,
+    project: str | int | None = None,
+    search: str | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> tuple[list[dict[str, Any]], bool]:
+    """Client-side task filtering when API query params are ignored."""
+
+    if not any(value not in (None, "") for value in (project, search, date_from, date_to)):
+        return tasks, False
+
+    filtered: list[dict[str, Any]] = []
+    for task in tasks:
+        if not isinstance(task, dict):
+            continue
+        if project is not None and not _task_project_match(task, project):
+            continue
+        if search and not _task_search_match(task, search):
+            continue
+        if (date_from or date_to) and not _task_end_at_in_range(task, date_from, date_to):
+            continue
+        filtered.append(task)
+    return filtered, True
+
+
+def _column_from_task(task: dict[str, Any]) -> dict[str, Any] | None:
+    for field in ("board_column", "column", "status", "statuses_options"):
+        raw = task.get(field)
+        if isinstance(raw, dict) and raw.get("id") is not None:
+            return {
+                "id": raw.get("id") or raw.get("task_column_id") or raw.get("board_column_id"),
+                "slug": raw.get("slug"),
+                "name": raw.get("name") or raw.get("title"),
+                "position": raw.get("position") or raw.get("sort") or raw.get("order"),
+            }
+
+    column_id = task.get("board_column_id") or task.get("column_id") or task.get("status_id")
+    if column_id is None:
+        return None
+    return {
+        "id": column_id,
+        "slug": None,
+        "name": task.get("column_name") or task.get("status_name"),
+        "position": None,
+    }
+
+
+def synthesize_boards_from_tasks(tasks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Build board/column metadata from task rows when boards endpoint is empty."""
+
+    boards: dict[str, dict[str, Any]] = {}
+    for task in tasks:
+        if not isinstance(task, dict):
+            continue
+
+        board_obj = task.get("board") if isinstance(task.get("board"), dict) else {}
+        board_id = task.get("board_id") or board_obj.get("id")
+        if board_id is None:
+            continue
+
+        board_key = str(board_id)
+        if board_key not in boards:
+            boards[board_key] = {
+                "id": board_id,
+                "slug": board_obj.get("slug"),
+                "name": board_obj.get("name") or board_obj.get("title") or f"Board {board_id}",
+                "position": board_obj.get("position") or board_obj.get("sort") or board_obj.get("order"),
+                "columns": {},
+            }
+
+        column = _column_from_task(task)
+        if column and column.get("id") is not None:
+            boards[board_key]["columns"][str(column["id"])] = column
+
+    result: list[dict[str, Any]] = []
+    for board in boards.values():
+        columns = board.pop("columns", {})
+        board["columns"] = list(columns.values())
+        result.append(board)
+    return result
+
+
+def extract_boards_from_payload(payload: Any) -> list[dict[str, Any]]:
+    """Extract boards from boards/summary/tasks payloads."""
+
+    direct = unwrap_list(payload, keys=("boards", "items", "records", "data"))
+    board_like = [
+        item
+        for item in direct
+        if isinstance(item, dict)
+        and (
+            item.get("columns")
+            or item.get("task_columns")
+            or item.get("board_columns")
+            or item.get("statuses")
+            or (item.get("id") is not None and item.get("name") and "board_column_id" not in item)
+        )
+    ]
+    if board_like:
+        return board_like
+
+    tasks = unwrap_list(payload, keys=("tasks", "items", "records", "data"))
+    if tasks:
+        synthesized = synthesize_boards_from_tasks(tasks)
+        if synthesized:
+            return synthesized
+    return []
+
+
+def build_interval_add_body(
+    *,
+    start_at: str | None,
+    end_at: str | None,
+    comment: str | None,
+    user_id: int | str | None,
+    date: str | None,
+    seconds: int | str | None,
+    compact_params,
+) -> dict[str, Any]:
+    """Map MCP interval fields to oTask API ``user_id`` / ``date`` / ``seconds``."""
+
+    resolved_date = date
+    if resolved_date is None and isinstance(start_at, str) and start_at.strip():
+        resolved_date = start_at.strip()[:10]
+
+    resolved_seconds = seconds
+    if resolved_seconds is None and isinstance(start_at, str) and isinstance(end_at, str):
+        start = _parse_task_date(start_at)
+        end = _parse_task_date(end_at)
+        if start is not None and end is not None:
+            resolved_seconds = max(int((end - start).total_seconds()), 0)
+
+    return compact_params(
+        {
+            "user_id": user_id,
+            "date": resolved_date,
+            "seconds": resolved_seconds,
+            "comment": comment,
+        }
+    )
