@@ -636,13 +636,37 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
                 missing_fields=["name"],
             )
 
+        def _normalize_optional_id(value: int | str | None) -> int | str | None:
+            if value is None:
+                return None
+            if isinstance(value, str):
+                stripped = value.strip()
+                if not stripped:
+                    return None
+                if stripped.isdigit():
+                    return int(stripped)
+                return stripped
+            return value
+
+        normalized_status_id = _normalize_optional_id(status_id)
+        normalized_board_id = _normalize_optional_id(board_id)
+
+        normalized_member_ids: list[int | str] | None = None
+        if member_ids:
+            collected: list[int | str] = []
+            for member_id in member_ids:
+                normalized_member_id = _normalize_optional_id(member_id)
+                if normalized_member_id is not None:
+                    collected.append(normalized_member_id)
+            normalized_member_ids = collected or None
+
         body = _compact_params(
             {
                 "name": name,
                 "description": description,
-                "status_id": status_id,
-                "member_ids": member_ids,
-                "board_id": board_id,
+                "status_id": normalized_status_id,
+                "member_ids": normalized_member_ids,
+                "board_id": normalized_board_id,
             }
         )
 
@@ -651,6 +675,17 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             if exc.status_code == 500:
+                retry_body = _compact_params({"name": name, "description": description})
+                if retry_body != body:
+                    try:
+                        data = client.request(method, endpoint, json=retry_body)
+                        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+                        result["fallback"] = True
+                        result["fallback_reason"] = "project_create_optional_fields_retry"
+                        return result
+                    except OtaskAPIError as retry_exc:
+                        exc = retry_exc
+
                 err = _normalize_error(exc, method=method, endpoint=endpoint)
                 err["hint"] = (
                     "oTask API returned 500 on project create. This may be an upstream "

@@ -7,7 +7,11 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
-from otask_mcp.tools._storage_helpers import build_storage_create_folder_body
+from otask_mcp.tools._storage_helpers import (
+    build_storage_create_folder_body,
+    build_storage_upload_file_variants,
+    normalize_optional_storage_slug,
+)
 
 
 def register_consolidated_simple_tools(
@@ -299,14 +303,15 @@ def register_consolidated_simple_tools(
             method = "GET"
             config = _config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
-            if folder_slug:
+            normalized_folder_slug = normalize_optional_storage_slug(folder_slug)
+            if normalized_folder_slug:
                 endpoint_template = "/api/v1/ws/{ws_slug}/storages/{folder_slug}"
                 if not resolved_ws:
                     return _missing_ws_error(
                         method=method, endpoint=endpoint_template
                     )
                 endpoint = endpoint_template.format(
-                    ws_slug=resolved_ws, folder_slug=folder_slug
+                    ws_slug=resolved_ws, folder_slug=normalized_folder_slug
                 )
             else:
                 endpoint_template = "/api/v1/ws/{ws_slug}/storages"
@@ -317,12 +322,30 @@ def register_consolidated_simple_tools(
                 endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
             client = _get_client(config)
-            data, err = _do_request(client, config, method, endpoint)
-            if err is not None:
-                return err
-            result = _normalize_success(method=method, endpoint=endpoint, data=data)
-            result.setdefault("_meta", {})["action"] = "browse"
-            return result
+            try:
+                data = client.request(method, endpoint)
+                result = _normalize_success(method=method, endpoint=endpoint, data=data)
+                result.setdefault("_meta", {})["action"] = "browse"
+                return result
+            except OtaskAPIError as exc:
+                if exc.status_code == 500 and normalized_folder_slug is None:
+                    fallback_endpoint = f"/api/v1/ws/{resolved_ws}/storages/media"
+                    try:
+                        data = client.request(method, fallback_endpoint)
+                        result = _normalize_success(
+                            method=method,
+                            endpoint=fallback_endpoint,
+                            data=data,
+                        )
+                        result.setdefault("_meta", {})["action"] = "browse"
+                        return result
+                    except OtaskAPIError as fallback_exc:
+                        return _normalize_error(
+                            fallback_exc,
+                            method=method,
+                            endpoint=fallback_endpoint,
+                        )
+                return _normalize_error(exc, method=method, endpoint=endpoint)
 
         elif action == "create_folder":
             method = "POST"
@@ -356,15 +379,16 @@ def register_consolidated_simple_tools(
             method = "POST"
             config = _config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
-            if folder_slug:
+            normalized_folder_slug = normalize_optional_storage_slug(folder_slug)
+            if normalized_folder_slug:
                 endpoint_template = "/api/v1/ws/{ws_slug}/storages/{folder_slug}/upload"
             else:
                 endpoint_template = "/api/v1/ws/{ws_slug}/storages/media/upload"
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
-            if folder_slug:
+            if normalized_folder_slug:
                 endpoint = endpoint_template.format(
-                    ws_slug=resolved_ws, folder_slug=folder_slug
+                    ws_slug=resolved_ws, folder_slug=normalized_folder_slug
                 )
             else:
                 endpoint = endpoint_template.format(ws_slug=resolved_ws)
@@ -393,15 +417,25 @@ def register_consolidated_simple_tools(
             with open(expanded_path, "rb") as fobj:
                 file_bytes = fobj.read()
 
-            files = {"file": (filename, file_bytes)}
+            file_variants = build_storage_upload_file_variants(
+                filename=filename,
+                file_bytes=file_bytes,
+            )
             client = _get_client(config)
-            try:
-                data = client.request(method, endpoint, files=files)
-            except OtaskAPIError as exc:
-                return _normalize_error(exc, method=method, endpoint=endpoint)
-            result = _normalize_success(method=method, endpoint=endpoint, data=data)
-            result.setdefault("_meta", {})["action"] = "upload"
-            return result
+            last_error: OtaskAPIError | None = None
+            for files in file_variants:
+                try:
+                    data = client.request(method, endpoint, files=files)
+                    result = _normalize_success(method=method, endpoint=endpoint, data=data)
+                    result.setdefault("_meta", {})["action"] = "upload"
+                    return result
+                except OtaskAPIError as exc:
+                    last_error = exc
+                    if exc.status_code not in {400, 422, 500}:
+                        return _normalize_error(exc, method=method, endpoint=endpoint)
+
+            assert last_error is not None
+            return _normalize_error(last_error, method=method, endpoint=endpoint)
 
         elif action == "download":
             method = "GET"
