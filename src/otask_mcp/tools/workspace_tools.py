@@ -10,11 +10,28 @@ from mcp.types import ToolAnnotations as _TA
 from otask_mcp.tools._envelopes import extract_project_items, unwrap_list
 from otask_mcp.tools._pagination import paginate_all
 
-_DEFAULT_ENTITY_TYPES = ("tasks", "projects", "payments", "articles", "storage")
+_DEFAULT_ENTITY_TYPES = (
+    "tasks",
+    "projects",
+    "payments",
+    "articles",
+    "storage",
+    "crm_companies",
+    "crm_deals",
+)
+
+_LIST_SPECS: dict[str, tuple[str, str, str, tuple[str, ...], dict[str, Any] | None]] = {
+    "tasks": ("GET", "/api/v1/ws/{ws_slug}/tasks", "data", ("tasks", "items", "records", "data"), None),
+    "projects": ("GET", "/api/v1/ws/{ws_slug}/panel/projects", "data", ("projects", "items", "records", "data"), None),
+    "payments": ("GET", "/api/v1/ws/{ws_slug}/payments", "data", ("payments", "items", "records", "data"), None),
+    "articles": ("GET", "/api/v1/ws/{ws_slug}/articles", "data", ("articles", "items", "records", "data"), None),
+    "storage": ("GET", "/api/v1/ws/{ws_slug}/storages/media", "data", ("media", "folders", "items", "records", "data"), None),
+    "crm_companies": ("POST", "/api/v1/ws/{ws_slug}/crm/companies", "data", ("companies", "items", "records", "data"), {}),
+}
 
 
 def _entity_name(item: dict[str, Any]) -> str:
-    for key in ("name", "title"):
+    for key in ("name", "title", "description", "folderNew", "filename", "file_name"):
         value = item.get(key)
         if isinstance(value, str):
             return value
@@ -35,6 +52,36 @@ def _entity_matches_prefix(name: str, prefix: str) -> bool:
     if not name or not prefix:
         return False
     return prefix.casefold() in name.casefold()
+
+
+def _normalize_list_items(data: Any, *, entity_type: str, list_keys: tuple[str, ...]) -> list[dict[str, Any]]:
+    if isinstance(data, dict) and isinstance(data.get("items"), list):
+        raw_items = data["items"]
+    elif entity_type == "projects":
+        raw_items = extract_project_items(data)
+    else:
+        raw_items = unwrap_list(data, keys=list_keys)
+    return [item for item in raw_items if isinstance(item, dict)]
+
+
+def _match_entities(items: list[dict[str, Any]], prefix: str) -> list[dict[str, Any]]:
+    matched: list[dict[str, Any]] = []
+    for item in items:
+        name = _entity_name(item)
+        if not _entity_matches_prefix(name, prefix):
+            continue
+        ref = _entity_ref(item)
+        if ref is None:
+            continue
+        matched.append(
+            {
+                "id": item.get("id"),
+                "slug": item.get("slug"),
+                "name": name,
+                "ref": ref,
+            }
+        )
+    return matched
 
 
 def register_workspace_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
@@ -60,14 +107,58 @@ def register_workspace_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) ->
     def _missing_ws_error(*args: Any, **kwargs: Any) -> Any:
         return helpers["_missing_ws_error"](*args, **kwargs)
 
-    def _normalize_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_normalize_error"](*args, **kwargs)
-
     def _resolve_ws_slug(*args: Any, **kwargs: Any) -> Any:
         return helpers["_resolve_ws_slug"](*args, **kwargs)
 
     def _validation_error(*args: Any, **kwargs: Any) -> Any:
         return helpers["_validation_error"](*args, **kwargs)
+
+    def _collect_crm_deals_by_prefix(
+        client: Any,
+        config: Any,
+        *,
+        resolved_ws: str,
+        prefix: str,
+    ) -> tuple[list[dict[str, Any]], list[str]]:
+        errors: list[str] = []
+        matched: list[dict[str, Any]] = []
+        try:
+            funnels_data = client.request("GET", f"/api/v1/ws/{resolved_ws}/crm/funnels")
+        except OtaskAPIError as exc:
+            return [], [f"crm_deals: {exc.message or 'funnel list failed'}"]
+
+        funnel_items = [
+            item
+            for item in unwrap_list(funnels_data, keys=("funnels", "data", "items", "records"))
+            if isinstance(item, dict) and item.get("id") is not None
+        ]
+        if not funnel_items:
+            return [], ["crm_deals: no funnels found"]
+
+        for funnel in funnel_items:
+            funnel_id = funnel.get("id")
+            endpoint = f"/api/v1/ws/{resolved_ws}/crm/funnels/{funnel_id}/deals/list"
+            data, error = paginate_all(
+                _do_request,
+                client,
+                config,
+                "POST",
+                endpoint,
+                json_body={},
+                data_key="data",
+                list_keys=("deals", "items", "records", "data"),
+                ws_slug=resolved_ws,
+            )
+            if error is not None:
+                errors.append(f"crm_deals(funnel={funnel_id}): {error.get('error', 'list failed')}")
+                continue
+            items = _normalize_list_items(
+                data,
+                entity_type="crm_deals",
+                list_keys=("deals", "items", "records", "data"),
+            )
+            matched.extend(_match_entities(items, prefix))
+        return matched, errors
 
     def _collect_entities_by_prefix(
         client: Any,
@@ -77,14 +168,17 @@ def register_workspace_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) ->
         entity_type: str,
         prefix: str,
     ) -> tuple[list[dict[str, Any]], list[str]]:
-        list_specs: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
-            "tasks": ("GET", f"/api/v1/ws/{resolved_ws}/tasks", "data", ("tasks", "items", "records", "data")),
-            "projects": ("GET", f"/api/v1/ws/{resolved_ws}/panel/projects", "data", ("projects", "items", "records", "data")),
-            "payments": ("GET", f"/api/v1/ws/{resolved_ws}/payments", "data", ("payments", "items", "records", "data")),
-            "articles": ("GET", f"/api/v1/ws/{resolved_ws}/articles", "data", ("articles", "items", "records", "data")),
-            "storage": ("GET", f"/api/v1/ws/{resolved_ws}/storages/media", "data", ("media", "folders", "items", "records", "data")),
-        }
-        method, endpoint, data_key, list_keys = list_specs[entity_type]
+        if entity_type == "crm_deals":
+            return _collect_crm_deals_by_prefix(
+                client,
+                config,
+                resolved_ws=resolved_ws,
+                prefix=prefix,
+            )
+
+        method, endpoint_template, data_key, list_keys, json_body = _LIST_SPECS[entity_type]
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        extract_items = extract_project_items if entity_type == "projects" else None
 
         data, error = paginate_all(
             _do_request,
@@ -92,7 +186,10 @@ def register_workspace_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) ->
             config,
             method,
             endpoint,
+            json_body=json_body,
             data_key=data_key,
+            list_keys=list_keys,
+            extract_items=extract_items,
             ws_slug=_extract_ws_slug_from_endpoint(endpoint),
         )
         if error is not None and entity_type == "storage":
@@ -104,31 +201,14 @@ def register_workspace_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) ->
                 method,
                 fallback_endpoint,
                 data_key=data_key,
+                list_keys=list_keys,
                 ws_slug=_extract_ws_slug_from_endpoint(fallback_endpoint),
             )
         if error is not None:
             return [], [f"{entity_type}: {error.get('error', 'list failed')}"]
 
-        if entity_type == "projects":
-            items = [item for item in extract_project_items(data) if isinstance(item, dict)]
-        else:
-            items = [item for item in unwrap_list(data, keys=list_keys) if isinstance(item, dict)]
-        matched: list[dict[str, Any]] = []
-        for item in items:
-            name = _entity_name(item)
-            if _entity_matches_prefix(name, prefix):
-                ref = _entity_ref(item)
-                if ref is None:
-                    continue
-                matched.append(
-                    {
-                        "id": item.get("id"),
-                        "slug": item.get("slug"),
-                        "name": name,
-                        "ref": ref,
-                    }
-                )
-        return matched, []
+        items = _normalize_list_items(data, entity_type=entity_type, list_keys=list_keys)
+        return _match_entities(items, prefix), []
 
     def _delete_entity(
         client: Any,
@@ -166,6 +246,18 @@ def register_workspace_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) ->
                     json={"lists": [delete_id]},
                 )
                 return None
+            if entity_type == "crm_companies":
+                company_id = entity_id if entity_id is not None else ref
+                client.request(
+                    "DELETE",
+                    f"/api/v1/ws/{resolved_ws}/crm/companies",
+                    json={"lists": [company_id]},
+                )
+                return None
+            if entity_type == "crm_deals":
+                deal_id = entity_id if entity_id is not None else ref
+                client.request("DELETE", f"/api/v1/ws/{resolved_ws}/crm/deals/{deal_id}")
+                return None
         except OtaskAPIError as exc:
             return exc.message or f"HTTP {exc.status_code}"
         return f"Unsupported entity type '{entity_type}'"
@@ -180,8 +272,9 @@ def register_workspace_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) ->
         """Delete workspace entities whose name contains ``prefix`` (case-insensitive).
 
         ``entity_types`` may include ``tasks``, ``projects``, ``payments``,
-        ``articles``, and ``storage`` (all types when omitted). Set
-        ``confirm=True`` to delete; otherwise returns a dry-run preview only.
+        ``articles``, ``storage``, ``crm_companies``, and ``crm_deals`` (all
+        types when omitted). Set ``confirm=True`` to delete; otherwise returns a
+        dry-run preview only.
         """
 
         if not prefix or not prefix.strip():

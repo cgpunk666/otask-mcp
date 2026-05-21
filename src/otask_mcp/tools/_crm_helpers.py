@@ -12,6 +12,7 @@ def build_crm_company_api_body(
     phone: str | None = None,
     website: str | None = None,
     address: str | None = None,
+    inn: str | None = None,
     description: str | None = None,
 ) -> dict[str, Any]:
     """Map MCP company fields to oTask API request body keys."""
@@ -28,9 +29,72 @@ def build_crm_company_api_body(
         body["url"] = website
     if address is not None:
         body["address"] = address
+    if inn is not None:
+        body["inn"] = inn
     if description is not None:
         body["description"] = description
     return body
+
+
+def extract_first_entity_id(
+    payload: Any,
+    *,
+    list_keys: tuple[str, ...] = ("data", "items", "records", "funnels", "statuses", "status"),
+) -> int | str | None:
+    """Return the ``id`` of the first dict in a list-shaped API payload."""
+
+    from otask_mcp.tools._envelopes import unwrap_list
+
+    for item in unwrap_list(payload, keys=list_keys):
+        if isinstance(item, dict) and item.get("id") is not None:
+            return item["id"]
+    return None
+
+
+def resolve_deal_funnel_and_status(
+    client: Any,
+    ws_slug: str,
+    funnel_id: int | str | None,
+    status_id: int | str | None,
+    *,
+    is_missing: Callable[[Any], bool],
+) -> tuple[int | str | None, int | str | None, str | None]:
+    """Auto-resolve ``funnel_id`` / ``status_id`` when one or both are omitted."""
+
+    has_funnel = funnel_id is not None and not is_missing(funnel_id)
+    has_status = status_id is not None and not is_missing(status_id)
+    if has_funnel and has_status:
+        return funnel_id, status_id, None
+
+    resolved_funnel = funnel_id if has_funnel else None
+    if resolved_funnel is None:
+        funnels_data = client.request("GET", f"/api/v1/ws/{ws_slug}/crm/funnels")
+        resolved_funnel = extract_first_entity_id(
+            funnels_data,
+            list_keys=("funnels", "data", "items", "records"),
+        )
+        if resolved_funnel is None:
+            return None, None, "No CRM funnels found; provide funnel_id and status_id explicitly"
+
+    resolved_status = status_id if has_status else None
+    if resolved_status is None:
+        statuses_data = client.request(
+            "POST",
+            f"/api/v1/ws/{ws_slug}/crm/funnels/statuses",
+            json={"funnel_id": resolved_funnel},
+        )
+        resolved_status = extract_first_entity_id(
+            statuses_data,
+            list_keys=("statuses", "status", "data", "items", "records"),
+        )
+        if resolved_status is None:
+            return (
+                resolved_funnel,
+                None,
+                f"No statuses found for funnel_id={resolved_funnel}; provide status_id explicitly",
+            )
+
+    return resolved_funnel, resolved_status, None
 
 
 def build_crm_contact_api_body(

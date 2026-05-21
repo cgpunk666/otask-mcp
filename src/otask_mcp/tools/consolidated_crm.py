@@ -13,6 +13,8 @@ from otask_mcp.tools._crm_helpers import (
     build_crm_deal_api_body,
     build_deal_list_lookups,
     compact_crm_deal,
+    extract_first_entity_id,
+    resolve_deal_funnel_and_status,
 )
 
 
@@ -138,6 +140,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
         phone: str | None = None,
         website: str | None = None,
         address: str | None = None,
+        inn: str | None = None,
         description: str | None = None,
         query: str | None = None,
         page: int | None = None,
@@ -198,6 +201,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
                 phone=phone,
                 website=website,
                 address=address,
+                inn=inn,
                 description=description,
             )
 
@@ -230,7 +234,11 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
             endpoint = endpoint_template.format(ws_slug=resolved_ws, company=resolved_company)
             body = build_crm_company_api_body(
                 name=name,
+                email=email,
+                phone=phone,
                 website=website,
+                address=address,
+                inn=inn,
                 description=description,
             )
             if not body:
@@ -400,7 +408,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
         ``list``: Raw deal list for a funnel (``funnel`` id required).
         ``list_compact``: Compact deal list with projection (``funnel`` id required).
         ``get``: Fetch a single deal by ``deal_slug``.
-        ``create``: Create a deal (``name`` is required; ``funnel_id``+``status_id`` must be paired).
+        ``create``: Create a deal (``name`` is required; ``funnel_id``/``status_id`` auto-resolve when omitted).
         ``update``: Update a deal by ``deal_slug``.
         """
 
@@ -526,17 +534,30 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
                     missing_fields=["name"],
                 )
 
+            client = _get_client(config)
+            try:
+                resolved_funnel_id, resolved_status_id, resolve_error = resolve_deal_funnel_and_status(
+                    client,
+                    resolved_ws,
+                    funnel_id,
+                    status_id,
+                    is_missing=_is_missing,
+                )
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+            if resolve_error is not None:
+                return _validation_error(method=method, endpoint=endpoint, error=resolve_error)
+
             body = build_crm_deal_api_body(
                 name=name,
-                funnel_id=funnel_id,
-                status_id=status_id,
+                funnel_id=resolved_funnel_id,
+                status_id=resolved_status_id,
                 budget=budget,
                 contact_id=contact_id,
                 company_id=company_id,
                 description=description,
             )
 
-            client = _get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -547,7 +568,13 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
                         + " — verify that status_id belongs to the specified funnel_id."
                     )
                 return err
-            return _normalize_success(method=method, endpoint=endpoint, data=data)
+            result = _normalize_success(method=method, endpoint=endpoint, data=data)
+            if resolved_funnel_id != funnel_id or resolved_status_id != status_id:
+                result["auto_resolved"] = {
+                    "funnel_id": resolved_funnel_id,
+                    "status_id": resolved_status_id,
+                }
+            return result
 
         # --- update ---
         if action == "update":

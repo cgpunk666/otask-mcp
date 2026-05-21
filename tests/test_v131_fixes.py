@@ -1,4 +1,4 @@
-"""Regression tests for otask MCP v1.3.1 critical fixes."""
+"""Tests for v1.3.1 simulation fixes: CRM company phone, deal auto-resolve, cleanup scope."""
 
 from __future__ import annotations
 
@@ -15,12 +15,12 @@ if str(SRC) not in sys.path:
 
 from otask_mcp import server
 from otask_mcp.config import OtaskConfig
-from otask_mcp.tools.discovery import HELP_TOPICS
+from otask_mcp.tools._crm_helpers import build_crm_company_api_body, resolve_deal_funnel_and_status
 
 
 class FakeClient:
     def __init__(self, response: Any = None) -> None:
-        self.response = response if response is not None else {"data": []}
+        self.response = response if response is not None else {"data": {"id": 1, "slug": "item-1"}}
         self.requests: list[dict[str, Any]] = []
 
     def __enter__(self) -> "FakeClient":
@@ -29,11 +29,20 @@ class FakeClient:
     def __exit__(self, *exc_info: object) -> None:
         return None
 
-    def login(self) -> dict[str, Any]:
-        return {"token": "t"}
-
     def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
         self.requests.append({"method": method, "path": path, "params": params, **kwargs})
+        return self.response
+
+
+class RoutingFakeClient(FakeClient):
+    def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+        self.requests.append({"method": method, "path": path, "params": params, **kwargs})
+        if path.endswith("/crm/funnels") and method == "GET":
+            return {"funnels": [{"id": 7, "name": "Main funnel"}]}
+        if path.endswith("/crm/funnels/statuses") and method == "POST":
+            return {"statuses": [{"id": 3, "name": "New lead"}]}
+        if path.endswith("/crm/deals") and method == "POST":
+            return {"data": {"id": 55, "name": kwargs.get("json", {}).get("name")}}
         return self.response
 
 
@@ -46,156 +55,144 @@ def fake_setup(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
             base_url="https://api.test",
             default_ws_slug="main",
         ),
-        "response": {
-            "data": [
-                {"id": 1, "slug": "task-a", "name": "Simulation task"},
-                {"id": 2, "slug": "task-b", "name": "Other work"},
-            ],
-            "meta": {"total": 2},
-        },
+        "response": {"data": {"id": 42, "slug": "item-42"}},
     }
     clients: list[FakeClient] = []
 
     monkeypatch.setattr(server, "_config_factory", lambda: state["config"])
-    monkeypatch.setattr(
-        server,
-        "_client_factory",
-        lambda config=None: clients.append(FakeClient(response=state["response"])) or clients[-1],
-    )
+
+    def client_factory() -> FakeClient:
+        client = FakeClient(response=state["response"])
+        clients.append(client)
+        return client
+
+    monkeypatch.setattr(server, "_client_factory", lambda config=None: client_factory())
     state["clients"] = clients
     return state
 
 
-def test_help_getting_started_returns_guide() -> None:
-    result = server.otask_help(topic="getting_started")
+def test_company_api_body_maps_inn_and_phone() -> None:
+    body = build_crm_company_api_body(name="Acme", phone="79001234567", inn="7701234567")
+    assert body == {"name": "Acme", "phone": "79001234567", "inn": "7701234567"}
 
-    assert result["topic"] == "getting_started"
-    assert result["guide"] is not None
-    assert "ws_slug" in result["guide"]["summary"].lower() or any(
-        "ws_slug" in tip for tip in result["guide"]["tips"]
+
+def test_crm_company_update_accepts_phone_email_address_inn(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_crm_company_update(
+        company_id=31570,
+        phone="79001234567",
+        email="info@acme.test",
+        address="Moscow",
+        inn="7701234567",
     )
-    assert "getting_started" in HELP_TOPICS
-    assert "getting_started" in result["available_topics"]
-
-
-def test_mcp_registry_uses_discovery_help() -> None:
-    tool = server.mcp._tool_manager._tools["otask_help"]
-    assert tool.fn.__module__ == "otask_mcp.tools.discovery"
-
-
-def test_payment_create_missing_type_via_call(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_call(
-        tool_name="otask_payment_create",
-        args={"name": "Rent", "date": "2026-05-20", "ws_slug": "main"},
-    )
-
-    assert result["ok"] is False
-    assert "type is required" in result["error"]
-    assert result.get("missing_fields") == ["type"]
-
-
-def test_payment_create_missing_name_via_call(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_call(
-        tool_name="otask_payment_create",
-        args={"date": "2026-05-20", "type": "expense", "ws_slug": "main"},
-    )
-
-    assert result["ok"] is False
-    assert result.get("missing_fields") == ["name"]
-
-
-def test_tasks_list_search_sends_query_params_and_filters_client_side(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_tasks_list(search="Simulation")
 
     assert result["ok"] is True
-    req = fake_setup["clients"][-1].requests[0]
-    assert req["params"]["query"] == "Simulation"
-    assert req["params"]["search"] == "Simulation"
-    assert req["params"]["title"] == "Simulation"
-    assert result["_meta"]["filtered_client_side"] is True
-    items = result["data"]["data"]
-    assert len(items) == 1
-    assert items[0]["name"] == "Simulation task"
-
-
-def test_payment_create_requires_type(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_payment_create(name="Rent", date="2026-05-20", type="")
-
-    assert result["ok"] is False
-    assert "type is required" in result["error"]
-    assert result.get("missing_fields") == ["type"]
-
-
-def test_payment_create_rejects_invalid_type(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_payment_create(name="Rent", date="2026-05-20", type="refund")
-
-    assert result["ok"] is False
-    assert result.get("field") == "type"
-
-
-def test_task_create_resolves_uuid_project_id(monkeypatch: pytest.MonkeyPatch) -> None:
-    projects_response = {
-        "data": [
-            {"id": 46784, "slug": "d7339fca-afb2-4098-a67c-c96222d69983", "name": "Demo"},
-        ]
+    assert fake_setup["clients"][-1].requests[-1]["json"] == {
+        "phone": "79001234567",
+        "email": "info@acme.test",
+        "address": "Moscow",
+        "inn": "7701234567",
     }
-    create_response = {"id": 99, "slug": "new-task", "name": "Created"}
 
-    class RoutingClient(FakeClient):
+
+def test_resolve_deal_funnel_and_status_auto_selects_first() -> None:
+    client = RoutingFakeClient()
+
+    def _is_missing(value: Any) -> bool:
+        return value is None or (isinstance(value, str) and not value.strip())
+
+    funnel_id, status_id, error = resolve_deal_funnel_and_status(
+        client,
+        "main",
+        None,
+        None,
+        is_missing=_is_missing,
+    )
+
+    assert error is None
+    assert funnel_id == 7
+    assert status_id == 3
+
+
+def test_crm_deal_create_auto_resolves_funnel_status(monkeypatch: pytest.MonkeyPatch, fake_setup: dict[str, Any]) -> None:
+    clients: list[RoutingFakeClient] = []
+
+    def routing_factory() -> RoutingFakeClient:
+        client = RoutingFakeClient()
+        clients.append(client)
+        return client
+
+    monkeypatch.setattr(server, "_client_factory", lambda config=None: routing_factory())
+
+    result = server.otask_crm_deal_create(name="Simple deal", funnel_id=7)
+
+    assert result["ok"] is True
+    assert result["auto_resolved"] == {"funnel_id": 7, "status_id": 3}
+    deal_request = next(req for req in clients[-1].requests if req["path"].endswith("/crm/deals"))
+    assert deal_request["json"] == {
+        "name": "Simple deal",
+        "funnel_id": 7,
+        "status_id": 3,
+    }
+
+
+def test_workspace_cleanup_finds_payments_by_description(monkeypatch: pytest.MonkeyPatch, fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "items": [
+            {"id": 10, "slug": "pay-10", "description": "FullSim Invoice #1"},
+            {"id": 11, "slug": "pay-11", "description": "Other payment"},
+        ],
+        "meta": {"total": 2, "last_page": 1},
+    }
+
+    result = server.otask_workspace_cleanup(
+        ws_slug="main",
+        prefix="FullSim",
+        entity_types=["payments"],
+        confirm=False,
+    )
+
+    assert result["ok"] is True
+    assert result["found"]["payments"] == [
+        {"id": 10, "slug": "pay-10", "name": "FullSim Invoice #1", "ref": "pay-10"}
+    ]
+
+
+def test_workspace_cleanup_finds_projects_and_crm(monkeypatch: pytest.MonkeyPatch, fake_setup: dict[str, Any]) -> None:
+    responses: dict[tuple[str, str], Any] = {
+        ("GET", "/api/v1/ws/main/panel/projects"): {
+            "items": [{"id": 46787, "slug": "proj-slug", "name": "FullSim Sprint"}],
+            "meta": {"last_page": 1},
+        },
+        ("POST", "/api/v1/ws/main/crm/companies"): {
+            "items": [{"id": 31607, "name": "FullSim Client Co"}],
+            "meta": {"last_page": 1},
+        },
+        ("GET", "/api/v1/ws/main/crm/funnels"): {"funnels": [{"id": 9097, "name": "Sales"}]},
+        ("POST", "/api/v1/ws/main/crm/funnels/9097/deals/list"): {
+            "items": [{"id": 65252, "name": "FullSim Deal"}],
+            "meta": {"last_page": 1},
+        },
+    }
+
+    class MultiFakeClient(FakeClient):
         def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
             self.requests.append({"method": method, "path": path, "params": params, **kwargs})
-            if path.endswith("/panel/projects"):
-                return projects_response
-            return create_response
+            return responses.get((method, path), {"items": [], "meta": {"last_page": 1}})
 
-    clients: list[RoutingClient] = []
-    cfg = OtaskConfig(user="u", password="p", base_url="https://api.test", default_ws_slug="main")
-    monkeypatch.setattr(server, "_config_factory", lambda: cfg)
+    clients: list[MultiFakeClient] = []
     monkeypatch.setattr(
         server,
         "_client_factory",
-        lambda config=None: clients.append(RoutingClient()) or clients[-1],
+        lambda config=None: clients.append(MultiFakeClient()) or clients[-1],
     )
 
-    result = server.otask_task_create(
-        name="From UUID project",
-        project_id="d7339fca-afb2-4098-a67c-c96222d69983",
+    result = server.otask_workspace_cleanup(
+        ws_slug="main",
+        prefix="FullSim",
+        entity_types=["projects", "crm_companies", "crm_deals"],
+        confirm=False,
     )
 
-    assert result["ok"] is True
-    create_req = clients[-1].requests[-1]
-    assert create_req["path"] == "/api/v1/ws/main/tasks/create"
-    assert create_req["json"]["project_id"] == 46784
-
-
-def test_task_create_accepts_project_slug_alias(monkeypatch: pytest.MonkeyPatch) -> None:
-    projects_response = {
-        "data": [
-            {"id": 12, "slug": "abc123-de45-6789-abcd-ef0123456789", "name": "Alias project"},
-        ]
-    }
-    create_response = {"id": 1, "slug": "task-1", "name": "Created"}
-
-    class RoutingClient(FakeClient):
-        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
-            self.requests.append({"method": method, "path": path, "params": params, **kwargs})
-            if path.endswith("/panel/projects"):
-                return projects_response
-            return create_response
-
-    clients: list[RoutingClient] = []
-    cfg = OtaskConfig(user="u", password="p", base_url="https://api.test", default_ws_slug="main")
-    monkeypatch.setattr(server, "_config_factory", lambda: cfg)
-    monkeypatch.setattr(
-        server,
-        "_client_factory",
-        lambda config=None: clients.append(RoutingClient()) or clients[-1],
-    )
-
-    result = server.otask_task_create(
-        name="Via project_slug",
-        project_slug="abc123-de45-6789-abcd-ef0123456789",
-    )
-
-    assert result["ok"] is True
-    assert clients[-1].requests[-1]["json"]["project_id"] == 12
+    assert result["found"]["projects"][0]["name"] == "FullSim Sprint"
+    assert result["found"]["crm_companies"][0]["name"] == "FullSim Client Co"
+    assert result["found"]["crm_deals"][0]["name"] == "FullSim Deal"

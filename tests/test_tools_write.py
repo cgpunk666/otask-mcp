@@ -1041,12 +1041,30 @@ def test_crm_deal_create_posts_required_and_optional_fields(fake_setup: dict[str
     }
 
 
-def test_crm_deal_create_with_only_name(fake_setup: dict[str, Any]) -> None:
+def test_crm_deal_create_with_only_name(fake_setup: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    class RoutingClient(FakeClient):
+        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+            self.requests.append({"method": method, "path": path, "params": params, **kwargs})
+            if self.error:
+                raise self.error
+            if path.endswith("/crm/funnels") and method == "GET":
+                return {"funnels": [{"id": 1}]}
+            if path.endswith("/crm/funnels/statuses"):
+                return {"statuses": [{"id": 2}]}
+            return self.response
+
+    clients: list[RoutingClient] = []
+    monkeypatch.setattr(
+        server,
+        "_client_factory",
+        lambda config=None: clients.append(RoutingClient(response=fake_setup.get("response"))) or clients[-1],
+    )
+
     result = server.otask_crm_deal_create(name="Simple deal")
 
     assert result["ok"] is True
-    json_body = last_request(fake_setup)["json"]
-    assert json_body == {"name": "Simple deal"}
+    deal_request = next(req for req in clients[-1].requests if req["path"].endswith("/crm/deals"))
+    assert deal_request["json"] == {"name": "Simple deal", "funnel_id": 1, "status_id": 2}
 
 
 @pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])

@@ -13,6 +13,7 @@ from otask_mcp.tools._crm_helpers import (
     build_crm_deal_api_body,
     build_deal_list_lookups,
     compact_crm_deal,
+    resolve_deal_funnel_and_status,
 )
 
 
@@ -483,6 +484,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         phone: str | None = None,
         website: str | None = None,
         address: str | None = None,
+        inn: str | None = None,
         description: str | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -510,6 +512,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             phone=phone,
             website=website,
             address=address,
+            inn=inn,
             description=description,
         )
 
@@ -526,7 +529,11 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         company_id: int | str | None = None,
         ws_slug: str | None = None,
         name: str | None = None,
+        email: str | None = None,
+        phone: str | None = None,
         website: str | None = None,
+        address: str | None = None,
+        inn: str | None = None,
         description: str | None = None,
     ) -> dict[str, Any]:
         """Update a CRM company by slug or id.
@@ -553,7 +560,11 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         endpoint = endpoint_template.format(ws_slug=resolved_ws, company=resolved_company)
         body = build_crm_company_api_body(
             name=name,
+            email=email,
+            phone=phone,
             website=website,
+            address=address,
+            inn=inn,
             description=description,
         )
         if not body:
@@ -583,10 +594,10 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
     ) -> dict[str, Any]:
         """Create a CRM deal. ``name`` is required.
 
-    When specifying ``funnel_id`` you **must** also provide ``status_id``
-    (and vice-versa).  The ``status_id`` must be a valid stage belonging to
-    the given ``funnel_id``; otherwise the API returns 404 "Этап не найден".
-    """
+        ``funnel_id`` and ``status_id`` are optional — when omitted (or when
+        only ``funnel_id`` is given), the first workspace funnel and its first
+        status are auto-selected.
+        """
 
         method = "POST"
         config = _config_factory()
@@ -604,17 +615,30 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
                 missing_fields=["name"],
             )
 
+        client = _get_client(config)
+        try:
+            resolved_funnel_id, resolved_status_id, resolve_error = resolve_deal_funnel_and_status(
+                client,
+                resolved_ws,
+                funnel_id,
+                status_id,
+                is_missing=_is_missing,
+            )
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        if resolve_error is not None:
+            return _validation_error(method=method, endpoint=endpoint, error=resolve_error)
+
         body = build_crm_deal_api_body(
             name=name,
-            funnel_id=funnel_id,
-            status_id=status_id,
+            funnel_id=resolved_funnel_id,
+            status_id=resolved_status_id,
             budget=budget,
             contact_id=contact_id,
             company_id=company_id,
             description=description,
         )
 
-        client = _get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -626,7 +650,13 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
                     + " — verify that status_id belongs to the specified funnel_id."
                 )
             return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        if resolved_funnel_id != funnel_id or resolved_status_id != status_id:
+            result["auto_resolved"] = {
+                "funnel_id": resolved_funnel_id,
+                "status_id": resolved_status_id,
+            }
+        return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_crm_deal_get(

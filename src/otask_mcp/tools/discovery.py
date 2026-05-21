@@ -456,9 +456,10 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "otask_crm_funnel_statuses_list",
             "otask_crm_funnels_list",
         ],
-        "example": "otask_crm_deal_create(ws_slug='<your-ws-slug>', name='New Deal', funnel_id=1, status_id=1)",
+        "example": "otask_crm_deal_create(ws_slug='<your-ws-slug>', name='New Deal')",
         "tips": [
-            "Create deals with funnel_id (from otask_crm_funnels_list). status_id is optional — oTask assigns default status if omitted.",
+            "funnel_id and status_id are optional — otask_crm_deal_create auto-selects the first funnel and first status when omitted.",
+            "When specifying funnel_id manually, status_id is auto-resolved to that funnel's first stage if omitted.",
             "otask_crm_deals_list requires funnel_id — use otask_crm_funnels_list first to get funnel_id.",
             "Use otask_crm_funnel_statuses_list to discover valid status_id values.",
         ],

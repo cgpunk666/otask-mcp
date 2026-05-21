@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Callable
 
 from ._envelopes import DEFAULT_LIST_KEYS, extract_response_meta, unwrap_list
 
@@ -19,6 +19,8 @@ def paginate_all(
     page_size: int = 50,
     max_pages: int = 20,
     data_key: str = "data",
+    list_keys: tuple[str, ...] | None = None,
+    extract_items: Callable[[Any], list[dict[str, Any]]] | None = None,
     ws_slug: str | None = None,
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     if params is None:
@@ -34,7 +36,7 @@ def paginate_all(
     total: int | None = None
     truncated = False
 
-    list_keys = (data_key, *DEFAULT_LIST_KEYS)
+    list_keys = list_keys or (data_key, *DEFAULT_LIST_KEYS)
 
     request_kwargs: dict[str, Any] = {}
     if ws_slug is not None:
@@ -51,7 +53,10 @@ def paginate_all(
             return None, error
 
         pages_fetched += 1
-        page_items = unwrap_list(data, keys=list_keys)
+        if extract_items is not None:
+            page_items = extract_items(data)
+        else:
+            page_items = unwrap_list(data, keys=list_keys)
         all_items.extend(page_items)
 
         response_meta = extract_response_meta(data)
