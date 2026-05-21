@@ -36,5 +36,9 @@ jobs:
       - name: Build wheel
         run: python -m pip wheel . --no-deps
 
-      - name: Verify server starts
-        run: python -c "from otask_mcp.server import mcp_server; print(f'Tools registered: {len(mcp_server._tool_manager._tools)}')"
+      - name: Verify package imports
+        run: |
+          python -c "import otask_mcp; print('version:', otask_mcp.__version__)"
+          python -c "from otask_mcp.config import OtaskConfig; print('config OK')"
+          python -c "from otask_mcp.client import OtaskClient; print('client OK')"
+          python -c "from otask_mcp.server import main; print('server OK')"
