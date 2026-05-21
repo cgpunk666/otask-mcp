@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-05-22
+
+### Fixed — Argument workspace regression suite (#1–#36)
+
+- **P0 data integrity:** `otask_task_patch` merge preserves `priority_id` (#26); partial `otask_task_update` and `otask_payment_update` merge from GET (#4, #11, #16).
+- **Finance:** nested payment envelope parsing (#2, #19); summary totals via `type_id` (#6, #21); type aliases (#10); category names (#20); member filter (#24); export format validation (#25).
+- **Tasks/projects:** subtask parent link (#1); get_children route (#3); compact_list filters/search (#7, #27); boards projection (#8, #28); pinned `value` (#13); interval fields (#15); default tag color (#18); task_move handling (#29).
+- **CRM/storage/clients:** deal/contact field mapping (#31–#33, #36); storage folder body keys (#12); clients `feature_unavailable` (#9); upstream error classification (#14, #30).
+- **Members/users:** member resolve scoring (#5); members list search (#34); user `name` → `first_name` (#35).
+
+### Added
+
+- Shared helpers module `tools/_envelopes.py` and pytest suite (55 tests).
+
+Verified: `[MCP-TEST 2026-05-21-r11]` in workspace Argument (`866076a5-0711-4045-8b42-00d5b1e6f70c`).
+
 ## [0.10.0] - 2026-05-21
 
 ### Added — CRUD Consolidation
