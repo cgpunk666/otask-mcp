@@ -1,0 +1,58 @@
+"""Unit tests for task patch merge helper."""
+
+from otask_mcp.tools._envelopes import merge_task_patch_body
+
+
+def test_merge_task_patch_body_name_only_keeps_nested_priority():
+    task_obj = {
+        "name": "Original",
+        "priority": {"id": 2, "name": "Medium"},
+        "performers": [{"id": 7}],
+    }
+
+    body = merge_task_patch_body(task_obj, {"name": "Renamed"})
+
+    assert body["name"] == "Renamed"
+    assert body["priority_id"] == 2
+    assert "priority_id" not in body or body["priority_id"] != 0
+
+
+def test_merge_task_patch_body_omits_zero_priority_when_not_patched():
+    task_obj = {
+        "name": "Original",
+        "priority_id": 0,
+        "performers": [],
+    }
+
+    body = merge_task_patch_body(task_obj, {"name": "Renamed"})
+
+    assert body["name"] == "Renamed"
+    assert "priority_id" not in body
+
+
+def test_merge_task_patch_body_allows_explicit_zero_priority():
+    task_obj = {
+        "name": "Original",
+        "priority": {"id": 2},
+    }
+
+    body = merge_task_patch_body(task_obj, {"priority_id": 0})
+
+    assert body["priority_id"] == 0
+
+
+def test_merge_task_patch_body_preserves_project_and_board_context():
+    task_obj = {
+        "name": "Original",
+        "priority": {"id": 3},
+        "project": {"id": 42},
+        "board_id": 99,
+        "performers": [],
+    }
+
+    body = merge_task_patch_body(task_obj, {"description": "Updated"})
+
+    assert body["description"] == "Updated"
+    assert body["project_id"] == 42
+    assert body["board_id"] == 99
+    assert body["priority_id"] == 3
