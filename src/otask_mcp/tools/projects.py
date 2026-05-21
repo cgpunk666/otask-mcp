@@ -369,6 +369,84 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return result
 
 
+    def _compact_board_column_with_board(
+        column: dict[str, Any],
+        board: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Project a column with parent board identifiers for status resolution."""
+
+        compact = _compact_column(column)
+        compact["board_id"] = board.get("id") or board.get("board_id")
+        compact["board_slug"] = board.get("slug")
+        compact["board_name"] = board.get("name") or board.get("title")
+        column_type = column.get("type") or column.get("column_type") or column.get("status_type")
+        if column_type is not None:
+            compact["type"] = column_type
+        return compact
+
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    def otask_project_board_columns_list(
+        project_slug: str,
+        board_slug: str | None = None,
+        ws_slug: str | None = None,
+        include_raw: bool = False,
+    ) -> dict[str, Any]:
+        """List kanban board columns for a project.
+
+        Fetches project boards and returns flattened column definitions with
+        board context. Use before ``otask_task_create``, ``otask_task_move``, or
+        ``otask_task_patch`` when you need ``board_column_id`` or status
+        shorthand resolution.
+
+        Optionally filter to one board via ``board_slug``.
+        """
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        primary_data = None if err is not None else data
+        boards, used_fallback = _boards_from_project_sources(
+            client,
+            config,
+            resolved_ws,
+            project_slug,
+            primary_data=primary_data,
+        )
+        if err is not None and not boards:
+            return err
+
+        if board_slug is not None and not _is_missing(board_slug):
+            boards = [
+                board
+                for board in boards
+                if str(board.get("slug") or "") == str(board_slug)
+                or str(board.get("id") or board.get("board_id") or "") == str(board_slug)
+            ]
+
+        items: list[dict[str, Any]] = []
+        for board in boards:
+            for column in _extract_board_columns(board):
+                items.append(_compact_board_column_with_board(column, board))
+
+        result = _compact_collection_response(
+            method=method,
+            endpoint=endpoint,
+            data=data if data is not None else {"boards": boards},
+            items=items,
+            include_raw=include_raw,
+        )
+        if used_fallback or err is not None:
+            result["fallback"] = True
+        return result
+
+
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_project_board_tasks_list(
         project_slug: str,
@@ -1578,5 +1656,5 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    return {"otask_projects_list": otask_projects_list, "otask_project_get": otask_project_get, "otask_project_boards_list": otask_project_boards_list, "otask_project_boards_compact_list": otask_project_boards_compact_list, "otask_project_board_tasks_list": otask_project_board_tasks_list, "otask_board_snapshot": otask_board_snapshot, "otask_report_members": otask_report_members, "otask_report_projects": otask_report_projects, "otask_report_tasks": otask_report_tasks, "otask_report_subtasks": otask_report_subtasks, "otask_project_create": otask_project_create, "otask_project_update": otask_project_update, "otask_project_close": otask_project_close, "otask_project_delete": otask_project_delete, "otask_project_statistics": otask_project_statistics, "otask_project_tasks": otask_project_tasks, "otask_project_summary": otask_project_summary, "otask_project_update_tags": otask_project_update_tags, "otask_board_create": otask_board_create, "otask_board_update": otask_board_update, "otask_board_delete": otask_board_delete, "otask_board_tasks": otask_board_tasks, "otask_projects_export": otask_projects_export, "otask_projects_import_example": otask_projects_import_example, "otask_project_notes": otask_project_notes, "otask_project_note_create": otask_project_note_create, "otask_project_note_update": otask_project_note_update, "otask_project_note_delete": otask_project_note_delete, "otask_project_media": otask_project_media, "otask_project_media_create_folder": otask_project_media_create_folder, "otask_project_media_destroy": otask_project_media_destroy, "otask_project_applications": otask_project_applications, "otask_project_payments": otask_project_payments, "otask_project_payment_create": otask_project_payment_create, "otask_project_update_description": otask_project_update_description, "otask_project_update_pinned": otask_project_update_pinned}
+    return {"otask_projects_list": otask_projects_list, "otask_project_get": otask_project_get, "otask_project_boards_list": otask_project_boards_list, "otask_project_boards_compact_list": otask_project_boards_compact_list, "otask_project_board_columns_list": otask_project_board_columns_list, "otask_project_board_tasks_list": otask_project_board_tasks_list, "otask_board_snapshot": otask_board_snapshot, "otask_report_members": otask_report_members, "otask_report_projects": otask_report_projects, "otask_report_tasks": otask_report_tasks, "otask_report_subtasks": otask_report_subtasks, "otask_project_create": otask_project_create, "otask_project_update": otask_project_update, "otask_project_close": otask_project_close, "otask_project_delete": otask_project_delete, "otask_project_statistics": otask_project_statistics, "otask_project_tasks": otask_project_tasks, "otask_project_summary": otask_project_summary, "otask_project_update_tags": otask_project_update_tags, "otask_board_create": otask_board_create, "otask_board_update": otask_board_update, "otask_board_delete": otask_board_delete, "otask_board_tasks": otask_board_tasks, "otask_projects_export": otask_projects_export, "otask_projects_import_example": otask_projects_import_example, "otask_project_notes": otask_project_notes, "otask_project_note_create": otask_project_note_create, "otask_project_note_update": otask_project_note_update, "otask_project_note_delete": otask_project_note_delete, "otask_project_media": otask_project_media, "otask_project_media_create_folder": otask_project_media_create_folder, "otask_project_media_destroy": otask_project_media_destroy, "otask_project_applications": otask_project_applications, "otask_project_payments": otask_project_payments, "otask_project_payment_create": otask_project_payment_create, "otask_project_update_description": otask_project_update_description, "otask_project_update_pinned": otask_project_update_pinned}
 

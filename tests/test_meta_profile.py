@@ -191,7 +191,7 @@ def test_help_known_next_tools() -> None:
         "members": "otask_member_resolve",
         "workspace-setup": "otask_teams_list",
         "tasks-overview": "otask_workspace_overview",
-        "boards": "otask_project_boards_compact_list",
+        "boards": "otask_project_board_columns_list",
     }
     for topic, expected_next in cases.items():
         result = server.otask_help(topic=topic)
@@ -217,6 +217,7 @@ def test_all_help_topics_present() -> None:
         "articles",
         "crm-deal",
         "boards",
+        "performance",
         "members",
         "tasks-overview",
         "workspace-setup",

@@ -576,6 +576,8 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     ) -> dict[str, Any]:
         """List tasks in a workspace with optional filters (raw API payload).
 
+        For token-efficient listing use ``otask_tasks_compact_list``. This tool
+        returns full task objects (typically ~89% larger payloads).
 
         Agent guidance:
         - Prefer ``otask_tasks_compact_list`` for routine triage and browsing.
@@ -1930,6 +1932,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         priority_id: int | str | None = None,
         priority: str | int | None = None,
         performers: list[int] | list[str] | None = None,
+        performer_ids: list[int] | list[str] | None = None,
         end_at: str | None = None,
         board_column_id: int | str | None = None,
         status: str | None = None,
@@ -1950,6 +1953,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         ``normal``, ``high``, ``critical``, ``urgent``, or Russian labels
         (``низкий``, ``средний``, ``высокий``, ``критический``).
         **performers**: array of user_id integers from ``otask_members_list``.
+        **performer_ids**: alias for ``performers`` (same array of user_id integers).
         **status**: shorthand for ``board_column_id`` — ``done``, ``in_progress``,
         ``review``, or ``todo`` (resolved via the task board columns).
         """
@@ -1960,6 +1964,9 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
+
+        if performers is None and performer_ids is not None:
+            performers = performer_ids
 
         resolved_priority_id, priority_err = resolve_priority_id(
             priority=priority,
@@ -2186,11 +2193,16 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     def otask_comment_add(
         task_slug: str,
         comment: str | None = None,
+        text: str | None = None,
         ws_slug: str | None = None,
         parent_id: int | str | None = None,
     ) -> dict[str, Any]:
-        """Add a text comment to a task. File upload is intentionally not implemented in v1."""
-    
+        """Add a text comment to a task. File upload is intentionally not implemented in v1.
+
+        **comment**: comment body text sent to the API.
+        **text**: alias for ``comment`` when agents pass ``text`` instead.
+        """
+
         method = "POST"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
@@ -2198,6 +2210,8 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+        if _is_missing(comment) and text is not None and not _is_missing(text):
+            comment = text
         if _is_missing(comment):
             return _validation_error(method=method, endpoint=endpoint, error="comment must not be empty")
         body = _compact_params({"comment": comment, "parent_id": parent_id})
