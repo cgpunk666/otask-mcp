@@ -88,6 +88,13 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
             workspaces = data
         elif isinstance(data, dict) and "data" in data and isinstance(data["data"], list):
             workspaces = data["data"]
+        elif isinstance(data, dict) and "data" in data and isinstance(data["data"], dict):
+            # Handle nested data.data.teams structure
+            inner = data["data"]
+            if "teams" in inner and isinstance(inner["teams"], list):
+                workspaces = inner["teams"]
+            else:
+                workspaces = []
         else:
             workspaces = []
 

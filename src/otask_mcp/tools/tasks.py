@@ -1081,11 +1081,14 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
 
             try:
                 children_data = client.request(method, endpoint, json={"task_slug": node_slug})
+                child_tasks = _extract_task_items(children_data)
             except OtaskAPIError:
-                visited.discard(node_slug)
-                return node
-
-            child_tasks = _extract_task_items(children_data)
+                # Fallback: use GET /tasks/{slug} and extract subtasks
+                try:
+                    child_tasks, _ = _fetch_task_subtasks(client, resolved_ws, node_slug)
+                except OtaskAPIError:
+                    visited.discard(node_slug)
+                    return node
             children_nodes: list[dict[str, Any]] = []
             for child_task in child_tasks:
                 if not include_done and _task_done_flag(child_task):
@@ -1655,7 +1658,12 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         seconds: int | str | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Add a manual time interval to an oTask task."""
+        """Add a manual time interval to an oTask task.
+
+        The ``date`` field uses the ``d.m.Y`` format (e.g. ``22.05.2026``).
+        If ``date`` is omitted but ``start_at`` is provided, the date portion
+        is extracted automatically.
+        """
     
         method = "POST"
         config = _config_factory()
@@ -1711,7 +1719,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     def otask_task_files_list(task_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
         """List files attached to an oTask task."""
     
-        method = "PUT"
+        method = "POST"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/files/get"
@@ -1736,7 +1744,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         import mimetypes
         from pathlib import Path as _Path
     
-        method = "PUT"
+        method = "POST"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/files/upload"
@@ -1775,17 +1783,17 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     ) -> dict[str, Any]:
         """Get weekly task calendar for an oTask workspace."""
     
-        method = "GET"
+        method = "POST"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/calendar"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
-        params = _compact_params({"date_from": date_from, "date_to": date_to})
+        body = _compact_params({"date_from": date_from, "date_to": date_to})
         client = _get_client(config)
         try:
-            data = client.request(method, endpoint, params=params or None)
+            data = client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -1813,6 +1821,8 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         name: str | None = None,
         type: str | None = None,
         ws_slug: str | None = None,
+        show_in_cards: bool | int | None = None,
+        always_show_in_task: bool | int | None = None,
     ) -> dict[str, Any]:
         """Create a new custom field for tasks.
     
@@ -1850,7 +1860,11 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 error=f"Invalid type '{type}'; must be one of: {', '.join(sorted(allowed_types))}",
             )
     
-        body = {"name": name, "type": type}
+        body: dict[str, Any] = {"name": name, "type": type}
+        if show_in_cards is not None:
+            body["show_in_cards"] = show_in_cards
+        if always_show_in_task is not None:
+            body["always_show_in_task"] = always_show_in_task
         client = _get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
@@ -2247,7 +2261,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
-        body = _compact_params({"remind_at": remind_at})
+        body = _compact_params({"date": remind_at, "remind_at": remind_at})
     
         client = _get_client(config)
         try:
@@ -2431,17 +2445,46 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_task_columns(ws_slug: str | None = None) -> dict[str, Any]:
-        """List task columns (custom board columns) for a workspace."""
+    def otask_task_columns(
+        action: str = "list",
+        task_column_id: int | str | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """List or read task columns (custom board columns) for a workspace.
+
+        ``action`` controls the behaviour:
+
+        - ``list`` (default): return all columns for the workspace.
+        - ``read``: return a single column by id (requires ``task_column_id``).
+        """
     
-        method = "POST"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/columns"
+        base_template = "/api/v1/ws/{ws_slug}/tasks/columns"
         if not resolved_ws:
-            return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+            return _missing_ws_error(method="GET", endpoint=base_template)
     
+        action = (action or "list").strip().lower()
+    
+        if action == "read":
+            if _is_missing(task_column_id):
+                return _validation_error(
+                    method="GET", endpoint=base_template,
+                    error="task_column_id is required for action='read'",
+                    field="task_column_id",
+                )
+            method = "GET"
+            endpoint = f"/api/v1/ws/{resolved_ws}/tasks/columns/{task_column_id}"
+            client = _get_client(config)
+            try:
+                data = client.request(method, endpoint)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+    
+        # Default: list all columns via POST (oTask filter-style endpoint)
+        method = "POST"
+        endpoint = base_template.format(ws_slug=resolved_ws)
         client = _get_client(config)
         try:
             data = client.request(method, endpoint)
@@ -2454,6 +2497,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         name: str | None = None,
         ws_slug: str | None = None,
         color: str | None = None,
+        board_id: int | str | None = None,
     ) -> dict[str, Any]:
         """Create a task board column."""
     
@@ -2468,7 +2512,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         if _is_missing(name):
             return _validation_error(method=method, endpoint=endpoint, error="Missing required field: name", missing_fields=["name"])
     
-        body = _compact_params({"name": name, "color": color})
+        body = _compact_params({"name": name, "color": color, "board_id": board_id})
         client = _get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
@@ -2529,6 +2573,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     @mcp_server.tool(annotations=_ann(idi=True))
     def otask_task_checklist_change_status(
         task_slug: str,
+        checklist_item_id: int | str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
         """Toggle a task checklist item status."""
@@ -2536,10 +2581,10 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         method = "POST"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/check/change-status"
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/check/{checklist_item_id}/change-status"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug, checklist_item_id=checklist_item_id)
     
         client = _get_client(config)
         try:
@@ -2554,7 +2599,16 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         ws_slug: str | None = None,
         recurring: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Set up or update recurring settings for a task."""
+        """Set up or update recurring settings for a task.
+
+        The ``recurring`` dict is sent as a **flat** body (not nested under a
+        ``recurring`` key).  Supported fields inside ``recurring``:
+
+        - ``type`` (str): Recurrence type.  One of:
+          ``day``, ``week``, ``month``, ``year``.
+        - ``interval`` (int): Repeat every N periods.
+        - ``end_at`` (str): Optional end date for the recurrence.
+        """
     
         method = "POST"
         config = _config_factory()
@@ -2564,7 +2618,9 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
     
-        body = _compact_params({"recurring": recurring} if recurring else {})
+        body = _compact_params(recurring) if recurring else {}
+        if not body:
+            return _validation_error(method=method, endpoint=endpoint, error="recurring body must not be empty")
         client = _get_client(config)
         try:
             data = client.request(method, endpoint, json=body or None)
@@ -2648,9 +2704,14 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     @mcp_server.tool(annotations=_ann(idi=True))
     def otask_task_update_picture(
         task_slug: str,
+        type: str,
+        file_path: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
         """Update the cover picture for a task."""
+    
+        import mimetypes
+        from pathlib import Path as _Path
     
         method = "POST"
         config = _config_factory()
@@ -2660,9 +2721,26 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
     
+        local = _Path(file_path)
+        if not local.is_file():
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error=f"File not found: {file_path}",
+            )
+    
+        filename = local.name
+        content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+        file_bytes = local.read_bytes()
+    
         client = _get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = client.request(
+                method,
+                endpoint,
+                data={"type": type},
+                files={"file": (filename, file_bytes, content_type)},
+            )
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)

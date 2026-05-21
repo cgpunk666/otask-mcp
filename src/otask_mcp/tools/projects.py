@@ -1207,6 +1207,12 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
+
+        # Flatten nested data.data structure if present
+        if isinstance(data, dict) and "data" in data and isinstance(data["data"], dict):
+            inner = data["data"]
+            if "notes" in inner and isinstance(inner["notes"], list):
+                data = inner["notes"]
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -1227,6 +1233,14 @@ def register_projects_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
 
+
+        if _is_missing(name) or (isinstance(name, str) and not name.strip()):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Note name must not be empty",
+                missing_fields=["name"],
+            )
         body = _compact_params({"name": name, "text": text})
         client = _get_client(config)
         try:
