@@ -5,9 +5,18 @@
 
 ## Что умеет
 
-- **149 типизированных инструментов** для работы со всем функционалом oTask API.
-- Релиз **v0.6.2**: исправлены enterprise-checks, выровнена version consistency и стабилизирован release preflight для semver-тега.
-- Завершена модульная декомпозиция server-монолита: `server.py` теперь оркестрационный слой, доменные инструменты вынесены в `src/otask_mcp/tools/*.py`.
+- **160 типизированных инструментов** для работы со всем функционалом oTask API.
+- **Agent-first дизайн**: compact tools с предсказуемым payload, structured error hints (403/404/422), centralized member resolution, workspace resolve by name.
+- **Domain tags** `[domain/read|write]` в descriptions — агент видит, к какой области относится инструмент и нужна ли запись.
+- **Tool profiles**: `full`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops` — снижение tool-noise для конкретных сценариев.
+- **`otask_help(topic)`** — встроенные workflow guides для агентов (`"all"`, `"tasks-overview"`, `"crm-overview"`, `"finance-overview"`, `"agent-routing"`).
+- **Agent-first compact tools**: `otask_tasks_compact_list`, `otask_tasks_for_member`, `otask_tasks_digest`, `otask_task_tree`, `otask_board_snapshot` — scenario-first routing.
+- **Centralized member resolution**: `otask_member_resolve(query="John")` → `user_id`.
+- **Workspace resolve by name**: `otask_workspace_resolve(query="My Workspace")`.
+- **One-shot subtask creation**: `otask_task_create_subtask(name="...", parent_slug="...")`.
+- **Financial summary + burn rate**: `otask_payments_summary(date_from=..., date_to=...)`.
+- **Reference data в workspace overview**: `otask_workspace_overview()` включает `reference_data` с priority IDs, payment types и т.д.
+- Модульная декомпозиция: `server.py` — оркестрационный слой, доменные инструменты вынесены в `src/otask_mcp/tools/*.py`.
 - Auth, Teams, Members & Roles, Projects CRUD, Boards CRUD, Tasks, Task Timers/Intervals/Files, Task Meta (duplicate, move, archive, reminders, calendar, parent), Comments, CRM (contacts, companies, deals), CRM Funnels & Statuses CRUD, Payments & Finance, Storage, Knowledge Base, Reports, Tags CRUD, Custom Fields, Clients, Search.
 - Локальный поиск по каталогу endpoint'ов (без сети).
 - Guarded `raw_request` для нестандартных endpoint'ов.
@@ -17,7 +26,7 @@
 ## Безопасность по умолчанию
 
 - Секреты только через переменные окружения.
-- `OTASK_ENABLE_RAW_REQUEST=0` по умолчанию. Для нестандартных endpoint’ов можно осознанно включить guarded escape hatch через `OTASK_ENABLE_RAW_REQUEST=1`; предпочтительнее добавлять typed wrappers под частые сценарии.
+- `OTASK_ENABLE_RAW_REQUEST=0` по умолчанию. Для нестандартных endpoint'ов можно осознанно включить guarded escape hatch через `OTASK_ENABLE_RAW_REQUEST=1`; предпочтительнее добавлять typed wrappers под частые сценарии.
 - Smoke-скрипт не печатает секреты.
 - Редакция чувствительных полей в ошибках (token/password/secret и т.д.).
 
@@ -80,7 +89,7 @@ OTASK_DEFAULT_WS_SLUG=your-workspace-slug
 - Если не задано ни то, ни другое — вернётся безопасная ошибка:
   `ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured`.
   - `OTASK_ENABLE_RAW_REQUEST` (дефолт `0`)
-  - `OTASK_TOOL_PROFILE` (дефолт `full`; варианты: `full`, `tasks-only`, `crm-only`, `projects-only`, `ops`)
+  - `OTASK_TOOL_PROFILE` (дефолт `full`; варианты: `full`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`)
   - `OTASK_TOOL_INCLUDE` (опционально, CSV-список имён tools для принудительного добавления)
   - `OTASK_TOOL_EXCLUDE` (опционально, CSV-список имён tools для удаления)
 
@@ -92,7 +101,8 @@ OTASK_DEFAULT_WS_SLUG=your-workspace-slug
 
 Профили собираются по префиксам имён инструментов:
 
-- `full`: `otask_`
+- `full`: `otask_` — все 160 инструментов
+- `core`: ~30 повседневных инструментов для agent workflows — `otask_board_snapshot`, `otask_comment_add`, `otask_comments_list`, `otask_global_search`, `otask_member_resolve`, `otask_members_list`, `otask_project_get`, `otask_project_tasks`, `otask_projects_list`, `otask_tag_create`, `otask_tag_update`, `otask_task_calendar`, `otask_task_create`, `otask_task_create_subtask`, `otask_task_delete`, `otask_task_get`, `otask_task_month_calendar`, `otask_task_move`, `otask_task_patch`, `otask_task_set_parent`, `otask_task_timer_start`, `otask_task_timer_stop`, `otask_task_tree`, `otask_task_update`, `otask_tasks_compact_list`, `otask_tasks_digest`, `otask_tasks_for_member`, `otask_tasks_list`, `otask_workspace_overview`, `otask_workspace_resolve`
 - `tasks-only`: `otask_task_`, `otask_tasks_`, `otask_kanban_`, `otask_comment_`, `otask_comments_`, `otask_custom_field_`, `otask_custom_fields_`, `otask_tag_`, `otask_task_column_`, `otask_task_columns`
 - `crm-only`: `otask_crm_`
 - `projects-only`: `otask_project_`, `otask_projects_`, `otask_board_`, `otask_report_`
@@ -109,23 +119,27 @@ Override-логика:
 # 1) Без миграции: полная обратная совместимость
 OTASK_TOOL_PROFILE=full
 
-# 2) Агент только для задач
+# 2) Повседневный агент — core (~30 ключевых инструментов)
+OTASK_TOOL_PROFILE=core
+
+# 3) Агент только для задач
 OTASK_TOOL_PROFILE=tasks-only
 
-# 3) CRM-агент + точечно добавить один tool
+# 4) CRM-агент + точечно добавить один tool
 OTASK_TOOL_PROFILE=crm-only
 OTASK_TOOL_INCLUDE=otask_global_search
 
-# 4) Проектный агент, но убрать report-tools
+# 5) Проектный агент, но убрать report-tools
 OTASK_TOOL_PROFILE=projects-only
 OTASK_TOOL_EXCLUDE=otask_report_members,otask_report_projects,otask_report_tasks
 
-# 5) Ops-агент (scenario-first) и точечно убрать write-tool
+# 6) Ops-агент (scenario-first) и точечно убрать write-tool
 OTASK_TOOL_PROFILE=ops
 OTASK_TOOL_EXCLUDE=otask_task_delete
 ```
 
 Рекомендации для операторов агентов:
+- повседневные agent workflows: `core`
 - task-триаж / исполнение: `tasks-only`
 - CRM-пайплайн: `crm-only`
 - PM/координация проектов: `projects-only`
@@ -134,7 +148,7 @@ OTASK_TOOL_EXCLUDE=otask_task_delete
 
 Короткий troubleshooting:
 - Ошибка вида `Unknown OTASK_TOOL_PROFILE '...'` означает опечатку в профиле.
-- Допустимые значения: `full`, `tasks-only`, `crm-only`, `projects-only`, `ops`.
+- Допустимые значения: `full`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`.
 
 3. Подгрузи переменные в текущую сессию:
 
@@ -391,19 +405,33 @@ python -m pytest -q
 
 Для агентных сценариев предпочтительнее `otask_tasks_compact_list`: он использует deadline-фильтры `date_from/date_to` → `end_at_from/end_at_to`, поддерживает тот же основной набор фильтров (`project`, `performer`, `tag`, `priority`, `column_value`, `status_id`, даты) и возвращает компактный ответ: `count`, `meta`, `items[]` с полями вроде `id`, `slug`, `title`, `end_at`, `localtz_end_at`, `status`, `column`, `performers`, `project`, `priority`, `url`. Если всё же нужен исходный ответ, передай `include_raw=true`.
 
+Для scenario-first routing:
+- **Assignee triage**: `otask_tasks_for_member(performer=user_id)` — все задачи исполнителя с опциональной фильтрацией по проекту/борду.
+- **Overdue/unassigned/review/stale**: `otask_tasks_digest()` — bounded digest slices по категориям.
+- **Subtask hierarchy**: `otask_task_tree(task_slug="...")` — дерево подзадач с компактным output.
+
 ---
 
 ## For AI agents
 
-Use a scenario-first routing path for task discovery (Wave 2/3):
+Use a scenario-first routing path for task discovery:
 
-1. Resolve member identity first with `otask_member_resolve` (fallback: `otask_members_list` + `search`) and get a concrete `member_id`.
-2. For assignee-centric triage use `otask_tasks_for_member` (R1).
-3. For board-state questions use `otask_board_snapshot` (R2).
-4. For epic/subtask drill-down use `otask_task_tree` (R3).
-5. Call `otask_task_get` only for a small set of candidate tasks that need full details.
+```
+1. Call `otask_help(topic="tasks-overview")` or `otask_help(topic="all")` to discover relevant tools.
+2. Resolve workspace: `otask_workspace_resolve(query="My Workspace")` if you don't know the UUID slug.
+3. Get overview: `otask_workspace_overview()` — includes reference_data with priority IDs, payment types.
+4. Resolve member: `otask_member_resolve(query="John")` → get user_id.
+5. Scenario-first routing:
+   - Assignee triage → `otask_tasks_for_member(performer=user_id)`
+   - Board state → `otask_board_snapshot(project="...", board="...")`
+   - Subtask hierarchy → `otask_task_tree(task_slug="...")`
+   - Overdue/unassigned → `otask_tasks_digest()`
+   - Financial overview → `otask_payments_summary(date_from=..., date_to=...)`
+6. Create subtask in one call: `otask_task_create_subtask(name="...", parent_slug="...")`
+7. Update task safely: `otask_task_patch(task_slug="...", priority_id=3, merge=True)`
+```
 
-Recommended profile for this flow: `OTASK_TOOL_PROFILE=ops`.
+Recommended profile for this flow: `OTASK_TOOL_PROFILE=core` (or `ops` for broader coverage).
 
 Avoid workspace-wide raw scans as a default strategy:
 - `otask_tasks_list` and `otask_task_list_get*` are advanced/debug raw endpoints.
@@ -423,7 +451,7 @@ Use catalog-backed read-only board endpoints before `otask_task_create` so agent
 
 ## Работа с CRM без больших JSON
 
-CRM-инструменты используют read-only endpoint’ы oTask и не требуют включать `otask_raw_request`:
+CRM-инструменты используют read-only endpoint'ы oTask и не требуют включать `otask_raw_request`:
 
 - `otask_crm_funnels_list` — список воронок: `GET /api/v1/ws/{ws_slug}/crm/funnels`.
 - `otask_crm_funnel_statuses_list` — статусы воронок: `POST /api/v1/ws/{ws_slug}/crm/funnels/statuses`, тело собирается из `funnel_id`, `funnel`, `include_archive` без `None`-полей.
@@ -433,58 +461,76 @@ CRM-инструменты используют read-only endpoint’ы oTask и
 
 ---
 
-## Инструменты (149 total)
+## Инструменты (160 total)
 
-### Auth & System (2)
+### Auth (1)
 - `otask_auth_status` — статус авторизации
-- `otask_health` — health check
 
-### Teams & Members (8)
+### System (2)
+- `otask_health` — health check
+- `otask_help` — workflow guides для агентов (`topic`: `"all"`, `"tasks-overview"`, `"crm-overview"`, `"finance-overview"`, `"agent-routing"`)
+
+### Workspace (4)
 - `otask_teams_list` — список команд
-- `otask_members_list` / `otask_member_get` — участники
-- `otask_member_invite` / `otask_member_remove` / `otask_member_change_role`
+- `otask_workspace_overview` — bounded workspace summary с reference_data
+- `otask_workspace_resolve` — resolve workspace по имени
+- `otask_workspace_statistics` — статистика workspace
+
+### Users (3)
+- `otask_user_get` / `otask_user_update` / `otask_user_update_settings`
+
+### Members (12)
+- `otask_members_list` / `otask_members_export`
+- `otask_member_get` / `otask_member_info` / `otask_member_resolve`
+- `otask_member_invite` / `otask_member_accept` / `otask_member_cancel_invite`
+- `otask_member_remove` / `otask_member_destroy` / `otask_member_update` / `otask_member_change_role`
+
+### Roles (2)
 - `otask_roles_list` / `otask_role_create`
 
-### Projects (12)
-- `otask_projects_list` / `otask_project_get`
-- `otask_project_create` / `otask_project_update` / `otask_project_close` / `otask_project_delete`
-- `otask_project_statistics` / `otask_project_summary` / `otask_project_tasks` / `otask_project_update_tags`
+### Projects (32)
+- `otask_projects_list` / `otask_project_get` / `otask_projects_export` / `otask_projects_import_example`
+- `otask_project_create` / `otask_project_update` / `otask_project_update_description` / `otask_project_close` / `otask_project_delete`
+- `otask_project_update_tags` / `otask_project_update_pinned`
+- `otask_project_statistics` / `otask_project_summary` / `otask_project_tasks`
+- `otask_project_notes` / `otask_project_note_create` / `otask_project_note_update` / `otask_project_note_delete`
+- `otask_project_media` / `otask_project_media_create_folder` / `otask_project_media_destroy`
+- `otask_project_payments` / `otask_project_payment_create`
+- `otask_project_applications`
 - `otask_project_boards_list` / `otask_project_boards_compact_list` / `otask_project_board_tasks_list`
-
-### Boards (4)
 - `otask_board_create` / `otask_board_update` / `otask_board_delete` / `otask_board_tasks`
+- `otask_board_snapshot` — compact board state, grouped by column
 
-### Tasks (6)
-- `otask_tasks_list` / `otask_tasks_compact_list`
-- `otask_task_create` / `otask_task_get` / `otask_task_update` / `otask_task_delete`
-
-### Task Timers & Intervals (4)
-- `otask_task_timer_start` / `otask_task_timer_stop`
-- `otask_task_intervals` / `otask_task_interval_add`
-
-### Task Files (2)
-- `otask_task_files_list` / `otask_task_file_upload`
-
-### Task Meta (9)
-- `otask_task_duplicate` / `otask_task_move` / `otask_task_archive`
-- `otask_task_set_parent` / `otask_task_set_reminder` / `otask_task_remove_reminder`
-- `otask_task_calendar` / `otask_task_month_calendar` / `otask_kanban_list`
+### Tasks (44)
+- CRUD: `otask_task_create` / `otask_task_get` / `otask_task_update` / `otask_task_patch` / `otask_task_delete`
+- Subtasks: `otask_task_create_subtask` / `otask_task_set_parent` / `otask_task_tree`
+- Lists: `otask_tasks_list` / `otask_tasks_compact_list` / `otask_tasks_for_member` / `otask_tasks_digest` / `otask_tasks_export` / `otask_tasks_import_example`
+- Raw lists: `otask_task_list_get` / `otask_task_list_get_more` / `otask_task_list_get_children`
+- Task Meta: `otask_task_duplicate` / `otask_task_move` / `otask_task_move_calendar` / `otask_task_archive`
+- Reminders: `otask_task_set_reminder` / `otask_task_remove_reminder`
+- Recurring: `otask_task_update_recurring` / `otask_task_disable_recurring`
+- Timers: `otask_task_timer_start` / `otask_task_timer_stop`
+- Intervals: `otask_task_intervals` / `otask_task_interval_add`
+- Files: `otask_task_files_list` / `otask_task_file_upload` / `otask_task_media_download`
+- Checklist: `otask_task_checklist_change_status`
+- Other: `otask_task_update_picture` / `otask_task_search_within`
+- Calendar: `otask_task_calendar` / `otask_task_month_calendar`
+- Kanban: `otask_kanban_list` / `otask_kanban_tasks` / `otask_kanban_tags`
+- Columns: `otask_task_columns` / `otask_task_column_create` / `otask_task_column_update` / `otask_task_column_delete`
 
 ### Comments (2)
 - `otask_comments_list` / `otask_comment_add`
 
-### CRM (9)
-- `otask_crm_contacts_list` / `otask_crm_contact_create` / `otask_crm_contact_update`
-- `otask_crm_companies_list` / `otask_crm_company_create`
-- `otask_crm_deals_list` / `otask_crm_deals_compact_list`
-- `otask_crm_deal_create` / `otask_crm_deal_get` / `otask_crm_deal_update`
+### CRM (18)
+- Contacts: `otask_crm_contacts_list` / `otask_crm_contact_create` / `otask_crm_contact_update`
+- Companies: `otask_crm_companies_list` / `otask_crm_company_create`
+- Deals: `otask_crm_deals_list` / `otask_crm_deals_compact_list` / `otask_crm_deal_create` / `otask_crm_deal_get` / `otask_crm_deal_update`
+- Funnels: `otask_crm_funnels_list` / `otask_crm_funnel_create` / `otask_crm_funnel_update` / `otask_crm_funnel_delete`
+- Funnel Statuses: `otask_crm_funnel_statuses_list` / `otask_crm_funnel_status_create` / `otask_crm_funnel_status_update` / `otask_crm_funnel_status_delete`
 
-### CRM Funnels & Statuses (8)
-- `otask_crm_funnels_list` / `otask_crm_funnel_create` / `otask_crm_funnel_update` / `otask_crm_funnel_delete`
-- `otask_crm_funnel_statuses_list` / `otask_crm_funnel_status_create` / `otask_crm_funnel_status_update` / `otask_crm_funnel_status_delete`
-
-### Payments & Finance (7)
+### Finance (9)
 - `otask_payments_list` / `otask_payment_create` / `otask_payment_update` / `otask_payments_delete`
+- `otask_payments_export` / `otask_payments_summary`
 - `otask_payment_categories_list` / `otask_payment_category_create`
 - `otask_payment_analytics`
 
@@ -495,20 +541,22 @@ CRM-инструменты используют read-only endpoint’ы oTask и
 ### Knowledge Base (5)
 - `otask_articles_list` / `otask_article_get` / `otask_article_create` / `otask_article_update` / `otask_article_delete`
 
-### Reports (4)
+### Reporting (4)
 - `otask_report_tasks` / `otask_report_projects` / `otask_report_members` / `otask_report_subtasks`
 
-### Tags (3)
-- `otask_tag_create` / `otask_tag_update` / `otask_tag_delete`
+### Tags (4)
+- `otask_tag_create` / `otask_tag_update` / `otask_tag_delete` / `otask_tag_change_position`
 
 ### Custom Fields (5)
 - `otask_custom_fields_create` / `otask_custom_field_update` / `otask_custom_field_delete`
 - `otask_custom_field_option_create` / `otask_custom_field_option_delete`
 
-### Clients (3)
-- `otask_clients_list` / `otask_client_create` / `otask_client_update`
+### Clients (4)
+- `otask_clients_list` / `otask_client_create` / `otask_client_update` / `otask_clients_export`
 
-### Search & Utility (4)
-- `otask_global_search` / `otask_endpoint_search`
-- `otask_workspace_statistics`
-- `otask_raw_request` (guarded, disabled by default)
+### Search & Utility (2)
+- `otask_global_search` — глобальный поиск по workspace
+- `otask_endpoint_search` — локальный поиск по каталогу endpoint'ов (без сети)
+
+### Escape Hatch (1)
+- `otask_raw_request` — guarded generic API-запрос (disabled by default, `OTASK_ENABLE_RAW_REQUEST=1`)
