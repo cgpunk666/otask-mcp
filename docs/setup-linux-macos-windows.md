@@ -6,7 +6,8 @@
 
 ```bash
 cp .env.example .env
-# отредактируйте .env
+# отредактируйте .env — добавьте OTASK_USER, OTASK_PASSWORD
+# опционально: OTASK_DEFAULT_WS_SLUG, OTASK_TIMEOUT, OTASK_MAX_RETRIES
 set -a
 source .env
 set +a
@@ -17,7 +18,8 @@ python -m otask_mcp
 
 ```bash
 cp .env.example .env
-# отредактируйте .env
+# отредактируйте .env — добавьте OTASK_USER, OTASK_PASSWORD
+# опционально: OTASK_DEFAULT_WS_SLUG, OTASK_TIMEOUT, OTASK_MAX_RETRIES
 set -a
 source .env
 set +a
@@ -48,13 +50,14 @@ python -m otask_mcp
 set OTASK_USER=...
 set OTASK_PASSWORD=...
 set OTASK_BASE_URL=https://api.otask.ru
+set OTASK_MAX_RETRIES=3
 python -m otask_mcp
 ```
 
 ## Проверка перед запуском
 
 ```bash
-python scripts/smoke_otask.py
+python -c "from otask_mcp.server import main; print('OK')"
 ```
 
-Если обязательных переменных нет, smoke script завершится безопасной ошибкой без вывода секретов.
+Если установка прошла корректно, выведет `OK`.

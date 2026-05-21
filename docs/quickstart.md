@@ -34,6 +34,7 @@ Optional but recommended:
 
 - `OTASK_DEFAULT_WS_SLUG`
 - `OTASK_TIMEOUT`
+- `OTASK_MAX_RETRIES` (default: 3, max retries for 5xx/network errors)
 
 Keep this disabled unless you explicitly need the escape hatch:
 
@@ -47,24 +48,16 @@ source .env
 set +a
 ```
 
-## 4) Run safe smoke check
+## 4) Verify installation
 
 ```bash
-python scripts/smoke_otask.py
-```
-
-For live contract verification (classifies expected feature-gated 404 vs real failures):
-
-```bash
-python scripts/live_contract_smoke.py
+python -c "from otask_mcp.server import main; print('OK')"
 ```
 
 What this validates:
 
-- Required env vars are present
-- Config loads correctly
-- Client can call low-risk `GET /api/v1/teams`
-- Output does not print secret values
+- Package installed correctly
+- All imports resolve without errors
 
 ## 5) Start MCP server
 

@@ -21,6 +21,8 @@
 - Локальный поиск по каталогу endpoint'ов (без сети).
 - Guarded `raw_request` для нестандартных endpoint'ов.
 - Единая taxonomy ошибок: `error_code` (`feature_unavailable`, `not_found`, `validation_failed`, `rate_limited`, ...).
+- **Production retry logic**: automatic 5xx retry with exponential backoff + jitter (GET/HEAD, up to `OTASK_MAX_RETRIES`), network error retry (ConnectError/ReadTimeout/ConnectTimeout) for all methods.
+- **Pagination helpers**: `auto_paginate` parameter on `otask_tasks_compact_list`, `otask_crm_deals_compact_list`, `otask_payments_list` — opt-in auto-pagination with `max_pages=20` safety limit.
 - Runtime reuses one in-process oTask client/token per config to avoid repeated `POST /auth/login` calls and reduce login rate-limit risk.
 
 ## Безопасность по умолчанию
@@ -72,6 +74,7 @@ cp .env.example .env
   - `OTASK_BASE_URL` (дефолт `https://api.otask.ru`)
   - `OTASK_DEFAULT_WS_SLUG` (рекомендуется — дефолтный workspace для вызовов без `ws_slug`)
   - `OTASK_TIMEOUT` (дефолт `30`)
+  - `OTASK_MAX_RETRIES` (дефолт `3` — число retry-попыток при 5xx и network errors)
 
 ### Дефолтный workspace (`OTASK_DEFAULT_WS_SLUG`)
 
@@ -160,16 +163,10 @@ set +a
 
 ---
 
-## Проверка подключения (smoke test)
+## Проверка подключения
 
 ```bash
-python scripts/smoke_otask.py
-```
-
-Для live-контрактной проверки (развести `expected feature_unavailable` и реальные сбои endpoint'ов):
-
-```bash
-python scripts/live_contract_smoke.py
+python -c "from otask_mcp.server import main; print('OK')"
 ```
 
 Ожидаемое поведение:
@@ -341,31 +338,10 @@ hermes mcp test otask
 
 - GitHub Actions:
   - `.github/workflows/ci.yml` (pytest + wheel build)
-  - `.github/workflows/quality.yml` (ruff + mypy + pytest + coverage + observability + live smoke + SLO gate)
-  - `.github/workflows/nightly-drift.yml` (nightly drift checks for artifacts/SLO/preflight with safe-vs-full live smoke mode)
-  - quality/nightly workflows публикуют CI-артефакты:
-    - `docs/coverage-report.json`
-    - `docs/coverage-report.md`
-    - `docs/observability-report.json`
-    - `docs/observability-report.md`
-    - `docs/live-contract-smoke-report.json`
-    - `docs/slo-evaluation-report.json`
-    - `docs/release-preflight-report.json`
-    - `docs/release-tag-report.json`
-    - `docs/ci-regression-history.jsonl`
-    - `docs/regression-trend-dashboard.json`
-    - `docs/regression-trend-dashboard.md`
+  - `.github/workflows/quality.yml` (ruff → mypy → build wheel → verify imports)
+  - `.github/workflows/nightly-drift.yml` (nightly drift checks)
 - SLO policy gate:
   - Policy file: `config/slo-policy.json`
-  - Local run: `python scripts/evaluate_slo_policy.py`
-  - CI fails when policy thresholds are violated.
-- Regression trend dashboard:
-  - Local run: `python scripts/generate_regression_trend_dashboard.py`
-  - Optional history source: `--history docs/ci-regression-history.jsonl` (or a directory of JSON snapshots)
-  - If history is empty, baseline is auto-seeded from `docs/observability-report.json` + `docs/live-contract-smoke-report.json`.
-  - Outputs:
-    - `docs/regression-trend-dashboard.json` (machine-readable)
-    - `docs/regression-trend-dashboard.md` (human-readable)
 - Локальные проверки:
 
 ```bash

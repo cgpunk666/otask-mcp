@@ -32,6 +32,20 @@ Checklist:
 - Check outbound network access from host machine.
 - Retry with a larger timeout (`OTASK_TIMEOUT=60`).
 
+## Retry errors (5xx / network)
+
+The MCP client automatically retries transient server errors (HTTP 5xx) and network failures with exponential backoff and jitter.
+
+Behavior:
+- Up to **3 retries** by default (configurable via `OTASK_MAX_RETRIES`).
+- Retries apply only to `GET` requests; non-idempotent writes are **not** retried.
+- Exponential backoff with random jitter prevents thundering-herd spikes.
+
+If you see repeated failures after retries:
+- Check the oTask API status page or contact support.
+- Increase `OTASK_MAX_RETRIES` if you experience frequent transient issues.
+- Review logs for the specific status codes triggering retries.
+
 ## Kanban endpoints return 404 but auth works
 
 Cause:
@@ -39,9 +53,8 @@ Cause:
 - In `v0.6.2+` these are normalized with `error_code: feature_unavailable` for `/kanbans*` routes.
 
 How to verify:
-- Run `python scripts/live_contract_smoke.py`.
-- Treat `expected_feature_unavailable` as expected behavior, not MCP regression.
-- Treat plain `failed` as real contract/transport issue and investigate.
+- Treat `feature_unavailable` responses as expected behavior, not an MCP regression.
+- Treat plain `failed` as a real contract/transport issue and investigate.
 
 ## Raw request tool not working
 
@@ -53,21 +66,11 @@ Fix:
 - Enable only when you intentionally need an uncovered endpoint.
 - Even enabled, only relative `/api/v1/` paths and allowed methods are accepted.
 
-## Smoke script exits with code 2
-
-Cause:
-- Required credentials not configured.
-
-Fix:
-- Set `OTASK_USER` and `OTASK_PASSWORD`.
-- Re-run `python scripts/smoke_otask.py`.
-
 ## Secret leakage concerns
 
 Current protections:
 - Config secrets are hidden in dataclass repr.
 - Error payload redacts token/password-like fields.
-- Smoke script reports env var names only.
 
 Operational best practices:
 - Never commit `.env`.

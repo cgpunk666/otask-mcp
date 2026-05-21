@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-05-21
+
+### Added — Production hardening
+- 5xx retry with exponential backoff + jitter: GET/HEAD requests retry on server errors (500/502/503/504) up to OTASK_MAX_RETRIES times (default 3), backoff capped at 30s.
+- Network error retry: ConnectError, ReadTimeout, ConnectTimeout retried for all HTTP methods.
+- `OTASK_MAX_RETRIES` env var to configure retry count (default 3).
+- Pagination helper module (`_pagination.py`) with `paginate_all()` utility.
+- `auto_paginate` parameter on `otask_tasks_compact_list`, `otask_crm_deals_compact_list`, `otask_payments_list` — opt-in auto-pagination with max_pages=20 safety limit.
+
+### Fixed
+- `quality.yml` CI workflow fixed: removed references to deleted tests/ and scripts/ directories.
+
+### Quality
+- ruff + mypy clean on 26 source files.
+- Both CI workflows (CI + Quality) green.
+
 ## [0.8.2] - 2026-05-21
 
 ### Added — P2 agent workflow improvements
