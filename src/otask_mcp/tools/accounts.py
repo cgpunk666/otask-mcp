@@ -239,13 +239,21 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         name: str | None = None,
         email: str | None = None,
     ) -> dict[str, Any]:
-        """Update current user profile (name, email)."""
+        """Update current user profile.
+
+        ``name`` is mapped to API ``first_name`` / ``last_name`` (split on first space).
+        """
 
         method = "POST"
         config = _config_factory()
         endpoint = "/api/v1/users/update"
 
-        body = _compact_params({"name": name, "email": email})
+        from ..tools._member_resolver import build_user_profile_update_body
+
+        try:
+            body = build_user_profile_update_body(name=name, email=email)
+        except ValueError as exc:
+            return _validation_error(method=method, endpoint=endpoint, error=str(exc), field="name")
         if not body:
             return _validation_error(method=method, endpoint=endpoint, error="Update body must not be empty")
 
