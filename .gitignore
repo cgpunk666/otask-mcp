@@ -8,7 +8,6 @@ __pycache__/
 
 # Internal / development-only
 think/
-tests/
 config/slo-policy.json
 
 # CI-generated reports
