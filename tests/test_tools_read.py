@@ -287,6 +287,64 @@ def test_project_board_tasks_list_can_return_compact_filtered_items(fake_setup: 
     assert result["filters"] == {"performer": 10977, "strict_performer": True}
 
 
+def test_board_snapshot_baseline_returns_bounded_items(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "data": {
+            "tasks": [
+                {"id": 3, "slug": "c", "name": "Task C", "column_name": "Review"},
+                {"id": 1, "slug": "a", "name": "Task A", "column_name": "Backlog"},
+                {"id": 2, "slug": "b", "name": "Task B", "column_name": "Backlog"},
+            ]
+        }
+    }
+
+    result = server.otask_board_snapshot("proj-1", "kanban", group_by_column=False, max_items=2)
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards/kanban"
+    assert result["data"]["count"] == 2
+    assert result["data"]["total_before_limit"] == 3
+    assert result["data"]["truncated"] is True
+    assert [item["slug"] for item in result["data"]["items"]] == ["a", "b"]
+
+
+def test_board_snapshot_groups_items_by_column(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "data": {
+            "tasks": [
+                {"id": 1, "slug": "a", "name": "Task A", "column_name": "Backlog"},
+                {"id": 2, "slug": "b", "name": "Task B", "column_name": "Review"},
+                {"id": 3, "slug": "c", "name": "Task C", "column_name": "Backlog"},
+            ]
+        }
+    }
+
+    result = server.otask_board_snapshot("proj-1", "kanban")
+
+    assert result["ok"] is True
+    assert [bucket["column_key"] for bucket in result["data"]["columns"]] == ["name:Backlog", "name:Review"]
+    assert [bucket["count"] for bucket in result["data"]["columns"]] == [2, 1]
+    assert [[item["slug"] for item in bucket["items"]] for bucket in result["data"]["columns"]] == [["a", "c"], ["b"]]
+
+
+def test_board_snapshot_strict_performer_filters_items(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "data": {
+            "tasks": [
+                {"id": 1, "slug": "a", "name": "Mine", "performers": [{"id": 10977, "full_name": "Andrey"}]},
+                {"id": 2, "slug": "b", "name": "Other", "performers": [{"id": 55, "full_name": "Other"}]},
+            ]
+        }
+    }
+
+    result = server.otask_board_snapshot("proj-1", "kanban", performer=10977, strict_performer=True, group_by_column=False)
+
+    assert result["ok"] is True
+    assert result["data"]["count"] == 1
+    assert [item["slug"] for item in result["data"]["items"]] == ["a"]
+    assert result["data"]["filters"] == {"performer": 10977, "strict_performer": True, "group_by_column": False}
+
+
 def test_tasks_list_uses_expected_filters(fake_setup: dict[str, Any]) -> None:
     result = server.otask_tasks_list(
         project="proj-1",
@@ -410,6 +468,111 @@ def test_tasks_compact_list_strict_performer_filters_out_non_assignee(fake_setup
     assert [x["slug"] for x in result["data"]["items"]] == ["a"]
 
 
+def test_tasks_for_member_resolves_string_performer_and_returns_compact_items(monkeypatch: pytest.MonkeyPatch) -> None:
+    server._reset_shared_client()
+    responses = [
+        {"data": {"members": [{"id": 10117, "name": "Alice", "email": "alice@example.com", "slug": "alice"}]}},
+        {
+            "data": {
+                "tasks": [
+                    {
+                        "id": 7,
+                        "slug": "task-7",
+                        "name": "Call",
+                        "performers": [{"id": 10117, "full_name": "Alice"}],
+                        "project": {"id": 3, "name": "Argument"},
+                        "column": {"id": 2, "name": "In progress"},
+                    }
+                ],
+                "meta": {"total": 1},
+            }
+        },
+    ]
+
+    class SequenceClient:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            self.calls: list[dict[str, Any]] = []
+
+        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+            self.calls.append({"method": method, "path": path, "params": params, **kwargs})
+            return responses[len(self.calls) - 1]
+
+        def close(self) -> None:
+            return None
+
+    created: list[SequenceClient] = []
+
+    def client_factory(config: OtaskConfig | None = None) -> SequenceClient:
+        client = SequenceClient(config)
+        created.append(client)
+        return client
+
+    monkeypatch.setattr(server, "OtaskClient", SequenceClient)
+    monkeypatch.setattr(server, "_DEFAULT_CLIENT_FACTORY", client_factory)
+    monkeypatch.setattr(server, "_client_factory", client_factory)
+    monkeypatch.setenv("OTASK_DEFAULT_WS_SLUG", "main")
+
+    tasks_for_member = getattr(server, "otask_tasks_for_member")
+    result = tasks_for_member(performer="alice@example.com", open_only=True, max_items=5)
+
+    assert result["ok"] is True
+    assert result["filters"]["performer"] == 10117
+    assert result["member_resolution"]["email"] == "alice@example.com"
+    assert result["data"]["count"] == 1
+    assert result["data"]["aggregates"] == {"by_project": {"Argument": 1}, "by_column": {"In progress": 1}}
+    assert created[0].calls[0]["path"] == "/api/v1/ws/main/members"
+    assert created[0].calls[1]["path"] == "/api/v1/ws/main/tasks"
+    assert created[0].calls[1]["params"]["status_id"] == "active"
+    server._reset_shared_client()
+
+
+def test_tasks_for_member_strict_performer_filters_tasks(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "data": {
+            "tasks": [
+                {"id": 1, "slug": "a", "name": "Mine", "performers": [{"id": 10977, "full_name": "Andrey"}]},
+                {"id": 2, "slug": "b", "name": "Not mine", "performers": [{"id": 101, "full_name": "Other"}]},
+            ]
+        }
+    }
+
+    tasks_for_member = getattr(server, "otask_tasks_for_member")
+    result = tasks_for_member(performer=10977)
+
+    assert result["ok"] is True
+    assert result["data"]["count"] == 1
+    assert [x["slug"] for x in result["data"]["items"]] == ["a"]
+
+
+def test_tasks_for_member_prefers_project_board_scoping(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "data": {
+            "tasks": [
+                {"id": 5, "slug": "board-task", "name": "Board task", "performers": [{"id": 42, "full_name": "M"}]}
+            ]
+        }
+    }
+
+    tasks_for_member = getattr(server, "otask_tasks_for_member")
+    result = tasks_for_member(performer=42, project="proj-1", board="kanban", include_subtasks=True, open_only=True)
+
+    assert result["ok"] is True
+    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards/kanban"
+    assert last_request(fake_setup)["params"] == {"performer": 42, "separate_subtasks": True, "status_id": "active"}
+
+
+def test_tasks_for_member_validates_and_caps_max_items(fake_setup: dict[str, Any]) -> None:
+    tasks_for_member = getattr(server, "otask_tasks_for_member")
+    bad = tasks_for_member(performer=1, max_items=0)
+    assert bad["ok"] is False
+    assert bad["field"] == "max_items"
+
+    fake_setup["response"] = {"data": {"tasks": []}}
+    capped = tasks_for_member(performer=1, max_items=999)
+    assert capped["ok"] is True
+    assert capped["filters"]["max_items"] == 500
+
+
 def test_tasks_compact_list_auto_paginates_with_max_pages(monkeypatch: pytest.MonkeyPatch) -> None:
     pages = {
         1: {"data": {"tasks": [{"id": 1, "slug": "p1"}, {"id": 2, "slug": "p1-2"}]}},
@@ -424,6 +587,9 @@ def test_tasks_compact_list_auto_paginates_with_max_pages(monkeypatch: pytest.Mo
             self.calls.append({"method": method, "path": path, "params": params, "json": json})
             page = int((params or {}).get("page", 1))
             return pages.get(page, {"data": {"tasks": []}})
+
+        def close(self) -> None:
+            return None
 
     monkeypatch.setattr(server, "OtaskClient", PagingClient)
     monkeypatch.setenv("OTASK_DEFAULT_WS_SLUG", "main")
@@ -666,6 +832,111 @@ def test_task_get_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
     assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/custom/tasks/task-1", "params": None}
 
 
+def test_task_tree_depth_limit_and_counters(monkeypatch: pytest.MonkeyPatch) -> None:
+    server._shared_client = None
+    server._shared_client_key = None
+
+    class TreeClient:
+        def __init__(self, config: OtaskConfig | None = None) -> None:
+            self.requests: list[dict[str, Any]] = []
+
+        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+            self.requests.append({"method": method, "path": path, "params": params, **kwargs})
+            if method == "GET" and path.endswith("/tasks/root"):
+                return {"id": 1, "slug": "root", "name": "Root", "status": {"name": "In progress"}}
+            if method == "POST" and path.endswith("/tasks/list/get-children"):
+                slug = (kwargs.get("json") or {}).get("task_slug")
+                if slug == "root":
+                    return {
+                        "data": {
+                            "tasks": [
+                                {"id": 2, "slug": "child-open", "name": "Child open", "status": {"name": "In progress"}},
+                                {"id": 3, "slug": "child-done", "name": "Child done", "status": {"name": "Done"}},
+                            ]
+                        }
+                    }
+                if slug == "child-open":
+                    return {"data": {"tasks": [{"id": 4, "slug": "grandchild", "name": "Grandchild", "status": {"name": "Done"}}]}}
+            return {"data": {"tasks": []}}
+
+    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="main")
+    client = TreeClient(config)
+
+    monkeypatch.setattr(server, "_config_factory", lambda: config)
+    monkeypatch.setattr(server, "_client_factory", lambda _cfg=None: client)
+
+    result = server.otask_task_tree(task_slug="root", depth=2)
+
+    assert result["ok"] is True
+    assert result["data"]["counters"] == {"total": 3, "open": 2, "done": 1}
+    assert [child["slug"] for child in result["data"]["root"]["children"]] == ["child-done", "child-open"]
+    assert not any((req.get("json") or {}).get("task_slug") == "child-open" for req in client.requests)
+    server._shared_client = None
+    server._shared_client_key = None
+
+
+def test_task_tree_include_done_false_filters_done_nodes(monkeypatch: pytest.MonkeyPatch) -> None:
+    server._shared_client = None
+    server._shared_client_key = None
+
+    class TreeClient:
+        def __init__(self, config: OtaskConfig | None = None) -> None:
+            self.requests: list[dict[str, Any]] = []
+
+        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+            self.requests.append({"method": method, "path": path, "params": params, **kwargs})
+            if method == "GET" and path.endswith("/tasks/root"):
+                return {"id": 1, "slug": "root", "name": "Root", "status": {"name": "In progress"}}
+            if method == "POST" and path.endswith("/tasks/list/get-children"):
+                slug = (kwargs.get("json") or {}).get("task_slug")
+                if slug == "root":
+                    return {
+                        "data": {
+                            "tasks": [
+                                {"id": 2, "slug": "child-open", "name": "Child open", "status": {"name": "In progress"}},
+                                {"id": 3, "slug": "child-done", "name": "Child done", "status": {"name": "Done"}},
+                            ]
+                        }
+                    }
+                if slug == "child-open":
+                    return {
+                        "data": {
+                            "tasks": [
+                                {"id": 4, "slug": "grand-open", "name": "Grand open", "status": {"name": "Todo"}},
+                                {"id": 5, "slug": "grand-done", "name": "Grand done", "status": {"name": "Completed"}},
+                            ]
+                        }
+                    }
+            return {"data": {"tasks": []}}
+
+    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="main")
+    client = TreeClient(config)
+
+    monkeypatch.setattr(server, "_config_factory", lambda: config)
+    monkeypatch.setattr(server, "_client_factory", lambda _cfg=None: client)
+
+    result = server.otask_task_tree(task_slug="root", depth=3, include_done=False)
+
+    assert result["ok"] is True
+    assert [child["slug"] for child in result["data"]["root"]["children"]] == ["child-open"]
+    assert [child["slug"] for child in result["data"]["root"]["children"][0]["children"]] == ["grand-open"]
+    assert result["data"]["counters"] == {"total": 3, "open": 3, "done": 0}
+    server._shared_client = None
+    server._shared_client_key = None
+
+
+def test_task_tree_validates_depth(fake_setup: dict[str, Any]) -> None:
+    low = server.otask_task_tree(task_slug="root", depth=0)
+    high = server.otask_task_tree(task_slug="root", depth=7)
+
+    assert low["ok"] is False
+    assert low["error"] == "depth must be >= 1"
+    assert low["field"] == "depth"
+    assert high["ok"] is False
+    assert high["error"] == "depth must be <= 6"
+    assert high["field"] == "depth"
+
+
 def test_global_search_requires_query_param_and_workspace(fake_setup: dict[str, Any]) -> None:
     result = server.otask_global_search("needle")
 
@@ -685,6 +956,7 @@ def test_global_search_requires_query_param_and_workspace(fake_setup: dict[str, 
         (server.otask_project_boards_list, {"project_slug": "proj-1"}),
         (server.otask_project_boards_compact_list, {"project_slug": "proj-1"}),
         (server.otask_project_board_tasks_list, {"project_slug": "proj-1", "board_slug": "kanban"}),
+        (server.otask_board_snapshot, {"project": "proj-1", "board": "kanban"}),
         (server.otask_tasks_list, {}),
         (server.otask_tasks_compact_list, {}),
         (server.otask_task_get, {"task_slug": "task-1"}),
