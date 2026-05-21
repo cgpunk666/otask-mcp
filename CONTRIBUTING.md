@@ -32,3 +32,23 @@ python -m pip wheel . --no-deps
 - Ruff — основной линтер.
 - Mypy — базовая типовая проверка `src/otask_mcp`.
 - Не добавляй секреты в код, тесты, docs, логи.
+
+## Adding tools
+
+### Individual tools
+
+Individual tools регистрируются в доменных модулях `src/otask_mcp/tools/*.py` (tasks, crm, projects, clients, members, finance, storage, articles, misc).
+
+### Consolidated tools (action-based pattern)
+
+Consolidated tools используют один инструмент с параметром `action` для диспетчеризации CRUD-операций. Реестрация в модулях `consolidated_*.py`:
+
+- `consolidated_simple.py` — `otask_article`, `otask_storage`, `otask_tag`
+- `consolidated_finance_members.py` — `otask_payment`, `otask_member`
+- `consolidated_crm.py` — `otask_crm_company`, `otask_crm_contact`, `otask_crm_deal`, `otask_crm_funnel`
+
+При добавлении нового consolidated tool:
+1. Добавь функцию-обработчик в соответствующий `consolidated_*.py`.
+2. Перечисли поддерживаемые actions в docstring.
+3. Добавь тесты для каждого action.
+4. Обнови `docs/tool-inventory.md`.

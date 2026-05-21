@@ -66,6 +66,62 @@ Fix:
 - Enable only when you intentionally need an uncovered endpoint.
 - Even enabled, only relative `/api/v1/` paths and allowed methods are accepted.
 
+## Profile not applying / wrong tool count
+
+Symptom:
+- Expected fewer tools but server exposes the full set (169).
+- `OTASK_TOOL_PROFILE` seems ignored.
+
+Cause:
+- Profile env var not set in the **MCP host config** (Claude Desktop, Cursor, etc.).
+- Typo in profile name.
+
+Fix:
+- Verify the env var is set in the MCP host configuration, not just the terminal.
+- Valid values: `full`, `consolidated`, `tasks-only`, `crm-only`, `projects-only`, `ops`.
+- Restart the MCP host after config changes.
+- Check server startup log for `Unknown OTASK_TOOL_PROFILE` error.
+
+## Domain not recognized (`OTASK_TOOL_DOMAINS`)
+
+Symptom:
+- `OTASK_TOOL_DOMAINS=tasks,crm` has no effect or logs warnings.
+
+Cause:
+- Domain name doesn't match a known bucket.
+
+Fix:
+- Valid domain names: `tasks`, `crm`, `projects`, `clients`, `members`, `finance`, `storage`, `articles`, `accounts`, `misc`, `system`.
+- Unknown domains are logged as warnings but do not crash the server.
+- Domain filtering is applied on top of profile selection (intersection).
+
+## Consolidated tool action not found
+
+Symptom:
+- `OTASK_TOOL_PROFILE=consolidated` is set, but calling an action like `list` or `create` on a consolidated tool returns an error.
+
+Cause:
+- Invalid `action` parameter value passed to a consolidated tool.
+- Calling a tool name that was excluded by the consolidated profile.
+
+Fix:
+- Check the consolidated tool's schema for valid `action` values (e.g. `list`, `get`, `create`, `update`, `delete`).
+- If you need the original individual tool, switch to `OTASK_TOOL_PROFILE=full`.
+- Use `otask_auth_status` to verify which profile is active.
+
+## Token budget exceeded (MCP client context window)
+
+Symptom:
+- MCP client (Claude, GPT, etc.) fails with context/token limit errors.
+- Tool list too large for the model's context window.
+
+Fix:
+- Switch to `OTASK_TOOL_PROFILE=consolidated` (115 tools, 32% reduction).
+- Enable short descriptions: `OTASK_SHORT_DESCRIPTIONS=1`.
+- Use a narrower profile: `tasks-only`, `crm-only`, `projects-only`, `ops`.
+- Combine with domain filtering: `OTASK_TOOL_DOMAINS=tasks,crm`.
+- Use `OTASK_TOOL_EXCLUDE` to remove unused tools.
+
 ## Secret leakage concerns
 
 Current protections:

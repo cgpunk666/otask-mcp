@@ -13,6 +13,9 @@ All examples keep `OTASK_ENABLE_RAW_REQUEST` disabled by default.
 - `OTASK_TIMEOUT` (optional, default `30`)
 - `OTASK_MAX_RETRIES` (optional, default `3` — max retry attempts for 5xx/network errors)
 - `OTASK_ENABLE_RAW_REQUEST` (optional, default `0`)
+- `OTASK_TOOL_PROFILE` (optional, default `full`; values: `full`, `consolidated`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`)
+- `OTASK_TOOL_INCLUDE` (optional, CSV list of tool names to force-include)
+- `OTASK_TOOL_EXCLUDE` (optional, CSV list of tool names to remove)
 - `OTASK_TOOL_DOMAINS` (optional, CSV of domains: tasks,crm,finance,projects,members,storage,articles,clients)
 - `OTASK_SHORT_DESCRIPTIONS` (optional, `1` to truncate descriptions to first sentence)
 
@@ -180,3 +183,85 @@ If your OpenClaw build uses a different key name (`servers` vs `mcpServers`), ke
 2. `otask_auth_status` returns `ok: true`.
 3. `otask_teams_list` returns data.
 4. `otask_raw_request` returns disabled error (expected default).
+
+---
+
+## Profile & Optimization Examples
+
+### Consolidated profile (115 tools, action-based CRUD)
+
+```json
+{
+  "mcpServers": {
+    "otask": {
+      "command": "python",
+      "args": ["-m", "otask_mcp"],
+      "env": {
+        "OTASK_USER": "${OTASK_USER}",
+        "OTASK_PASSWORD": "${OTASK_PASSWORD}",
+        "OTASK_DEFAULT_WS_SLUG": "${OTASK_DEFAULT_WS_SLUG}",
+        "OTASK_TOOL_PROFILE": "consolidated"
+      }
+    }
+  }
+}
+```
+
+### Domain loading (only tasks + CRM)
+
+```json
+{
+  "mcpServers": {
+    "otask": {
+      "command": "python",
+      "args": ["-m", "otask_mcp"],
+      "env": {
+        "OTASK_USER": "${OTASK_USER}",
+        "OTASK_PASSWORD": "${OTASK_PASSWORD}",
+        "OTASK_DEFAULT_WS_SLUG": "${OTASK_DEFAULT_WS_SLUG}",
+        "OTASK_TOOL_DOMAINS": "tasks,crm"
+      }
+    }
+  }
+}
+```
+
+### Short descriptions
+
+```json
+{
+  "mcpServers": {
+    "otask": {
+      "command": "python",
+      "args": ["-m", "otask_mcp"],
+      "env": {
+        "OTASK_USER": "${OTASK_USER}",
+        "OTASK_PASSWORD": "${OTASK_PASSWORD}",
+        "OTASK_DEFAULT_WS_SLUG": "${OTASK_DEFAULT_WS_SLUG}",
+        "OTASK_SHORT_DESCRIPTIONS": "1"
+      }
+    }
+  }
+}
+```
+
+### Maximum token savings (~60%)
+
+```json
+{
+  "mcpServers": {
+    "otask": {
+      "command": "python",
+      "args": ["-m", "otask_mcp"],
+      "env": {
+        "OTASK_USER": "${OTASK_USER}",
+        "OTASK_PASSWORD": "${OTASK_PASSWORD}",
+        "OTASK_DEFAULT_WS_SLUG": "${OTASK_DEFAULT_WS_SLUG}",
+        "OTASK_TOOL_PROFILE": "consolidated",
+        "OTASK_TOOL_DOMAINS": "tasks,crm",
+        "OTASK_SHORT_DESCRIPTIONS": "1"
+      }
+    }
+  }
+}
+```
