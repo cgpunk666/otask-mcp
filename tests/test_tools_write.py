@@ -273,6 +273,34 @@ def test_task_create_signature_does_not_accept_files(fake_setup: dict[str, Any])
     assert fake_setup["clients"] == []
 
 
+def test_task_create_with_performers(fake_setup: dict[str, Any]) -> None:
+    """task_create includes performers in the API body when provided."""
+    fake_setup["response"] = {"ok": True, "id": 55, "slug": "task-perf-55"}
+    result = server.otask_task_create(name="Assigned task", performers=[10, 20])
+
+    assert result["ok"] is True
+    json_body = last_request(fake_setup)["json"]
+    assert json_body["performers"] == [10, 20]
+
+
+def test_task_create_without_performers(fake_setup: dict[str, Any]) -> None:
+    """task_create omits performers from the body when not provided."""
+    result = server.otask_task_create(name="Unassigned task")
+
+    assert result["ok"] is True
+    json_body = last_request(fake_setup)["json"]
+    assert "performers" not in json_body
+
+
+def test_task_create_with_empty_performers(fake_setup: dict[str, Any]) -> None:
+    """task_create omits performers from the body when given an empty list."""
+    result = server.otask_task_create(name="Empty performers", performers=[])
+
+    assert result["ok"] is True
+    json_body = last_request(fake_setup)["json"]
+    assert "performers" not in json_body
+
+
 # ---------------------------------------------------------------------------
 # task_update tests
 # ---------------------------------------------------------------------------
@@ -1287,11 +1315,11 @@ def test_article_create_posts_required_and_optional_fields(fake_setup: dict[str,
         "method": "POST",
         "path": "/api/v1/ws/main/articles",
         "params": None,
-        "json": {
-            "name": "Getting Started",
-            "content": "# Welcome\nThis is a guide.",
-            "parent_id": 5,
-        },
+            "json": {
+                "title": "Getting Started",
+                "content": "# Welcome\nThis is a guide.",
+                "parent_id": 5,
+            },
     }
 
 
@@ -1300,7 +1328,7 @@ def test_article_create_with_only_name(fake_setup: dict[str, Any]) -> None:
 
     assert result["ok"] is True
     json_body = last_request(fake_setup)["json"]
-    assert json_body == {"name": "Simple Article"}
+    assert json_body == {"title": "Simple Article"}
 
 
 @pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
@@ -1329,7 +1357,7 @@ def test_article_update_posts_body_omitting_none(fake_setup: dict[str, Any]) -> 
         "method": "POST",
         "path": "/api/v1/ws/main/articles/art-42/update",
         "params": None,
-        "json": {"name": "Updated Title", "content": "New content here"},
+        "json": {"title": "Updated Title", "content": "New content here"},
     }
 
 
@@ -2422,7 +2450,7 @@ def test_task_set_parent_uses_expected_endpoint(fake_setup: dict[str, Any]) -> N
     req = last_request(fake_setup)
     assert req["method"] == "POST"
     assert req["path"] == "/api/v1/ws/main/tasks/sub-1/parent"
-    assert req["json"] == {"parent_slug": "parent-1"}
+    assert req["json"] == {"parent_id": 1}
 
 
 def test_task_set_parent_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:

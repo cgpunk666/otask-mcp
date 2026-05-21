@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 _No unreleased changes yet._
 
+## [0.8.0] - 2026-05-21
+
+### Fixed — P0 agent blockers
+- `otask_task_set_parent`: now accepts `parent_slug` OR `parent_id`; resolves slug to numeric id automatically via GET. Previously sent `parent_slug` which API rejected as 404.
+- `otask_article_create` and `otask_article_update`: parameter `name` now maps to API field `title`. Articles no longer created with empty titles.
+
+### Added — P0 agent blockers
+- `otask_task_patch`: new typed merge-update tool. Accepts explicit parameters (`name`, `description`, `priority_id`, `performers`, `end_at`, `board_column_id`) with auto-merge mode (`merge=True` default) that reads current task, merges changed fields, and sends complete body — preventing accidental resets. Returns `_meta` with `changed_fields` and `previous_values`.
+- `reference_data` section in `otask_workspace_overview`: includes `task_priorities` (1–4), `project_priorities` (100/200/300), and `payment_types` (100/200) — eliminates 10+ discovery steps per session.
+- `performers` parameter in `otask_task_create`: array of user_id integers, documented with priority_id enum in description.
+
+### Added — P1 friction reduction
+- Structured error hints in `_normalize_error`: 403 → hint about role + `otask_workspace_overview` alternative; 404 with workspace → hint about UUID slug; 422 → hint about `otask_task_patch` with merge mode.
+
+### Changed
+- Refactored member resolution into `tools/_member_resolver.py`: 4 duplicated helpers + `resolve_member()` centralized, `-199` lines of duplication (from v0.7.1 post-release).
+
+### Quality
+- 522 tests passing (+26 from v0.7.0).
+- `ruff check`, `mypy` clean on 25 source files.
+- New test file `tests/test_error_hints.py` (10 tests for structured errors).
+
 ## [0.7.0] - 2026-05-21
 
 ### Added — Wave 1: Agent-first contract hardening
