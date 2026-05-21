@@ -1,5 +1,29 @@
 # server.py Modularization Implementation Plan
 
+## Status (May 2026)
+
+✅ **Completed** (non-breaking modular split finished).
+
+- `src/otask_mcp/server.py` reduced from ~5k LOC monolith to orchestration-focused layer (~662 LOC).
+- Tool behavior preserved (names/signatures/envelopes): inventory remains **149** tools.
+- Domain modules now live under `src/otask_mcp/tools/`:
+  - `tasks.py` (50)
+  - `crm.py` (18)
+  - `projects.py` (35)
+  - `clients.py` (4)
+  - `members.py` (11)
+  - `finance.py` (8)
+  - `storage.py` (6)
+  - `articles.py` (5)
+  - `accounts.py` (7)
+  - `misc.py` (5)
+
+Quality gates on completion:
+- `pytest -q` ✅
+- `ruff check src/` ✅
+- `mypy src/ --ignore-missing-imports` ✅
+- `python scripts/generate_tool_inventory.py` → `Total tools: 149` ✅
+
 ## Goal
 Split `src/otask_mcp/server.py` (149 tools, ~5k lines) into domain modules **without runtime behavior changes**.
 
