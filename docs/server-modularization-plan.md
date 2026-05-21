@@ -17,7 +17,7 @@
   - `articles.py` (5)
   - `accounts.py` (8)
   - `misc.py` (6)
-- Consolidated modules (v0.10.0):
+- Consolidated modules (v1.0.0):
   - `consolidated_crm.py` (4 tools — replaces 18 individual CRM tools)
   - `consolidated_finance_members.py` (2 tools — replaces 21 finance + member tools)
   - `consolidated_simple.py` (3 tools — replaces 15 article + storage + tag tools)
@@ -33,7 +33,7 @@ Quality gates on completion:
 
 ## Goal (achieved)
 
-Split `src/otask_mcp/server.py` into domain modules **without runtime behavior changes**. In v0.10.0, additionally consolidate 54 fine-grained tools into 9 action-based tools behind the `consolidated` profile.
+Split `src/otask_mcp/server.py` into domain modules **without runtime behavior changes**. In v1.0.0, additionally consolidate 54 fine-grained tools into 9 action-based tools behind the `consolidated` profile.
 
 ## Profile system
 

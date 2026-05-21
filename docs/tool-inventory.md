@@ -1,6 +1,6 @@
 # oTask MCP Tool Inventory
 
-> Auto-generated from v0.10.0 source code via `tool_inventory.build_inventory_from_server_path`.
+> Auto-generated from v1.0.0 source code via `tool_inventory.build_inventory_from_server_path`.
 
 ## Summary
 

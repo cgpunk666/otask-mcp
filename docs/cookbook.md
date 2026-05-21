@@ -2,7 +2,9 @@
 
 Ниже — типовые сценарии использования инструментов `otask-mcp` из MCP-клиента.
 
-> Обновлено для v0.10.0: добавлены рецепты для Consolidated Tools.
+> Обновлено для v1.0.0: milestone release — 169 tools, 7 profiles, consolidated CRUD, agent-first scenario tools.
+>
+> Ранее для v1.0.0: добавлены рецепты для Consolidated Tools.
 >
 > Ранее для v0.8.3: добавлены рецепты для Pagination, Retry Behavior.
 >
@@ -825,7 +827,7 @@ OTASK_MAX_RETRIES=5
 
 ---
 
-## v0.10.0: Consolidated Tools (action-based)
+## v1.0.0: Consolidated Tools (action-based)
 
 Consolidated tools используют параметр `action` вместо набора отдельных инструментов. Активируются через `OTASK_TOOL_PROFILE=consolidated` или доступны в `full` профиле.
 

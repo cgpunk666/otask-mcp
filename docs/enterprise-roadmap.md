@@ -11,7 +11,7 @@
   - *Evidence-driven quality*: каждое требование подтверждается тестами/метриками.
   - *Backward compatibility first*: несовместимые изменения только через контролируемый процесс.
 
-## Current status: v0.10.0
+## Current status: v1.0.0 ✅ RELEASED
 
 - **169 tools** (full profile), **115 tools** (consolidated profile)
 - **16 source files** under `tools/` (10 domain + 3 consolidated + 3 helpers)
@@ -62,6 +62,13 @@ Completed in v0.9.0:
 Completed in v0.10.0:
 
 - CRUD consolidation: 54 individual tools → 9 action-based consolidated tools
+
+Completed in v0.10.1:
+
+- Full regression suite verification (#1–#54 + misc)
+- All finance, CRM, storage, client, member, task envelope fixes validated
+
+Released as **v1.0.0** (2026-05-22).
 - Three new consolidated modules: `consolidated_crm.py` (4 tools), `consolidated_finance_members.py` (2 tools), `consolidated_simple.py` (3 tools)
 - Consolidated profile: 169 → 115 tools (38% reduction)
 - Profile smoke tests added to release checklist

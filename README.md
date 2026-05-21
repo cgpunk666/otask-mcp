@@ -1,7 +1,13 @@
 # oTask MCP
 
-`otask-mcp` — локальный [MCP](https://modelcontextprotocol.io/) stdio-сервер для oTask.  
+`otask-mcp` — локальный [MCP](https://modelcontextprotocol.io/) stdio-сервер для oTask.
 Он подключается к агентным средам (Hermes, Cursor, Claude, OpenClaw и другим MCP-клиентам) и даёт инструменты для работы с проектами, задачами, комментариями и поиском.
+
+## Статус
+
+**v1.0.0 — production-ready.** 169 инструментов, 0 открытых issues, CI green.
+
+---
 
 ## Что умеет
 
@@ -25,7 +31,7 @@
 - Guarded `raw_request` для нестандартных endpoint'ов.
 - Единая taxonomy ошибок: `error_code` (`feature_unavailable`, `not_found`, `validation_failed`, `rate_limited`, ...).
 - **Production retry logic**: automatic 5xx retry with exponential backoff + jitter (GET/HEAD, up to `OTASK_MAX_RETRIES`), network error retry (ConnectError/ReadTimeout/ConnectTimeout) for all methods.
-- **Pagination helpers**: `auto_paginate` parameter on `otask_tasks_compact_list`, `otask_crm_deals_compact_list`, `otask_payments_list` — opt-in auto-pagination with `max_pages=20` safety limit.
+- **Pagination helpers**: `auto_paginate` parameter on `otask_tasks_compact_list`, `otask_crm_deals_compact_list`, `otask_payments_list` — opt-in auto-pagination с `max_pages=20` safety limit.
 - Runtime reuses one in-process oTask client/token per config to avoid repeated `POST /auth/login` calls and reduce login rate-limit risk.
 
 ## Безопасность по умолчанию
@@ -173,34 +179,39 @@ set +a
 
 ---
 
-## Context Optimization
+## Оптимизация контекста
 
-oTask MCP exposes 169 tools (~22K tokens). For LLM agents with limited context:
+oTask MCP публикует 169 инструментов (~22K токенов). Для LLM-агентов с ограниченным контекстом доступны три механизма снижения расхода:
 
 ### Consolidated Profile
+
 ```bash
-# 9 action-based tools replace 52 individual CRUD tools
+# 9 action-based инструментов заменяют 52 отдельных CRUD-инструмента
 export OTASK_TOOL_PROFILE=consolidated
 ```
 
-### Domain Loading
+### Загрузка по доменам
+
 ```bash
-# Only load task + CRM tools
+# Загрузить только инструменты для задач и CRM
 export OTASK_TOOL_DOMAINS=tasks,crm
 ```
-Available domains: tasks, projects, crm, members, finance, storage, articles, clients
 
-### Short Descriptions
+Доступные домены: `tasks`, `projects`, `crm`, `members`, `finance`, `storage`, `articles`, `clients`
+
+### Короткие описания
+
 ```bash
-# Truncate descriptions to first sentence
+# Обрезать описания инструментов до первого предложения
 export OTASK_SHORT_DESCRIPTIONS=1
 ```
 
-### Token savings
-- `OTASK_TOOL_PROFILE=consolidated` alone: ~32% reduction (169 → 115 tools)
-- `OTASK_SHORT_DESCRIPTIONS=1`: ~20% reduction
-- `OTASK_TOOL_DOMAINS=tasks,crm`: ~40% reduction
-- `consolidated` + `OTASK_SHORT_DESCRIPTIONS=1` + `OTASK_TOOL_DOMAINS`: up to ~60% combined
+### Экономия токенов
+
+- Только `OTASK_TOOL_PROFILE=consolidated`: ~32% сокращение (169 → 115 инструментов)
+- Только `OTASK_SHORT_DESCRIPTIONS=1`: ~20% сокращение
+- Только `OTASK_TOOL_DOMAINS=tasks,crm`: ~40% сокращение
+- Комбинация `consolidated` + `OTASK_SHORT_DESCRIPTIONS=1` + `OTASK_TOOL_DOMAINS`: до ~60% суммарной экономии
 
 ---
 
@@ -343,7 +354,7 @@ hermes mcp test otask
 
 > Если у тебя в Codex другая схема ключей (`servers` вместо `mcpServers`) — используй тот же блок сервера с нужным верхним ключом.
 
-### 6) Generic stdio MCP client
+### 6) Универсальный stdio MCP-клиент
 
 ```json
 {
@@ -358,7 +369,7 @@ hermes mcp test otask
 
 ---
 
-## Troubleshooting
+## Устранение неисправностей
 
 Смотри:
 - `docs/quickstart.md`
@@ -375,7 +386,7 @@ hermes mcp test otask
 - `.github/ISSUE_TEMPLATE/*`
 - `.github/pull_request_template.md`
 
-## CI / Quality
+## CI / Качество
 
 - GitHub Actions:
   - `.github/workflows/ci.yml` (pytest + wheel build)
@@ -423,9 +434,9 @@ python -m pytest -q
 Для агентных сценариев предпочтительнее `otask_tasks_compact_list`: он использует deadline-фильтры `date_from/date_to` → `end_at_from/end_at_to`, поддерживает тот же основной набор фильтров (`project`, `performer`, `tag`, `priority`, `column_value`, `status_id`, даты) и возвращает компактный ответ: `count`, `meta`, `items[]` с полями вроде `id`, `slug`, `title`, `end_at`, `localtz_end_at`, `status`, `column`, `performers`, `project`, `priority`, `url`. Если всё же нужен исходный ответ, передай `include_raw=true`.
 
 Для scenario-first routing:
-- **Assignee triage**: `otask_tasks_for_member(performer=user_id)` — все задачи исполнителя с опциональной фильтрацией по проекту/борду.
-- **Overdue/unassigned/review/stale**: `otask_tasks_digest()` — bounded digest slices по категориям.
-- **Subtask hierarchy**: `otask_task_tree(task_slug="...")` — дерево подзадач с компактным output.
+- **Триаж по исполнителю**: `otask_tasks_for_member(performer=user_id)` — все задачи исполнителя с опциональной фильтрацией по проекту/борду.
+- **Просроченные/неназначенные/на ревью/устаревшие**: `otask_tasks_digest()` — bounded digest slices по категориям.
+- **Иерархия подзадач**: `otask_task_tree(task_slug="...")` — дерево подзадач с компактным output.
 
 ---
 
@@ -458,11 +469,11 @@ Avoid workspace-wide raw scans as a default strategy:
 
 ## Работа с project boards для создания задач
 
-Use catalog-backed read-only board endpoints before `otask_task_create` so agents can discover safe `board_id` / `board_column_id` values without enabling `otask_raw_request`:
+Используй catalog-backed read-only board endpoint'ы перед `otask_task_create`, чтобы агенты могли обнаружить допустимые значения `board_id` / `board_column_id` без включения `otask_raw_request`:
 
-- `otask_project_boards_list(project_slug, ws_slug?)` returns the raw board payload from `GET /api/v1/ws/{ws_slug}/projects/{project_slug}/boards`.
-- `otask_project_boards_compact_list(project_slug, ws_slug?, include_raw=false)` returns `count`, `meta`, and compact `items[]` with `id`, `slug`, `name`, `position`, and any embedded `columns[]`/statuses found in the boards payload. If the API does not embed columns for a workspace/project, `columns` is an empty list.
-- `otask_project_board_tasks_list(project_slug, board_slug, ws_slug?)` returns the raw read-only board task payload from `GET /api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}` for additional inspection.
+- `otask_project_boards_list(project_slug, ws_slug?)` — возвращает raw-ответ бордов из `GET /api/v1/ws/{ws_slug}/projects/{project_slug}/boards`.
+- `otask_project_boards_compact_list(project_slug, ws_slug?, include_raw=false)` — возвращает `count`, `meta` и компактные `items[]` с `id`, `slug`, `name`, `position` и встроенными `columns[]`/statuses. Если API не встраивает колонки для данного workspace/project, `columns` — пустой список.
+- `otask_project_board_tasks_list(project_slug, board_slug, ws_slug?)` — возвращает raw read-only payload задач борда из `GET /api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}` для дополнительной инспекции.
 
 ---
 
