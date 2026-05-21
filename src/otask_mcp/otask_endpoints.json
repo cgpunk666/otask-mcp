@@ -1191,6 +1191,17 @@
   },
   {
     "section": "CRM",
+    "title": "Получить контакт",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/crm/contacts/{contact}",
+    "mcp_tool": "otask_crm_contact_get",
+    "param_descriptions": {
+      "contact_slug": "Contact slug or numeric id",
+      "contact_id": "Alternative to contact_slug"
+    }
+  },
+  {
+    "section": "CRM",
     "title": "Получить все компании",
     "method": "GET",
     "path": "/api/v1/ws/{ws_slug}/crm/companies/all"
@@ -1229,6 +1240,17 @@
       "company_slug": "Company slug or numeric id",
       "company_id": "Alternative to company_slug",
       "website": "Company website URL (maps to API field url)"
+    }
+  },
+  {
+    "section": "CRM",
+    "title": "Получить компанию",
+    "method": "GET",
+    "path": "/api/v1/ws/{ws_slug}/crm/companies/{company}",
+    "mcp_tool": "otask_crm_company_get",
+    "param_descriptions": {
+      "company_slug": "Company slug or numeric id",
+      "company_id": "Alternative to company_slug"
     }
   },
   {

@@ -9,7 +9,8 @@ def test_position_maps_to_post():
     assert "position" not in body
 
 
-def test_company_id_maps_to_company():
+def test_company_id_maps_to_companies():
     body = build_crm_contact_api_body(company_id=31483)
-    assert body == {"company": 31483}
+    assert body == {"companies": [31483]}
     assert "company_id" not in body
+    assert "company" not in body

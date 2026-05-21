@@ -115,7 +115,8 @@ def build_crm_contact_api_body(
     if phone is not None:
         body["phone"] = phone
     if company_id is not None:
-        body["company"] = company_id
+        # Upstream CRM contacts persist company links via ``companies`` (array of ids).
+        body["companies"] = [company_id]
     if position is not None:
         body["post"] = position
     return body

@@ -905,7 +905,7 @@ def test_crm_contact_create_posts_required_and_optional_fields(fake_setup: dict[
             "name": "Иван Петров",
             "email": "ivan@example.test",
             "phone": "+799****0000",
-            "company": 31,
+            "companies": [31],
             "post": "Manager",
         },
     }

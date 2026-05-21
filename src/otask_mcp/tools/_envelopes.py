@@ -780,6 +780,42 @@ def lookup_task_slug_by_id(
     return None
 
 
+def lookup_payment_slug_by_id(
+    client: Any,
+    ws_slug: str,
+    payment_id: int | str,
+) -> str | None:
+    """Resolve a numeric payment id to its UUID slug via ``GET /payments`` pagination."""
+
+    target = str(payment_id)
+    endpoint = f"/api/v1/ws/{ws_slug}/payments"
+    last_page = 1
+    for page in range(1, 6):
+        try:
+            data = client.request("GET", endpoint, params={"page": page, "per_page": 100})
+        except Exception:
+            return None
+
+        for payment in extract_payment_items(data):
+            if not isinstance(payment, dict):
+                continue
+            if str(payment.get("id")) != target:
+                continue
+            slug = payment.get("slug")
+            if slug:
+                return str(slug)
+
+        meta = extract_response_meta(data)
+        last_page_raw = meta.get("last_page") or meta.get("pages")
+        try:
+            last_page = max(int(last_page_raw or 1), 1)
+        except (TypeError, ValueError):
+            last_page = 1
+        if page >= last_page:
+            break
+    return None
+
+
 def build_interval_add_body(
     *,
     start_at: str | None,
