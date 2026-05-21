@@ -2513,3 +2513,170 @@ def test_task_meta_write_tools_return_safe_error_when_ws_missing(fake_setup: dic
         assert result["error"] == "ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured"
         assert result["endpoint"] == endpoint
         assert fake_setup["clients"] == []
+
+
+# ---------------------------------------------------------------------------
+# task_create_subtask tests
+# ---------------------------------------------------------------------------
+
+
+def test_create_subtask_success(fake_setup: dict[str, Any]) -> None:
+    """Full success: create child + resolve parent + link."""
+    call_count = [0]
+
+    class MultiClient:
+        def __init__(self) -> None:
+            self.requests: list[dict[str, Any]] = []
+            self.closed = False
+
+        def __enter__(self) -> "MultiClient":
+            return self
+
+        def __exit__(self, *a: object) -> None:
+            self.closed = True
+
+        def request(self, method: str, path: str, **kwargs: Any) -> Any:
+            self.requests.append({"method": method, "path": path, **kwargs})
+            call_count[0] += 1
+            if call_count[0] == 1:
+                # GET parent (for project inheritance) → return parent with project
+                return {"id": 10, "slug": "parent-1", "project_id": 5}
+            if call_count[0] == 2:
+                # POST create → child task
+                return {"id": 20, "slug": "child-1", "name": "Sub task"}
+            if call_count[0] == 3:
+                # GET parent again (resolve slug→id for linking)
+                return {"id": 10, "slug": "parent-1"}
+            # POST link parent
+            return {"ok": True}
+
+    mc = MultiClient()
+    original = server._get_client
+
+    def patched(config: Any) -> MultiClient:
+        return mc
+
+    server._get_client = patched
+    try:
+        result = server.otask_task_create_subtask(
+            name="Sub task", parent_slug="parent-1"
+        )
+    finally:
+        server._get_client = original
+
+    assert result["ok"] is True
+    assert result["parent_linked"] is True
+    assert result["parent_slug"] == "parent-1"
+    assert result["child"]["slug"] == "child-1"
+    assert result["child"]["name"] == "Sub task"
+    assert result["_meta"]["project_inherited"] is True
+
+
+def test_create_subtask_missing_parent_slug(fake_setup: dict[str, Any]) -> None:
+    """parent_slug is required — should return validation error."""
+    result = server.otask_task_create_subtask(name="Sub task")
+    assert result["ok"] is False
+    assert "parent_slug" in result.get("error", "")
+    assert "parent_slug" in result.get("missing_fields", [])
+
+
+def test_create_subtask_inherits_project(fake_setup: dict[str, Any]) -> None:
+    """When project_id not given, it is inherited from parent task."""
+    call_count = [0]
+
+    class MultiClient:
+        def __init__(self) -> None:
+            self.requests: list[dict[str, Any]] = []
+            self.closed = False
+
+        def __enter__(self) -> "MultiClient":
+            return self
+
+        def __exit__(self, *a: object) -> None:
+            self.closed = True
+
+        def request(self, method: str, path: str, **kwargs: Any) -> Any:
+            self.requests.append({"method": method, "path": path, **kwargs})
+            call_count[0] += 1
+            if call_count[0] == 1:
+                # GET parent → nested project structure
+                return {"data": {"project": {"id": 99}, "id": 10}}
+            if call_count[0] == 2:
+                # POST create → verify project_id was inherited
+                return {"id": 30, "slug": "child-2"}
+            if call_count[0] == 3:
+                # GET resolve parent
+                return {"id": 10}
+            return {"ok": True}
+
+    mc = MultiClient()
+    original = server._get_client
+
+    def patched(config: Any) -> MultiClient:
+        return mc
+
+    server._get_client = patched
+    try:
+        result = server.otask_task_create_subtask(
+            name="Inherited sub", parent_slug="parent-2"
+        )
+    finally:
+        server._get_client = original
+
+    assert result["ok"] is True
+    assert result["parent_linked"] is True
+    assert result["_meta"]["project_inherited"] is True
+    # Verify the create POST body included project_id=99
+    create_req = mc.requests[1]
+    assert create_req["method"] == "POST"
+    assert create_req["json"]["project_id"] == 99
+
+
+def test_create_subtask_create_ok_link_fails(fake_setup: dict[str, Any]) -> None:
+    """Task created successfully but parent linking fails → partial success."""
+    call_count = [0]
+
+    class MultiClient:
+        def __init__(self) -> None:
+            self.requests: list[dict[str, Any]] = []
+            self.closed = False
+
+        def __enter__(self) -> "MultiClient":
+            return self
+
+        def __exit__(self, *a: object) -> None:
+            self.closed = True
+
+        def request(self, method: str, path: str, **kwargs: Any) -> Any:
+            self.requests.append({"method": method, "path": path, **kwargs})
+            call_count[0] += 1
+            if call_count[0] == 1:
+                # GET parent (inherit) → simple
+                return {"id": 10, "project_id": 5}
+            if call_count[0] == 2:
+                # POST create → success
+                return {"id": 40, "slug": "child-3", "name": "Orphan"}
+            if call_count[0] == 3:
+                # GET resolve parent → success
+                return {"id": 10}
+            # POST link → failure
+            raise OtaskAPIError(status_code=500, method="POST", path="/link")
+
+    mc = MultiClient()
+    original = server._get_client
+
+    def patched(config: Any) -> MultiClient:
+        return mc
+
+    server._get_client = patched
+    try:
+        result = server.otask_task_create_subtask(
+            name="Orphan", parent_slug="parent-3"
+        )
+    finally:
+        server._get_client = original
+
+    assert result["ok"] is True
+    assert result["parent_linked"] is False
+    assert result["child"]["slug"] == "child-3"
+    assert "could not link" in result["error"]

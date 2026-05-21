@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
@@ -55,8 +56,16 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         date_to: str | None = None,
         page: int | None = None,
         per_page: int | None = None,
+        include_category_name: bool = False,
+        max_items: int | None = None,
     ) -> dict[str, Any]:
-        """List payments with optional filters (date range, project, member, category)."""
+        """List payments with optional filters (date range, project, member, category).
+
+        When ``include_category_name`` is True the tool makes an extra call to
+        the categories endpoint and enriches every payment with a
+        ``category_name`` field.  ``max_items`` caps the number of returned
+        items.
+        """
 
         method = "GET"
         config = _config_factory()
@@ -87,7 +96,63 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         )
         if err is not None:
             return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        # --- enrichment ---
+        category_map: dict[int | str, str] = {}
+        category_names_resolved = False
+
+        if include_category_name:
+            cat_endpoint = f"/api/v1/ws/{resolved_ws}/payments/categories"
+            cat_client = _get_client(config)
+            cat_data, cat_err = _do_request(cat_client, config, method, cat_endpoint)
+            if cat_err is None and cat_data is not None:
+                cat_list: list[Any] = []
+                if isinstance(cat_data, list):
+                    cat_list = cat_data
+                elif isinstance(cat_data, dict):
+                    raw = cat_data.get("data", cat_data.get("categories", []))
+                    cat_list = raw if isinstance(raw, list) else []
+                for cat in cat_list:
+                    if isinstance(cat, dict):
+                        cid = cat.get("id")
+                        cname = cat.get("name", "")
+                        if cid is not None:
+                            category_map[cid] = cname
+                category_names_resolved = bool(category_map)
+
+        # Extract payments list from response data
+        payments: list[Any] = []
+        if isinstance(data, list):
+            payments = data
+        elif isinstance(data, dict):
+            raw_p = data.get("data", data.get("payments", []))
+            payments = raw_p if isinstance(raw_p, list) else []
+
+        # Enrich with category_name
+        if category_map and isinstance(payments, list):
+            for p in payments:
+                if isinstance(p, dict) and "category_name" not in p:
+                    cid = p.get("category_id")
+                    p["category_name"] = category_map.get(cid, "") if cid is not None else ""
+
+        # Apply max_items
+        max_items_applied: int | None = None
+        if max_items is not None and isinstance(payments, list) and len(payments) > max_items:
+            payments = payments[:max_items]
+            max_items_applied = max_items
+
+        # Reconstruct data structure
+        if isinstance(data, dict):
+            data["data"] = payments
+        else:
+            data = payments
+
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        result["_meta"] = {
+            "category_names_resolved": category_names_resolved,
+            "max_items_applied": max_items_applied,
+        }
+        return result
 
     @mcp_server.tool()
     def otask_payment_create(
@@ -313,4 +378,142 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    return {"otask_payments_list": otask_payments_list, "otask_payment_create": otask_payment_create, "otask_payment_update": otask_payment_update, "otask_payments_delete": otask_payments_delete, "otask_payment_categories_list": otask_payment_categories_list, "otask_payment_category_create": otask_payment_category_create, "otask_payment_analytics": otask_payment_analytics, "otask_payments_export": otask_payments_export}
+    @mcp_server.tool()
+    def otask_payments_summary(
+        ws_slug: str | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
+        project_id: int | str | None = None,
+        member_id: int | str | None = None,
+    ) -> dict[str, Any]:
+        """Aggregate payments into a financial summary with category breakdown.
+
+        Calls payments_list + categories_list internally, returns:
+        - total_income, total_expense, net (float)
+        - by_category: [{id, name, type, amount, count}]
+        - burn_rate: average daily expense (only if date_from/date_to provided)
+        - period: {date_from, date_to}
+        """
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/payments"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+
+        # 1. Fetch payments
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        params = _compact_params(
+            {
+                "date_from": date_from,
+                "date_to": date_to,
+                "project_id": project_id,
+                "member_id": member_id,
+                "per_page": 100,
+            }
+        )
+        client = _get_client(config)
+        data, err = _do_request(
+            client, config, method, endpoint, params=params,
+            ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+        )
+        if err is not None:
+            return err
+
+        # Normalize payments list
+        payments: list[Any] = []
+        if isinstance(data, list):
+            payments = data
+        elif isinstance(data, dict):
+            raw_p = data.get("data", data.get("payments", []))
+            payments = raw_p if isinstance(raw_p, list) else []
+
+        # 2. Fetch categories
+        cat_endpoint = f"/api/v1/ws/{resolved_ws}/payments/categories"
+        cat_client = _get_client(config)
+        cat_data, cat_err = _do_request(cat_client, config, method, cat_endpoint)
+
+        cat_map: dict[int | str, dict[str, Any]] = {}
+        if cat_err is None and cat_data is not None:
+            cat_list: list[Any] = []
+            if isinstance(cat_data, list):
+                cat_list = cat_data
+            elif isinstance(cat_data, dict):
+                raw_c = cat_data.get("data", cat_data.get("categories", []))
+                cat_list = raw_c if isinstance(raw_c, list) else []
+            for cat in cat_list:
+                if isinstance(cat, dict):
+                    cid = cat.get("id")
+                    if cid is not None:
+                        cat_map[cid] = {
+                            "name": cat.get("name", ""),
+                            "type": cat.get("type"),
+                        }
+
+        # 3. Aggregate
+        total_income = 0.0
+        total_expense = 0.0
+        cat_agg: dict[int | str, dict[str, Any]] = {}
+
+        for p in payments:
+            if not isinstance(p, dict):
+                continue
+            amount = float(p.get("amount") or 0)
+            ptype = p.get("type")
+            cat_id = p.get("category_id")
+
+            if ptype == 100:
+                total_income += amount
+            elif ptype == 200:
+                total_expense += amount
+
+            if cat_id is not None:
+                if cat_id not in cat_agg:
+                    cat_info = cat_map.get(cat_id, {})
+                    cat_agg[cat_id] = {
+                        "id": cat_id,
+                        "name": cat_info.get("name", ""),
+                        "type": cat_info.get("type"),
+                        "amount": 0.0,
+                        "count": 0,
+                    }
+                cat_agg[cat_id]["amount"] += amount
+                cat_agg[cat_id]["count"] += 1
+
+        # 4. Burn rate
+        burn_rate: float | None = None
+        if date_from and date_to:
+            try:
+                d_from = datetime.strptime(date_from, "%Y-%m-%d")
+                d_to = datetime.strptime(date_to, "%Y-%m-%d")
+                days = max((d_to - d_from).days, 1)
+                burn_rate = round(total_expense / days, 2)
+            except (ValueError, TypeError):
+                pass
+
+        return {
+            "ok": True,
+            "period": {"date_from": date_from, "date_to": date_to},
+            "total_income": round(total_income, 2),
+            "total_expense": round(total_expense, 2),
+            "net": round(total_income - total_expense, 2),
+            "by_category": list(cat_agg.values()),
+            "burn_rate": burn_rate,
+            "_meta": {
+                "payments_fetched": len(payments),
+                "categories_fetched": len(cat_map),
+            },
+        }
+
+    return {
+        "otask_payments_list": otask_payments_list,
+        "otask_payment_create": otask_payment_create,
+        "otask_payment_update": otask_payment_update,
+        "otask_payments_delete": otask_payments_delete,
+        "otask_payment_categories_list": otask_payment_categories_list,
+        "otask_payment_category_create": otask_payment_category_create,
+        "otask_payment_analytics": otask_payment_analytics,
+        "otask_payments_export": otask_payments_export,
+        "otask_payments_summary": otask_payments_summary,
+    }

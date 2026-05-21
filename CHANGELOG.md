@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-05-21
+
+### Added — P2 agent workflow improvements
+- `otask_payments_summary`: aggregated financial summary with total_income/expense, net, category breakdown, and burn_rate (daily avg). One call replaces 2+ manual aggregation steps.
+- `otask_payments_list` enriched with `include_category_name` (resolves category_id→name) and `max_items` (caps result list).
+- `otask_task_create_subtask`: one-shot subtask creator. Creates task + links to parent in single call. Auto-inherits project_id from parent if not specified. Returns partial success if create succeeds but link fails.
+- `otask_workspace_resolve`: resolve workspace UUID slug by human-readable name. Ranked matching (exact > prefix > contains). Eliminates need to know UUID slugs.
+
+### Quality
+- 566 tests passing (+13 from v0.8.1).
+- `ruff check`, `mypy` clean on 25 source files.
+
 ## [0.8.1] - 2026-05-21
 
 ### Added — Tool Discovery

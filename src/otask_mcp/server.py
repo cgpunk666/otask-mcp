@@ -78,6 +78,7 @@ _CORE_TOOLS: frozenset[str] = frozenset({
     "otask_task_month_calendar",
     # Task write
     "otask_task_create",
+    "otask_task_create_subtask",
     "otask_task_patch",
     "otask_task_update",
     "otask_task_delete",
@@ -98,6 +99,7 @@ _CORE_TOOLS: frozenset[str] = frozenset({
     "otask_members_list",
     # Overview
     "otask_workspace_overview",
+    "otask_workspace_resolve",
     # Tags
     "otask_tag_create",
     "otask_tag_update",
