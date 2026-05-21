@@ -143,7 +143,21 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
         if err is not None:
             return err
 
+        from ..tools._envelopes import post_filter_tasks, strip_task_search_params, _soft_text_contains
+
         tasks = _extract_task_items(data)
+        if not tasks:
+            fallback_params = strip_task_search_params(params)
+            fallback_data, fallback_err = _do_request(
+                client, config, method, endpoint, params=fallback_params, ws_slug=resolved_ws
+            )
+            if fallback_err is None:
+                fallback_tasks = _extract_task_items(fallback_data)
+                tasks, _ = post_filter_tasks(
+                    [task for task in fallback_tasks if isinstance(task, dict)],
+                    project=project,
+                    search=query.strip(),
+                )
         pagination = _extract_compact_pagination(data)
 
         # Rank and filter by tokenized relevance to avoid non-matching candidates
@@ -162,7 +176,7 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
                 return (1000, title)
             if title.startswith(q):
                 return (900, title)
-            if q and q in title:
+            if q and _soft_text_contains(title, q):
                 return (850, title)
             if q and q in slug:
                 return (840, title)
@@ -194,6 +208,25 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
             score, sort_title = _relevance_score(task)
             if score > 0:
                 scored.append((score, sort_title, task))
+
+        if not scored and query.strip():
+            fallback_params = strip_task_search_params(params)
+            fallback_data, fallback_err = _do_request(
+                client, config, method, endpoint, params=fallback_params, ws_slug=resolved_ws
+            )
+            if fallback_err is None:
+                fallback_tasks = _extract_task_items(fallback_data)
+                filtered_tasks, _ = post_filter_tasks(
+                    [task for task in fallback_tasks if isinstance(task, dict)],
+                    project=project,
+                    search=query.strip(),
+                )
+                for task in filtered_tasks:
+                    score, sort_title = _relevance_score(task)
+                    if score > 0:
+                        scored.append((score, sort_title, task))
+                if scored:
+                    pagination = _extract_compact_pagination(fallback_data)
 
         scored.sort(key=lambda item: (-item[0], item[1]))
         candidates = [item[2] for item in scored[:max_candidates]]

@@ -25,6 +25,8 @@ from ._envelopes import (
     merge_task_patch_body,
     merge_task_update_body,
     post_filter_tasks,
+    resolve_priority_id,
+    strip_task_search_params,
 )
 
 
@@ -239,6 +241,71 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             updated["data"] = tasks
             return updated
         return tasks
+
+    def _list_tasks_with_search_fallback(
+        client: Any,
+        config: Any,
+        *,
+        method: str,
+        endpoint: str,
+        params: dict[str, Any],
+        project: str | int | None,
+        search: str | None,
+        date_from: str | None,
+        date_to: str | None,
+        ws_slug: str | None,
+    ) -> tuple[Any, dict[str, Any] | None, dict[str, Any]]:
+        """Fetch tasks, applying client-side search when upstream filters fail."""
+
+        meta: dict[str, Any] = {}
+        data, err = _do_request(
+            client,
+            config,
+            method,
+            endpoint,
+            params=params,
+            ws_slug=ws_slug,
+        )
+        if err is not None:
+            return None, err, meta
+
+        tasks = _extract_task_items(data)
+        filtered_tasks, client_filtered = post_filter_tasks(
+            tasks,
+            project=project,
+            search=search,
+            date_from=date_from,
+            date_to=date_to,
+        )
+        if search and not filtered_tasks:
+            fallback_params = strip_task_search_params(params)
+            fallback_data, fallback_err = _do_request(
+                client,
+                config,
+                method,
+                endpoint,
+                params=fallback_params,
+                ws_slug=ws_slug,
+            )
+            if fallback_err is None:
+                fallback_tasks = _extract_task_items(fallback_data)
+                refiltered, client_filtered = post_filter_tasks(
+                    fallback_tasks,
+                    project=project,
+                    search=search,
+                    date_from=date_from,
+                    date_to=date_to,
+                )
+                if refiltered:
+                    data = _replace_task_items_in_payload(fallback_data, refiltered)
+                    meta["search_refetched"] = True
+                    meta["filtered_client_side"] = True
+                    return data, None, meta
+
+        if client_filtered:
+            data = _replace_task_items_in_payload(data, filtered_tasks)
+            meta["filtered_client_side"] = True
+        return data, None, meta
 
     def _resolve_project_id(
         project_id: int | str | None,
@@ -545,31 +612,24 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         )
         params = _compact_params({**params, "page": page})
         client = _get_client(config)
-        data, err = _do_request(
+        data, err, filter_meta = _list_tasks_with_search_fallback(
             client,
             config,
-            method,
-            endpoint,
+            method=method,
+            endpoint=endpoint,
             params=params,
+            project=project,
+            search=search,
+            date_from=end_at_from,
+            date_to=end_at_to,
             ws_slug=_extract_ws_slug_from_endpoint(endpoint),
         )
         if err is not None:
             return err
 
-        tasks = _extract_task_items(data)
-        filtered_tasks, client_filtered = post_filter_tasks(
-            tasks,
-            project=project,
-            search=search,
-            date_from=end_at_from,
-            date_to=end_at_to,
-        )
-        if client_filtered:
-            data = _replace_task_items_in_payload(data, filtered_tasks)
-
         result = _normalize_success(method=method, endpoint=endpoint, data=data)
-        if client_filtered:
-            result["_meta"] = {"filtered_client_side": True}
+        if filter_meta:
+            result["_meta"] = filter_meta
         return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -708,6 +768,34 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 date_from=date_from,
                 date_to=date_to,
             )
+            if search and not all_raw_items:
+                fallback_params = strip_task_search_params(pag_params)
+                pag_result, pag_err = _paginate_all(
+                    _do_request,
+                    client,
+                    config,
+                    method,
+                    endpoint,
+                    params=fallback_params,
+                    page_size=effective_page_size,
+                    max_pages=effective_max_pages,
+                    data_key="data",
+                    ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+                )
+                if pag_err is None:
+                    all_raw_items = [
+                        item for item in (pag_result.get("items", []) if pag_result else [])
+                        if isinstance(item, dict)
+                    ]
+                    all_raw_items, client_filtered = post_filter_tasks(
+                        all_raw_items,
+                        project=project,
+                        search=search,
+                        date_from=date_from,
+                        date_to=date_to,
+                    )
+                    if all_raw_items:
+                        filter_meta["search_refetched"] = True
             if client_filtered:
                 filter_meta["filtered_client_side"] = True
 
@@ -804,6 +892,32 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             date_from=date_from,
             date_to=date_to,
         )
+        if search and not all_tasks:
+            fallback_base_params = strip_task_search_params(base_params)
+            fallback_tasks: list[dict[str, Any]] = []
+            for idx in range(pages_to_fetch):
+                current_page = (start_page + idx) if start_page is not None else None
+                fallback_params = _compact_params({**fallback_base_params, "page": current_page})
+                fallback_data, fallback_err = _do_request(
+                    client,
+                    config,
+                    method,
+                    endpoint,
+                    params=fallback_params,
+                    ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+                )
+                if fallback_err is not None:
+                    break
+                fallback_tasks.extend(_extract_task_items(fallback_data))
+            all_tasks, client_filtered = post_filter_tasks(
+                fallback_tasks,
+                project=project,
+                search=search,
+                date_from=date_from,
+                date_to=date_to,
+            )
+            if all_tasks:
+                filter_meta["search_refetched"] = True
         if client_filtered:
             filter_meta["filtered_client_side"] = True
 
@@ -1814,6 +1928,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         name: str | None = None,
         description: str | None = None,
         priority_id: int | str | None = None,
+        priority: str | int | None = None,
         performers: list[int] | list[str] | None = None,
         end_at: str | None = None,
         board_column_id: int | str | None = None,
@@ -1831,6 +1946,9 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         When ``merge=False``, sends only the provided fields directly.
 
         **priority_id**: 1=low, 2=medium, 3=high, 4=critical.
+        **priority**: shorthand for ``priority_id`` — ``low``, ``medium``,
+        ``normal``, ``high``, ``critical``, ``urgent``, or Russian labels
+        (``низкий``, ``средний``, ``высокий``, ``критический``).
         **performers**: array of user_id integers from ``otask_members_list``.
         **status**: shorthand for ``board_column_id`` — ``done``, ``in_progress``,
         ``review``, or ``todo`` (resolved via the task board columns).
@@ -1843,9 +1961,21 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
 
+        resolved_priority_id, priority_err = resolve_priority_id(
+            priority=priority,
+            priority_id=priority_id,
+        )
+        if priority_err is not None:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint_template.format(ws_slug=resolved_ws, task_slug="{task_slug}"),
+                error=priority_err["error"],
+                field=priority_err.get("field", "priority"),
+            )
+
         has_updatable_input = any(
             value is not None and not _is_missing(value)
-            for value in (name, description, priority_id, performers, end_at, board_column_id, status)
+            for value in (name, description, resolved_priority_id, performers, end_at, board_column_id, status)
         )
         if not has_updatable_input:
             placeholder_endpoint = endpoint_template.format(
@@ -1855,7 +1985,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             return _validation_error(
                 method=method,
                 endpoint=placeholder_endpoint,
-                error="At least one field to patch must be provided (name, description, priority_id, performers, end_at, board_column_id, or status)",
+                error="At least one field to patch must be provided (name, description, priority_id, priority, performers, end_at, board_column_id, or status)",
             )
 
         lookup_client = None
@@ -1911,7 +2041,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             {
                 "name": name,
                 "description": description,
-                "priority_id": priority_id,
+                "priority_id": resolved_priority_id,
                 "performers": performers,
                 "end_at": end_at,
                 "board_column_id": resolved_board_column_id,
@@ -1921,7 +2051,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             return _validation_error(
                 method=method,
                 endpoint=endpoint,
-                error="At least one field to patch must be provided (name, description, priority_id, performers, end_at, board_column_id, or status)",
+                error="At least one field to patch must be provided (name, description, priority_id, priority, performers, end_at, board_column_id, or status)",
             )
 
         if merge:

@@ -357,15 +357,105 @@ def _task_end_at_in_range(task: dict[str, Any], date_from: str | None, date_to: 
     return True
 
 
+def _task_text_field(task: dict[str, Any], key: str) -> str:
+    """Return a normalized string from a task field, or empty string when unset."""
+
+    value = task.get(key)
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value
+    return str(value)
+
+
+def _soft_text_contains(haystack: str, needle: str) -> bool:
+    """Case-insensitive substring match with light stemming for inflected text."""
+
+    if not haystack or not needle:
+        return False
+    folded_haystack = haystack.casefold()
+    folded_needle = needle.casefold()
+    if folded_needle in folded_haystack:
+        return True
+
+    for word in folded_haystack.split():
+        if folded_needle in word or word in folded_needle:
+            return True
+        for trim in (1, 2):
+            if len(folded_needle) > trim + 2 and folded_needle[:-trim] in word:
+                return True
+    return False
+
+
 def _task_search_match(task: dict[str, Any], search: str) -> bool:
-    needle = search.strip().casefold()
+    needle = search.strip()
     if not needle:
         return True
     for key in ("name", "title", "description", "comment"):
-        value = task.get(key)
-        if isinstance(value, str) and needle in value.casefold():
+        haystack = _task_text_field(task, key)
+        if haystack and _soft_text_contains(haystack, needle):
             return True
     return False
+
+
+def strip_task_search_params(params: dict[str, Any]) -> dict[str, Any]:
+    """Remove server-side search keys so client-side filtering can scan all tasks."""
+
+    cleaned = dict(params)
+    for key in ("search", "query", "title", "name"):
+        cleaned.pop(key, None)
+    return cleaned
+
+
+_PRIORITY_ALIASES: dict[str, int] = {
+    "low": 1,
+    "medium": 2,
+    "normal": 2,
+    "high": 3,
+    "critical": 4,
+    "urgent": 4,
+    "низкий": 1,
+    "средний": 2,
+    "высокий": 3,
+    "критический": 4,
+}
+
+
+def resolve_priority_id(
+    *,
+    priority: str | int | None = None,
+    priority_id: int | str | None = None,
+) -> tuple[int | str | None, dict[str, Any] | None]:
+    """Resolve ``priority`` shorthand to ``priority_id`` when only a label was given."""
+
+    if priority_id is not None:
+        if isinstance(priority_id, str) and not priority_id.strip():
+            priority_id = None
+        else:
+            return priority_id, None
+
+    if priority is None:
+        return None, None
+
+    if isinstance(priority, int):
+        return priority, None
+
+    text = str(priority).strip()
+    if not text:
+        return None, None
+    if text.isdigit():
+        return int(text), None
+
+    resolved = _PRIORITY_ALIASES.get(text.casefold())
+    if resolved is not None:
+        return resolved, None
+
+    return None, {
+        "method": "LOCAL",
+        "endpoint": "resolve_priority_id",
+        "error": f"Unknown priority shorthand '{priority}'",
+        "field": "priority",
+    }
 
 
 def post_filter_tasks(
