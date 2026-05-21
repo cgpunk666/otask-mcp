@@ -22,6 +22,7 @@ from .tools.storage import register_storage_tools
 from .tools.projects import register_projects_tools
 from .tools.tasks import register_task_tools
 from .tools.misc import register_misc_tools
+from .tools._pagination import paginate_all as _paginate_all  # noqa: F401 — accessed via globals()
 
 mcp = FastMCP("otask")
 

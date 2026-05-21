@@ -62,6 +62,9 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     def _normalize_success(*args: Any, **kwargs: Any) -> Any:
         return helpers["_normalize_success"](*args, **kwargs)
 
+    def _paginate_all(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_paginate_all"](*args, **kwargs)
+
     def _resolve_ws_slug(*args: Any, **kwargs: Any) -> Any:
         return helpers["_resolve_ws_slug"](*args, **kwargs)
 
@@ -159,6 +162,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         include_raw: bool = False,
         strict_performer: bool = False,
         max_pages: int | None = None,
+        auto_paginate: bool = False,
     ) -> dict[str, Any]:
         """List tasks with server-side filters and return lightweight task records.
 
@@ -197,6 +201,68 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         )
 
         client = _get_client(config)
+
+        # --- auto_paginate path: delegate to paginate_all helper ---
+        if auto_paginate:
+            pag_params = dict(base_params)
+            # Remove page/per_page from params; paginator manages them
+            pag_params.pop("per_page", None)
+            pag_params.pop("page", None)
+
+            effective_page_size = per_page if isinstance(per_page, int) and per_page > 0 else 50
+            effective_max_pages = max_pages if isinstance(max_pages, int) and max_pages > 0 else 20
+
+            pag_result, pag_err = _paginate_all(
+                _do_request,
+                client,
+                config,
+                method,
+                endpoint,
+                params=pag_params,
+                page_size=effective_page_size,
+                max_pages=effective_max_pages,
+                data_key="data",
+                ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+            )
+            if pag_err is not None:
+                return pag_err
+
+            all_raw_items: list[Any] = pag_result.get("items", []) if pag_result else []
+
+            # Apply strict_performer filtering if requested
+            requested_performer_id = str(performer) if performer is not None else None
+            if strict_performer and requested_performer_id is not None:
+                filtered_items: list[Any] = []
+                for raw_item in all_raw_items:
+                    if not isinstance(raw_item, dict):
+                        continue
+                    compact = _compact_task(raw_item)
+                    performers_compact = compact.get("performers")
+                    if not isinstance(performers_compact, list):
+                        continue
+                    p_ids = {
+                        str(item.get("id"))
+                        for item in performers_compact
+                        if isinstance(item, dict) and item.get("id") is not None
+                    }
+                    if requested_performer_id in p_ids:
+                        filtered_items.append(raw_item)
+                all_raw_items = filtered_items
+
+            items = [_compact_task(task) for task in all_raw_items]
+            pag_compact_data = {
+                "count": len(items),
+                "items": items,
+                "pagination": {
+                    "pages_fetched": pag_result.get("pages_fetched", 0) if pag_result else 0,
+                    "total": pag_result.get("total") if pag_result else None,
+                    "truncated": pag_result.get("truncated", False) if pag_result else False,
+                },
+            }
+
+            result = _normalize_success(method=method, endpoint=endpoint, data=pag_compact_data)
+            result["params"] = _compact_params({**base_params, "page": page, "auto_paginate": True})
+            return result
 
         # Single-page mode (backward compatible default)
         pages_to_fetch = 1

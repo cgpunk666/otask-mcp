@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
+import random
+import time
+
 import httpx
 
 from .config import OtaskConfig
@@ -210,6 +213,7 @@ class OtaskClient:
         auth: bool,
         retried: bool,
         _429_retries: int = 0,
+        _transient_retries: int = 0,
     ) -> Any:
         method_upper = method.upper()
         headers: dict[str, str] = {}
@@ -227,6 +231,27 @@ class OtaskClient:
                 files=files,
                 headers=headers,
             )
+        except (httpx.ConnectError, httpx.ReadTimeout, httpx.ConnectTimeout) as exc:
+            if _transient_retries < self.config.max_retries:
+                backoff = 1.0 * (2 ** _transient_retries) * (0.5 + random.random())
+                time.sleep(min(backoff, 30.0))
+                return self._request(
+                    method_upper,
+                    path,
+                    params=params,
+                    json=json,
+                    files=files,
+                    auth=auth,
+                    retried=retried,
+                    _429_retries=_429_retries,
+                    _transient_retries=_transient_retries + 1,
+                )
+            raise OtaskAPIError(
+                status_code=None,
+                method=method_upper,
+                path=path,
+                message=str(exc),
+            ) from exc
         except httpx.HTTPError as exc:
             raise OtaskAPIError(
                 status_code=None,
@@ -239,7 +264,6 @@ class OtaskClient:
 
         # Retry 429 rate-limit with exponential backoff (max 3 retries)
         if response.status_code == 429 and _429_retries < 3:
-            import time
             backoff = 2 ** _429_retries  # 1s, 2s, 4s
             time.sleep(backoff)
             return self._request(
@@ -251,6 +275,27 @@ class OtaskClient:
                 auth=auth,
                 retried=retried,
                 _429_retries=_429_retries + 1,
+                _transient_retries=_transient_retries,
+            )
+
+        # Retry 5xx on idempotent methods
+        if (
+            response.status_code >= 500
+            and method_upper in ("GET", "HEAD")
+            and _transient_retries < self.config.max_retries
+        ):
+            backoff = 1.0 * (2 ** _transient_retries) * (0.5 + random.random())
+            time.sleep(min(backoff, 30.0))
+            return self._request(
+                method_upper,
+                path,
+                params=params,
+                json=json,
+                files=files,
+                auth=auth,
+                retried=retried,
+                _429_retries=_429_retries,
+                _transient_retries=_transient_retries + 1,
             )
 
         if auth and response.status_code == 401 and not retried:
@@ -264,6 +309,7 @@ class OtaskClient:
                 files=files,
                 auth=auth,
                 retried=True,
+                _transient_retries=_transient_retries,
             )
 
         if response.status_code >= 400:

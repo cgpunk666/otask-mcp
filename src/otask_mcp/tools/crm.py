@@ -53,6 +53,9 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
     def _normalize_success(*args: Any, **kwargs: Any) -> Any:
         return helpers["_normalize_success"](*args, **kwargs)
 
+    def _paginate_all(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_paginate_all"](*args, **kwargs)
+
     def _pick_name(*args: Any, **kwargs: Any) -> Any:
         return helpers["_pick_name"](*args, **kwargs)
 
@@ -203,6 +206,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         query: str | None = None,
         status_id: int | str | None = None,
         include_raw: bool = False,
+        auto_paginate: bool = False,
     ) -> dict[str, Any]:
         """List CRM deals for a funnel and return lightweight deal records."""
 
@@ -216,6 +220,43 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         body = _compact_params({"page": page, "per_page": per_page, "query": query, "status_id": status_id})
 
         client = _get_client(config)
+
+        # --- auto_paginate path ---
+        if auto_paginate:
+            pag_body = {k: v for k, v in body.items() if k not in ("page", "per_page")}
+            effective_page_size = per_page if isinstance(per_page, int) and per_page > 0 else 50
+
+            pag_result, pag_err = _paginate_all(
+                _do_request,
+                client,
+                config,
+                method,
+                endpoint,
+                json_body=pag_body if pag_body else None,
+                page_size=effective_page_size,
+                max_pages=20,
+                data_key="data",
+                ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+            )
+            if pag_err is not None:
+                return pag_err
+
+            raw_items: list[Any] = pag_result.get("items", []) if pag_result else []
+            items = [_compact_crm_deal(deal) for deal in raw_items]
+            compact_data: dict[str, Any] = {
+                "count": len(items),
+                "items": items,
+                "pagination": {
+                    "pages_fetched": pag_result.get("pages_fetched", 0) if pag_result else 0,
+                    "total": pag_result.get("total") if pag_result else None,
+                    "truncated": pag_result.get("truncated", False) if pag_result else False,
+                },
+            }
+            result = _normalize_success(method=method, endpoint=endpoint, data=compact_data)
+            result["params"] = _compact_params({**body, "auto_paginate": True})
+            return result
+
+        # Standard single-page path
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
