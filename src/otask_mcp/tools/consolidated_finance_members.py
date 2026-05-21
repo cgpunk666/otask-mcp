@@ -499,8 +499,16 @@ def register_consolidated_finance_members_tools(
             )
             if err is not None:
                 return err
+            filtered_client_side = False
+            if search is not None and str(search).strip():
+                from ._member_resolver import apply_members_list_search
+
+                data, filtered_client_side = apply_members_list_search(data, search)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
             result["_meta"] = {"action": action}
+            if filtered_client_side:
+                result["_meta"]["filtered_client_side"] = True
+                result["_meta"]["search"] = search
             return result
 
         # ── get ─────────────────────────────────────────────────────
