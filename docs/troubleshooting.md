@@ -122,6 +122,34 @@ Fix:
 - Combine with domain filtering: `OTASK_TOOL_DOMAINS=tasks,crm`.
 - Use `OTASK_TOOL_EXCLUDE` to remove unused tools.
 
+## Clients API returns 404 (`feature_unavailable`)
+
+Symptom:
+- `otask_clients_list` / `otask_client_create` return 404 on `/clients` routes.
+
+Cause:
+- The legacy clients module is not enabled in some workspaces (for example, some test workspaces).
+- CRM companies/contacts cover the same use case.
+
+Fix:
+- Use `otask_crm_company` (`action=list` / `action=create`) or `otask_crm_companies_list`.
+- Treat `error_code: feature_unavailable` as expected — not an MCP regression.
+
+## Storage upstream HTTP 500 {#storage-upstream-500}
+
+Symptom:
+- `otask_storage_browse` or `otask_storage_upload` return HTTP 500 with HTML «Ошибка сервера».
+- `error_code: upstream_error`.
+
+Cause:
+- oTask API server failure on `/storages*` routes after MCP sends a valid request.
+- Observed as a regression in the test workspace (r10-misc); MCP field mapping (#12) is separate.
+
+Fix:
+- Retry later or contact oTask support — this is not fixable in MCP alone.
+- For folder creation, ensure MCP uses `currentFolder` / `folderNew` body keys (#12).
+- Do not treat `upstream_error` as an MCP mapping bug.
+
 ## Secret leakage concerns
 
 Current protections:

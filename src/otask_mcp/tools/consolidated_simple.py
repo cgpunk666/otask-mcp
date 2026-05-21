@@ -7,6 +7,8 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
+from otask_mcp.tools._storage_helpers import build_storage_create_folder_body
+
 
 def register_consolidated_simple_tools(
     mcp_server: FastMCP, *, helpers: dict[str, Any]
@@ -339,9 +341,7 @@ def register_consolidated_simple_tools(
                     missing_fields=["name"],
                 )
 
-            body: dict[str, Any] = {"name": name}
-            if parent_slug is not None:
-                body["parent_id"] = parent_slug
+            body = build_storage_create_folder_body(name=name, parent_slug=parent_slug)
 
             client = _get_client(config)
             try:
