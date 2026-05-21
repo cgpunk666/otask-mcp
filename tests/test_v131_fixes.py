@@ -16,6 +16,19 @@ if str(SRC) not in sys.path:
 from otask_mcp import server
 from otask_mcp.config import OtaskConfig
 from otask_mcp.tools._crm_helpers import build_crm_company_api_body, resolve_deal_funnel_and_status
+from otask_mcp.tools._pagination import resolve_page_and_limit
+
+
+def test_resolve_page_and_limit_maps_limit_to_per_page() -> None:
+    page, per_page = resolve_page_and_limit(page=2, limit=5, per_page=25)
+    assert page == 2
+    assert per_page == 5
+
+
+def test_resolve_page_and_limit_falls_back_to_per_page() -> None:
+    page, per_page = resolve_page_and_limit(page=1, per_page=25)
+    assert page == 1
+    assert per_page == 25
 
 
 class FakeClient:

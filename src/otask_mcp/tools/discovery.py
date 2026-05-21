@@ -545,7 +545,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
     },
 }
 
-# ── Dangerous tool suffixes (deprecated — no longer blocked) ────────────
+# ── Destructive guard patterns for otask_call ───────────────────────────
 
 _DANGEROUS_SUFFIXES: tuple[str, ...] = (
     "_delete",
@@ -553,6 +553,29 @@ _DANGEROUS_SUFFIXES: tuple[str, ...] = (
     "_remove",
     "_archive",
 )
+
+_DESTRUCTIVE_ACTION_TOKENS: tuple[str, ...] = (
+    "delete",
+    "destroy",
+    "remove",
+    "archive",
+)
+
+
+def _action_is_destructive(action: Any) -> bool:
+    """Return True when a consolidated-tool action is destructive."""
+
+    if not isinstance(action, str):
+        return False
+    normalized = action.strip().casefold()
+    return any(token in normalized for token in _DESTRUCTIVE_ACTION_TOKENS)
+
+
+def _tool_name_is_destructive(tool_name: str) -> bool:
+    """Return True when a tool name denotes a destructive operation."""
+
+    lower = tool_name.casefold()
+    return any(lower.endswith(suffix) for suffix in _DANGEROUS_SUFFIXES)
 
 
 # ── Relevance scoring helpers ────────────────────────────────────────────────
@@ -1196,13 +1219,18 @@ def register_discovery_tools(
     ) -> dict[str, Any]:
         """Call any oTask tool by name with JSON arguments.
 
-        Permanently blocks ``otask_raw_request`` and tools marked
-        ``destructiveHint=True`` (including ``*_delete``, ``*_destroy``,
-        ``*_remove``, and ``*_archive`` when annotated destructive).
+        Permanently blocks ``otask_raw_request`` and all destructive operations:
 
-        Blocked destructive categories: delete, destroy, remove, archive.
-        Hint: prefer ``*_archive`` or ``*_close`` alternatives where available,
-        or invoke the dedicated tool directly outside ``otask_call``.
+        - Tool names ending with ``_delete``, ``_destroy``, ``_remove``, or
+          ``_archive`` (for example ``otask_task_delete``).
+        - Tools marked ``destructiveHint=True``.
+        - Consolidated tools when ``args.action`` contains ``delete``,
+          ``destroy``, ``remove``, or ``archive`` (for example
+          ``otask_article`` with ``action="delete"``, ``otask_storage`` with
+          ``action="delete"``, ``otask_crm_funnel`` with ``action="status_delete"``).
+
+        Invoke dedicated destructive tools directly outside ``otask_call`` when
+        deletion is intentional.
 
         Non-destructive hidden tools are invoked transparently via the full
         registry in restricted profiles (meta, core) — agents can use the full
@@ -1217,6 +1245,7 @@ def register_discovery_tools(
         """
 
         _tools = mcp_server._tool_manager._tools
+        kwargs = args if isinstance(args, dict) else {}
 
         # ── Permanent block: raw_request ───────────────────────────────
         if tool_name == "otask_raw_request":
@@ -1224,6 +1253,31 @@ def register_discovery_tools(
                 method="otask_call",
                 endpoint="",
                 error="otask_call cannot invoke otask_raw_request — it is permanently blocked.",
+            )
+
+        # ── Block destructive tool names (suffix match) ─────────────────
+        if _tool_name_is_destructive(tool_name):
+            return _validation_error(
+                method="otask_call",
+                endpoint="",
+                error=(
+                    f"otask_call cannot invoke '{tool_name}' — "
+                    "destructive tool names are blocked. "
+                    "Use the dedicated tool directly outside otask_call."
+                ),
+            )
+
+        # ── Block consolidated destructive actions ──────────────────────
+        action = kwargs.get("action")
+        if _action_is_destructive(action):
+            return _validation_error(
+                method="otask_call",
+                endpoint="",
+                error=(
+                    f"otask_call cannot invoke '{tool_name}' with action='{action}' — "
+                    "destructive actions are blocked. "
+                    "Use the dedicated tool directly outside otask_call."
+                ),
             )
 
         # ── Resolve tool object (exposed or hidden) ────────────────────
@@ -1264,7 +1318,6 @@ def register_discovery_tools(
         # ── Invoke the tool function ──────────────────────────────────
         try:
             fn = tool_obj.fn
-            kwargs = args if isinstance(args, dict) else {}
             result = fn(**kwargs)
 
             # If the result is a dict, add call metadata

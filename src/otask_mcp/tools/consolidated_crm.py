@@ -16,6 +16,7 @@ from otask_mcp.tools._crm_helpers import (
     extract_first_entity_id,
     resolve_deal_funnel_and_status,
 )
+from otask_mcp.tools._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 
 
 def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> None:
@@ -144,16 +145,17 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
         description: str | None = None,
         query: str | None = None,
         page: int | None = None,
+        limit: int | None = None,
         per_page: int | None = None,
         include_raw: bool = False,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
         """Manage CRM companies. Actions: ``list``, ``create``, ``update``.
 
-        ``list``: Search/list companies with pagination.
+        ``list``: Search/list companies with pagination ({pagination_doc}).
         ``create``: Create a new company (``name`` is required).
         ``update``: Update a company by ``company_slug`` or ``company_id``.
-        """
+        """.format(pagination_doc=LIST_PAGINATION_DOC)
 
         action = action.strip().lower()
         config = _config_factory()
@@ -161,6 +163,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
 
         # --- list ---
         if action == "list":
+            page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
             method = "POST"
             endpoint_template = "/api/v1/ws/{ws_slug}/crm/companies"
             if not resolved_ws:
@@ -276,16 +279,17 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
         position: str | None = None,
         query: str | None = None,
         page: int | None = None,
+        limit: int | None = None,
         per_page: int | None = None,
         include_raw: bool = False,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
         """Manage CRM contacts. Actions: ``list``, ``create``, ``update``.
 
-        ``list``: Search/list contacts with pagination.
+        ``list``: Search/list contacts with pagination ({pagination_doc}).
         ``create``: Create a contact (``name`` is required).
         ``update``: Update a contact by ``contact_slug``.
-        """
+        """.format(pagination_doc=LIST_PAGINATION_DOC)
 
         action = action.strip().lower()
         config = _config_factory()
@@ -293,6 +297,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
 
         # --- list ---
         if action == "list":
+            page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
             method = "POST"
             endpoint_template = "/api/v1/ws/{ws_slug}/crm/contacts"
             if not resolved_ws:
@@ -398,6 +403,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
         funnel: int | str | None = None,
         query: str | None = None,
         page: int | None = None,
+        limit: int | None = None,
         per_page: int | None = None,
         include_raw: bool = False,
         auto_paginate: bool = False,
@@ -405,12 +411,12 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
     ) -> dict[str, Any]:
         """Manage CRM deals. Actions: ``list``, ``list_compact``, ``get``, ``create``, ``update``.
 
-        ``list``: Raw deal list for a funnel (``funnel`` id required).
+        ``list``: Raw deal list for a funnel (``funnel`` id required; {pagination_doc}).
         ``list_compact``: Compact deal list with projection (``funnel`` id required).
         ``get``: Fetch a single deal by ``deal_slug``.
         ``create``: Create a deal (``name`` is required; ``funnel_id``/``status_id`` auto-resolve when omitted).
         ``update``: Update a deal by ``deal_slug``.
-        """
+        """.format(pagination_doc=LIST_PAGINATION_DOC)
 
         action = action.strip().lower()
         config = _config_factory()
@@ -418,6 +424,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
 
         # --- list (raw) ---
         if action == "list":
+            page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
             method = "POST"
             endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/deals/list"
             if not resolved_ws:
@@ -434,6 +441,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
 
         # --- list_compact ---
         if action == "list_compact":
+            page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
             method = "POST"
             endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/deals/list"
             if not resolved_ws:

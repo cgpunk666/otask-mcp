@@ -7,6 +7,8 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
+from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
+
 
 def register_articles_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
     """Register knowledge-base article tools on the provided FastMCP instance."""
@@ -48,10 +50,18 @@ def register_articles_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         return helpers["_validation_error"](*args, **kwargs)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_articles_list(ws_slug: str | None = None) -> dict[str, Any]:
-        """List knowledge base articles in a workspace."""
+    def otask_articles_list(
+        ws_slug: str | None = None,
+        page: int | None = None,
+        limit: int | None = None,
+        per_page: int | None = None,
+    ) -> dict[str, Any]:
+        """List knowledge base articles in a workspace.
 
+        {pagination_doc}
+        """.format(pagination_doc=LIST_PAGINATION_DOC)
 
+        page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "GET"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
@@ -59,8 +69,9 @@ def register_articles_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        params = _compact_params({"page": page, "per_page": per_page}) or None
         client = _get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = _do_request(client, config, method, endpoint, params=params)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)

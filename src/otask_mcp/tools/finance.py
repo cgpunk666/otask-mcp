@@ -18,11 +18,14 @@ from ._envelopes import (
     extract_payment_object,
     filter_payments_by_member,
     flatten_category_tree,
+    lookup_payment_slug_by_id,
     merge_payment_update_body,
     normalize_export_format,
     payment_type_id,
     resolve_type_id,
+    looks_like_uuid,
 )
+from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 
 
 def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
@@ -101,12 +104,45 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return {}, list_err
 
         for payment in extract_payment_items(list_data):
-            if isinstance(payment, dict) and str(payment.get("slug")) == str(payment_slug):
+            if not isinstance(payment, dict):
+                continue
+            if str(payment.get("slug")) == str(payment_slug):
+                return payment, None
+            if str(payment.get("id")) == str(payment_slug):
                 return payment, None
         return {}, _validation_error(
             method="GET",
             endpoint=get_endpoint,
             error=f"Payment not found for slug: {payment_slug}",
+        )
+
+    def _resolve_payment_identifier(
+        payment_slug: str | int | None,
+        payment_id: int | str | None,
+        *,
+        method: str,
+        endpoint: str,
+        client: Any | None = None,
+        ws_slug: str | None = None,
+    ) -> tuple[str | None, dict[str, Any] | None]:
+        """Accept ``payment_slug`` or ``payment_id`` and return a URL path segment."""
+
+        if not _is_missing(payment_slug):
+            return str(payment_slug), None
+        if payment_id is not None and not _is_missing(payment_id):
+            payment_id_text = str(payment_id)
+            if looks_like_uuid(payment_id_text):
+                return payment_id_text, None
+            if client is not None and ws_slug:
+                resolved_slug = lookup_payment_slug_by_id(client, ws_slug, payment_id)
+                if resolved_slug:
+                    return resolved_slug, None
+            return payment_id_text, None
+        return None, _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="payment_slug or payment_id must be provided",
+            field="payment_slug",
         )
 
     def _build_category_map(cat_data: Any) -> dict[int | str, dict[str, Any]]:
@@ -121,6 +157,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         date_from: str | None = None,
         date_to: str | None = None,
         page: int | None = None,
+        limit: int | None = None,
         per_page: int | None = None,
         include_category_name: bool = False,
         max_items: int | None = None,
@@ -128,13 +165,15 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
     ) -> dict[str, Any]:
         """List payments with optional filters (date range, project, member, category).
 
+        {pagination_doc}
 
         When ``include_category_name`` is True the tool makes an extra call to
         the categories endpoint and enriches every payment with a
         ``category_name`` field.  ``max_items`` caps the number of returned
-        items.
-        """
+        items after pagination.
+        """.format(pagination_doc=LIST_PAGINATION_DOC)
 
+        page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "GET"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
@@ -340,7 +379,8 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
 
     @mcp_server.tool(annotations=_ann(idi=True))
     def otask_payment_update(
-        payment_slug: str,
+        payment_slug: str | int | None = None,
+        payment_id: int | str | None = None,
         ws_slug: str | None = None,
         name: str | None = None,
         amount: float | int | str | None = None,
@@ -349,6 +389,8 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         description: str | None = None,
     ) -> dict[str, Any]:
         """Update a payment.
+
+        ``payment_id`` (int) can be used as alternative to ``payment_slug``.
 
         The MCP parameters ``date`` and ``type`` are mapped to the API fields
         ``payment_date`` and ``type_id`` respectively.
@@ -360,7 +402,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         endpoint_template = "/api/v1/ws/{ws_slug}/payments/{payment_slug}/update"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws, payment_slug=payment_slug)
+
         overrides = _compact_params(
             {
                 "name": name,
@@ -371,14 +413,34 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             }
         )
         if not overrides:
+            provisional_slug = None if _is_missing(payment_slug) else str(payment_slug)
+            if provisional_slug is None and payment_id is not None and not _is_missing(payment_id):
+                provisional_slug = str(payment_id)
+            endpoint = endpoint_template.format(
+                ws_slug=resolved_ws,
+                payment_slug=provisional_slug or "{payment_slug}",
+            )
             return _validation_error(method=method, endpoint=endpoint, error="Payment update body must not be empty")
 
         client = _get_client(config)
+        resolved_payment, id_err = _resolve_payment_identifier(
+            payment_slug,
+            payment_id,
+            method=method,
+            endpoint=endpoint_template,
+            client=client,
+            ws_slug=resolved_ws,
+        )
+        if id_err is not None:
+            return id_err
+
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, payment_slug=resolved_payment)
+
         current_payment, fetch_err = _fetch_payment_object(
             client,
             config,
             resolved_ws=resolved_ws,
-            payment_slug=payment_slug,
+            payment_slug=str(resolved_payment),
         )
         if fetch_err is not None:
             return fetch_err

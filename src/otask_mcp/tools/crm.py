@@ -15,6 +15,7 @@ from otask_mcp.tools._crm_helpers import (
     compact_crm_deal,
     resolve_deal_funnel_and_status,
 )
+from otask_mcp.tools._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 
 
 def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
@@ -184,6 +185,21 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             endpoint=endpoint,
         )
 
+    def _resolve_contact_identifier(
+        contact_slug: str | int | None,
+        contact_id: int | str | None,
+        *,
+        method: str,
+        endpoint: str,
+    ) -> tuple[str | None, dict[str, Any] | None]:
+        return _resolve_slug_identifier(
+            contact_slug,
+            contact_id,
+            slug_field="contact_slug",
+            method=method,
+            endpoint=endpoint,
+        )
+
     # ------------------------------------------------------------------
     # CRM Read tools
     # ------------------------------------------------------------------
@@ -233,12 +249,17 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         funnel: int | str,
         ws_slug: str | None = None,
         page: int | None = None,
+        limit: int | None = None,
         per_page: int | None = None,
         query: str | None = None,
         status_id: int | str | None = None,
     ) -> dict[str, Any]:
-        """List raw CRM deals for a funnel with optional server-side filters."""
+        """List raw CRM deals for a funnel with optional server-side filters.
 
+        {pagination_doc}
+        """.format(pagination_doc=LIST_PAGINATION_DOC)
+
+        page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "POST"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
@@ -258,14 +279,19 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         funnel: int | str,
         ws_slug: str | None = None,
         page: int | None = None,
+        limit: int | None = None,
         per_page: int | None = None,
         query: str | None = None,
         status_id: int | str | None = None,
         include_raw: bool = False,
         auto_paginate: bool = False,
     ) -> dict[str, Any]:
-        """List CRM deals for a funnel and return lightweight deal records."""
+        """List CRM deals for a funnel and return lightweight deal records.
 
+        {pagination_doc}
+        """.format(pagination_doc=LIST_PAGINATION_DOC)
+
+        page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "POST"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
@@ -338,12 +364,17 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
     def otask_crm_contacts_list(
         ws_slug: str | None = None,
         page: int | None = None,
+        limit: int | None = None,
         per_page: int | None = None,
         query: str | None = None,
         include_raw: bool = False,
     ) -> dict[str, Any]:
-        """List CRM contacts with pagination/search and return compact records."""
+        """List CRM contacts with pagination/search and return compact records.
 
+        {pagination_doc}
+        """.format(pagination_doc=LIST_PAGINATION_DOC)
+
+        page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "POST"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
@@ -368,12 +399,17 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
     def otask_crm_companies_list(
         ws_slug: str | None = None,
         page: int | None = None,
+        limit: int | None = None,
         per_page: int | None = None,
         query: str | None = None,
         include_raw: bool = False,
     ) -> dict[str, Any]:
-        """List CRM companies with pagination/search and return compact records."""
+        """List CRM companies with pagination/search and return compact records.
 
+        {pagination_doc}
+        """.format(pagination_doc=LIST_PAGINATION_DOC)
+
+        page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "POST"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
@@ -393,6 +429,74 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         result = _compact_collection_response(method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw)
         result["params"] = body
         return result
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    def otask_crm_company_get(
+        company_slug: str | int | None = None,
+        company_id: int | str | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Fetch a single CRM company by slug or id.
+
+        ``company_id`` (int) can be used as alternative to ``company_slug``.
+        """
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/companies/{company}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+
+        resolved_company, id_err = _resolve_company_identifier(
+            company_slug,
+            company_id,
+            method=method,
+            endpoint=endpoint_template,
+        )
+        if id_err is not None:
+            return id_err
+
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, company=resolved_company)
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    def otask_crm_contact_get(
+        contact_slug: str | int | None = None,
+        contact_id: int | str | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Fetch a single CRM contact by slug or id.
+
+        ``contact_id`` (int) can be used as alternative to ``contact_slug``.
+        """
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/contacts/{contact}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+
+        resolved_contact, id_err = _resolve_contact_identifier(
+            contact_slug,
+            contact_id,
+            method=method,
+            endpoint=endpoint_template,
+        )
+        if id_err is not None:
+            return id_err
+
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, contact=resolved_contact)
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     # ------------------------------------------------------------------
     # CRM Write tools
@@ -443,7 +547,8 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
 
     @mcp_server.tool(annotations=_ann(idi=True))
     def otask_crm_contact_update(
-        contact_slug: str,
+        contact_slug: str | int | None = None,
+        contact_id: int | str | None = None,
         ws_slug: str | None = None,
         name: str | None = None,
         email: str | None = None,
@@ -451,7 +556,10 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         company_id: int | str | None = None,
         position: str | None = None,
     ) -> dict[str, Any]:
-        """Update a CRM contact by slug. Pass ``name`` to update the display name."""
+        """Update a CRM contact by slug or id. Pass ``name`` to update the display name.
+
+        ``contact_id`` (int) can be used as alternative to ``contact_slug``.
+        """
 
         method = "PATCH"
         config = _config_factory()
@@ -459,7 +567,17 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/contacts/{contact_slug}"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws, contact_slug=contact_slug)
+
+        resolved_contact, id_err = _resolve_contact_identifier(
+            contact_slug,
+            contact_id,
+            method=method,
+            endpoint=endpoint_template,
+        )
+        if id_err is not None:
+            return id_err
+
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, contact_slug=resolved_contact)
         body = build_crm_contact_api_body(
             name=name,
             email=email,

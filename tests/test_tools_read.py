@@ -389,6 +389,28 @@ def test_tasks_list_uses_expected_filters(fake_setup: dict[str, Any]) -> None:
     }
 
 
+def test_tasks_list_accepts_limit_and_page_aliases(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_tasks_list(limit=5, page=2)
+
+    assert result["ok"] is True
+    assert last_request(fake_setup) == {
+        "method": "GET",
+        "path": "/api/v1/ws/main/tasks",
+        "params": {"page": 2, "per_page": 5},
+    }
+
+
+def test_tasks_compact_list_accepts_limit_and_page_aliases(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_tasks_compact_list(limit=5, page=2)
+
+    assert result["ok"] is True
+    assert last_request(fake_setup) == {
+        "method": "GET",
+        "path": "/api/v1/ws/main/tasks",
+        "params": {"page": 2, "per_page": 5},
+    }
+
+
 def test_tasks_compact_list_extracts_nested_tasks_and_preserves_cyrillic(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {
         "success": True,

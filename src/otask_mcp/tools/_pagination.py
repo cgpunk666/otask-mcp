@@ -6,6 +6,26 @@ from typing import Any, Callable
 
 from ._envelopes import DEFAULT_LIST_KEYS, extract_response_meta, unwrap_list
 
+LIST_PAGINATION_DOC = (
+    "Pagination: use ``limit`` to control page size (maps to API ``per_page``), "
+    "``page`` for the 1-based page number."
+)
+
+
+def resolve_page_and_limit(
+    *,
+    page: int | None = None,
+    limit: int | None = None,
+    per_page: int | None = None,
+) -> tuple[int | None, int | None]:
+    """Map agent-friendly ``limit``/``page`` to API ``per_page``/``page``.
+
+    ``limit`` is an alias for ``per_page``. When both are provided, ``limit`` wins.
+    """
+
+    resolved_per_page = limit if limit is not None else per_page
+    return page, resolved_per_page
+
 
 def paginate_all(
     do_request,

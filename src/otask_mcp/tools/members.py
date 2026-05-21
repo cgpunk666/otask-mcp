@@ -7,6 +7,8 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
+from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
+
 
 def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
     """Register members tools on the provided FastMCP instance."""
@@ -61,6 +63,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
     def otask_members_list(
         ws_slug: str | None = None,
         page: int | None = None,
+        limit: int | None = None,
         per_page: int | None = None,
         search: str | None = None,
         format: str = "json",
@@ -71,15 +74,17 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
     ) -> dict[str, Any]:
         """List workspace members (paginated).
 
+        {pagination_doc}
+
         Optional optimizations:
         - ``format``: output format — "json" (default), "compact", or "summary".
         - ``fields``: optional list of field names for projection.
         - ``max_items``: cap number of returned items.
         - ``auto_paginate``: fetch multiple pages automatically.
         - ``max_pages``: max pages when auto_paginate is used.
-        """
+        """.format(pagination_doc=LIST_PAGINATION_DOC)
 
-
+        page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "GET"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)

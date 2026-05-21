@@ -28,6 +28,7 @@ from ._envelopes import (
     resolve_priority_id,
     strip_task_search_params,
 )
+from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 
 
 def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
@@ -558,6 +559,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     def otask_tasks_list(
         ws_slug: str | None = None,
         page: int | None = None,
+        limit: int | None = None,
         per_page: int | None = None,
         separate_subtasks: bool | int | str | None = None,
         project: str | int | None = None,
@@ -579,14 +581,17 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         For token-efficient listing use ``otask_tasks_compact_list``. This tool
         returns full task objects (typically ~89% larger payloads).
 
+        {pagination_doc}
+
         Agent guidance:
         - Prefer ``otask_tasks_compact_list`` for routine triage and browsing.
         - Use this raw endpoint for advanced/debug cases where full upstream
           payload shape is required.
         - Avoid workspace-wide unfiltered scans; scope by project/performer/date.
         - ``search`` maps to the API ``query`` parameter for title/text search.
-        """
+        """.format(pagination_doc=LIST_PAGINATION_DOC)
     
+        page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "GET"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
@@ -638,6 +643,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     def otask_tasks_compact_list(
         ws_slug: str | None = None,
         page: int | None = None,
+        limit: int | None = None,
         per_page: int | None = None,
         separate_subtasks: bool | int | str | None = None,
         project: str | int | None = None,
@@ -663,6 +669,8 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     ) -> dict[str, Any]:
         """List tasks with server-side filters and return lightweight task records.
 
+        {pagination_doc}
+
         ``date_from`` and ``date_to`` map to oTask deadline filters.
         ``search`` filters by task title (server param + client-side fallback).
 
@@ -671,9 +679,10 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         - ``max_pages``: auto-fetch several pages in one tool call and merge results.
         - ``format``: output format — "json" (default), "compact", or "summary".
         - ``fields``: optional list of field names for projection (e.g. ["slug", "title", "status"]).
-        - ``max_items``: cap number of returned items.
-        """
+        - ``max_items``: cap number of returned items after pagination.
+        """.format(pagination_doc=LIST_PAGINATION_DOC)
 
+        page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "GET"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)

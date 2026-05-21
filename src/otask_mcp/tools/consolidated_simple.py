@@ -12,6 +12,7 @@ from otask_mcp.tools._storage_helpers import (
     build_storage_upload_file_variants,
     normalize_optional_storage_slug,
 )
+from otask_mcp.tools._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 
 
 def register_consolidated_simple_tools(
@@ -70,20 +71,24 @@ def register_consolidated_simple_tools(
         name: str | None = None,
         content: str | None = None,
         parent_id: int | str | None = None,
+        page: int | None = None,
+        limit: int | None = None,
+        per_page: int | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
         """Consolidated KB article tool.
 
         Actions: list, get, create, update, delete.
 
-        - list: no extra params needed
+        - list: optional pagination via ``limit``/``page`` ({pagination_doc})
         - get: requires article_slug
         - create: requires name (content optional, auto update-step)
         - update: requires article_slug, at least one of name/content
         - delete: requires article_slug (archive-then-delete flow)
-        """
+        """.format(pagination_doc=LIST_PAGINATION_DOC)
 
         if action == "list":
+            page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
             method = "GET"
             config = _config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
@@ -91,8 +96,9 @@ def register_consolidated_simple_tools(
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             endpoint = endpoint_template.format(ws_slug=resolved_ws)
+            params = _compact_params({"page": page, "per_page": per_page}) or None
             client = _get_client(config)
-            data, err = _do_request(client, config, method, endpoint)
+            data, err = _do_request(client, config, method, endpoint, params=params)
             if err is not None:
                 return err
             result = _normalize_success(method=method, endpoint=endpoint, data=data)

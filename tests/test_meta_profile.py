@@ -671,6 +671,19 @@ def test_call_blocks_destructive_suffixes() -> None:
         assert "blocked" in result["error"].lower()
 
 
+def test_call_blocks_consolidated_delete_actions() -> None:
+    """otask_call blocks destructive consolidated actions such as delete."""
+    cases = (
+        ("otask_article", {"action": "delete", "article_slug": "x"}),
+        ("otask_storage", {"action": "delete", "media_ids": [1]}),
+        ("otask_crm_funnel", {"action": "status_delete", "funnel": 1, "status": 2}),
+    )
+    for tool_name, args in cases:
+        result = server.otask_call(tool_name=tool_name, args=args)
+        assert result["ok"] is False, f"Should block {tool_name} {args}"
+        assert "blocked" in result["error"].lower()
+
+
 def test_call_blocks_marked_destructive() -> None:
     """otask_call blocks tools with destructiveHint=True annotation."""
     tools = server.mcp._tool_manager._tools
