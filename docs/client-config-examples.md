@@ -13,6 +13,8 @@ All examples keep `OTASK_ENABLE_RAW_REQUEST` disabled by default.
 - `OTASK_TIMEOUT` (optional, default `30`)
 - `OTASK_MAX_RETRIES` (optional, default `3` — max retry attempts for 5xx/network errors)
 - `OTASK_ENABLE_RAW_REQUEST` (optional, default `0`)
+- `OTASK_TOOL_DOMAINS` (optional, CSV of domains: tasks,crm,finance,projects,members,storage,articles,clients)
+- `OTASK_SHORT_DESCRIPTIONS` (optional, `1` to truncate descriptions to first sentence)
 
 ---
 
@@ -33,6 +35,8 @@ mcp_servers:
       OTASK_TIMEOUT: "${OTASK_TIMEOUT:-30}"
       OTASK_MAX_RETRIES: "${OTASK_MAX_RETRIES:-3}"
       OTASK_ENABLE_RAW_REQUEST: "${OTASK_ENABLE_RAW_REQUEST:-0}"
+      OTASK_TOOL_DOMAINS: "${OTASK_TOOL_DOMAINS:-}"
+      OTASK_SHORT_DESCRIPTIONS: "${OTASK_SHORT_DESCRIPTIONS:-0}"
 ```
 
 ---
@@ -54,7 +58,9 @@ Common location: `.cursor/mcp.json` in project root.
         "OTASK_DEFAULT_WS_SLUG": "${OTASK_DEFAULT_WS_SLUG}",
         "OTASK_TIMEOUT": "30",
         "OTASK_MAX_RETRIES": "3",
-        "OTASK_ENABLE_RAW_REQUEST": "0"
+        "OTASK_ENABLE_RAW_REQUEST": "0",
+        "OTASK_TOOL_DOMAINS": "",
+        "OTASK_SHORT_DESCRIPTIONS": "0"
       }
     }
   }
@@ -82,7 +88,9 @@ If your Cursor build does not expand `${VAR}` in JSON, inject values from OS env
         "OTASK_DEFAULT_WS_SLUG": "${OTASK_DEFAULT_WS_SLUG}",
         "OTASK_TIMEOUT": "30",
         "OTASK_MAX_RETRIES": "3",
-        "OTASK_ENABLE_RAW_REQUEST": "0"
+        "OTASK_ENABLE_RAW_REQUEST": "0",
+        "OTASK_TOOL_DOMAINS": "",
+        "OTASK_SHORT_DESCRIPTIONS": "0"
       }
     }
   }
@@ -101,7 +109,9 @@ If your Cursor build does not expand `${VAR}` in JSON, inject values from OS env
         "OTASK_USER": "${OTASK_USER}",
         "OTASK_PASSWORD": "${OTASK_PASSWORD}",
         "OTASK_MAX_RETRIES": "3",
-        "OTASK_ENABLE_RAW_REQUEST": "0"
+        "OTASK_ENABLE_RAW_REQUEST": "0",
+        "OTASK_TOOL_DOMAINS": "",
+        "OTASK_SHORT_DESCRIPTIONS": "0"
       }
     }
   }
@@ -129,7 +139,9 @@ OpenClaw commonly consumes standard MCP JSON server blocks. Use the same structu
         "OTASK_DEFAULT_WS_SLUG": "${OTASK_DEFAULT_WS_SLUG}",
         "OTASK_TIMEOUT": "30",
         "OTASK_MAX_RETRIES": "3",
-        "OTASK_ENABLE_RAW_REQUEST": "0"
+        "OTASK_ENABLE_RAW_REQUEST": "0",
+        "OTASK_TOOL_DOMAINS": "",
+        "OTASK_SHORT_DESCRIPTIONS": "0"
       }
     }
   }
@@ -155,7 +167,9 @@ If your OpenClaw build uses a different key name (`servers` vs `mcpServers`), ke
     "OTASK_DEFAULT_WS_SLUG": "${OTASK_DEFAULT_WS_SLUG}",
     "OTASK_TIMEOUT": "30",
     "OTASK_MAX_RETRIES": "3",
-    "OTASK_ENABLE_RAW_REQUEST": "0"
+    "OTASK_ENABLE_RAW_REQUEST": "0",
+    "OTASK_TOOL_DOMAINS": "",
+    "OTASK_SHORT_DESCRIPTIONS": "0"
   }
 }
 ```

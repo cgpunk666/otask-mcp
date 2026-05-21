@@ -136,6 +136,25 @@ WRITE_SUFFIXES: tuple[str, ...] = (
     "_create_folder", "_submit", "_patch",
 )
 
+# Mapping from user-facing domain names to internal domain tags
+# used by classify_domain(). System domains are always included.
+DOMAIN_TOOL_MAP: dict[str, frozenset[str]] = {
+    "tasks": frozenset({"tasks", "comments", "kanban", "tags", "custom-fields"}),
+    "projects": frozenset({"projects", "boards"}),
+    "crm": frozenset({"crm"}),
+    "members": frozenset({"members", "roles"}),
+    "finance": frozenset({"finance"}),
+    "storage": frozenset({"storage"}),
+    "articles": frozenset({"knowledge-base"}),
+    "clients": frozenset({"clients"}),
+}
+
+# Domains that are always included regardless of OTASK_TOOL_DOMAINS
+SYSTEM_DOMAINS: frozenset[str] = frozenset({
+    "workspace", "users", "auth", "system", "metadata", "search",
+    "escape-hatch", "reporting", "uncategorized",
+})
+
 
 @dataclass(frozen=True)
 class InventoryRow:
@@ -171,6 +190,24 @@ def classify_domain(tool_name: str) -> str:
         if tool_name.startswith(prefix):
             return domain
     return "uncategorized"
+
+
+def expand_domains(user_domains: set[str]) -> set[str]:
+    """Expand user-facing domain names (tasks, crm) to internal domain tags."""
+    expanded = set(SYSTEM_DOMAINS)
+    for d in user_domains:
+        mapped = DOMAIN_TOOL_MAP.get(d)
+        if mapped is not None:
+            expanded |= mapped
+        else:
+            expanded.add(d)  # pass through unknowns for forward compat
+    return expanded
+
+
+def domains_for_tool(tool_name: str, allowed_domains: set[str]) -> bool:
+    """Return True if tool belongs to one of the allowed domains."""
+    tool_domain = classify_domain(tool_name)
+    return tool_domain in allowed_domains
 
 
 def classify_profiles(tool_name: str) -> tuple[str, ...]:

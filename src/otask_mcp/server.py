@@ -11,6 +11,7 @@ from mcp.server.fastmcp import FastMCP
 from .client import OtaskAPIError, OtaskClient
 from .config import OtaskConfig
 from .structured_logging import ensure_correlation_id, log_tool_event
+from .tool_inventory import classify_domain, expand_domains
 from .tool_inventory import domain_tag as _domain_tag
 from .tools.clients import register_clients_tools
 from .tools.crm import register_crm_tools
@@ -176,12 +177,43 @@ def apply_tool_profile(
         if not current_desc.startswith("["):
             tool.description = f"{tag} {current_desc}"
 
+    # Truncate descriptions if OTASK_SHORT_DESCRIPTIONS=1
+    if os.getenv("OTASK_SHORT_DESCRIPTIONS") == "1":
+        for tool_name in list(server._tool_manager._tools.keys()):
+            tool = server._tool_manager._tools[tool_name]
+            desc = tool.description or ""
+            # Keep domain tag prefix (e.g. "[tasks/read] ")
+            tag_prefix = ""
+            rest = desc
+            if desc.startswith("["):
+                bracket_end = desc.find("] ")
+                if bracket_end != -1:
+                    tag_prefix = desc[:bracket_end + 2]
+                    rest = desc[bracket_end + 2:]
+            # Truncate to first sentence (period+space, newline, or 150 chars)
+            first_line = rest.split("\n")[0]
+            if ". " in first_line:
+                first_sentence = first_line.split(". ")[0] + "."
+            else:
+                first_sentence = first_line
+            if len(first_sentence) > 150:
+                first_sentence = first_sentence[:147] + "..."
+            tool.description = tag_prefix + first_sentence
+
     keep_names = _resolve_tool_profile_selection(
         available_tool_names=tool_names,
         profile_name=resolved_profile_name,
         include_names=resolved_include,
         exclude_names=resolved_exclude,
     )
+
+    # New: domain-based filtering via OTASK_TOOL_DOMAINS env var
+    domains_raw = os.getenv("OTASK_TOOL_DOMAINS")
+    if domains_raw and resolved_profile_name == "full":
+        user_domains = {d.strip() for d in domains_raw.split(",") if d.strip()}
+        allowed = expand_domains(user_domains)
+        keep_names = {n for n in keep_names if classify_domain(n) in allowed}
+
     for tool_name in tool_names - keep_names:
         server.remove_tool(tool_name)
     return keep_names
