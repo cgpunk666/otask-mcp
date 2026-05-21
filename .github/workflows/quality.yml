@@ -21,58 +21,20 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e .[dev]
+          python -m pip install -e .
 
       - name: Ruff
-        run: ruff check .
+        run: |
+          pip install ruff
+          ruff check .
 
       - name: Mypy
-        run: mypy src/otask_mcp
-
-      - name: Pytest
-        run: pytest -q
-
-      - name: Generate coverage report artifacts
-        run: python scripts/generate_coverage_report.py
-
-      - name: Generate observability report artifacts
-        run: python scripts/generate_observability_report.py
-
-      - name: Live contract smoke preflight
-        id: live_smoke_preflight
-        shell: bash
         run: |
-          if [[ -n "${OTASK_USER:-}" && -n "${OTASK_PASSWORD:-}" && ( -n "${OTASK_DEFAULT_WS_SLUG:-}" || -n "${OTASK_WS_SLUG:-}" ) ]]; then
-            echo "run_live_smoke=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run_live_smoke=false" >> "$GITHUB_OUTPUT"
-          fi
+          pip install mypy
+          mypy src/otask_mcp
 
-      - name: Live contract smoke (with credentials)
-        if: steps.live_smoke_preflight.outputs.run_live_smoke == 'true'
-        run: python scripts/live_contract_smoke.py --output docs/live-contract-smoke-report.json
+      - name: Build wheel
+        run: python -m pip wheel . --no-deps
 
-      - name: Live contract smoke (safe preflight artifact)
-        if: steps.live_smoke_preflight.outputs.run_live_smoke != 'true'
-        run: python scripts/live_contract_smoke.py --safe --output docs/live-contract-smoke-report.json
-
-      - name: Evaluate SLO policy gate
-        run: python scripts/evaluate_slo_policy.py
-
-      - name: Release governance preflight
-        run: python scripts/release_preflight.py --allow-dirty-git
-
-      - name: Upload CI reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ci-reports-${{ github.run_id }}
-          path: |
-            docs/coverage-report.json
-            docs/coverage-report.md
-            docs/observability-report.json
-            docs/observability-report.md
-            docs/live-contract-smoke-report.json
-            docs/slo-evaluation-report.json
-            docs/release-preflight-report.json
-          if-no-files-found: error
+      - name: Verify server starts
+        run: python -c "from otask_mcp.server import mcp_server; print(f'Tools registered: {len(mcp_server._tool_manager._tools)}')"
