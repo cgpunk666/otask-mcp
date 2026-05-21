@@ -2,7 +2,9 @@
   "meta": {
     "source": [
       "/home/clawd/workspace/otask-mcp/src/otask_mcp/server.py",
+      "/home/clawd/workspace/otask-mcp/src/otask_mcp/tools/clients.py",
       "/home/clawd/workspace/otask-mcp/src/otask_mcp/tools/crm.py",
+      "/home/clawd/workspace/otask-mcp/src/otask_mcp/tools/members.py",
       "/home/clawd/workspace/otask-mcp/src/otask_mcp/tools/projects.py",
       "/home/clawd/workspace/otask-mcp/src/otask_mcp/tools/tasks.py"
     ],

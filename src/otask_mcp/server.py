@@ -12,12 +12,13 @@ from .client import OtaskAPIError, OtaskClient
 from .config import OtaskConfig
 from .endpoints import search_endpoints
 from .structured_logging import ensure_correlation_id, log_tool_event
+from .tools.clients import register_clients_tools
 from .tools.crm import register_crm_tools
+from .tools.members import register_members_tools
 from .tools.projects import register_projects_tools
 from .tools.tasks import register_task_tools
 
 mcp = FastMCP("otask")
-
 
 _TOOL_PROFILE_PREFIXES: dict[str, tuple[str, ...]] = {
     "full": ("otask_",),
@@ -42,7 +43,6 @@ _TOOL_PROFILE_PREFIXES: dict[str, tuple[str, ...]] = {
     ),
 }
 
-
 def _parse_csv_env_list(raw: str | None) -> set[str]:
     """Parse comma-separated env var values into a normalized tool-name set."""
 
@@ -50,12 +50,10 @@ def _parse_csv_env_list(raw: str | None) -> set[str]:
         return set()
     return {part.strip() for part in raw.split(",") if part.strip()}
 
-
 def _matches_any_prefix(name: str, prefixes: tuple[str, ...]) -> bool:
     """Return True if tool name begins with any configured prefix."""
 
     return any(name.startswith(prefix) for prefix in prefixes)
-
 
 def _resolve_tool_profile_selection(
     *,
@@ -79,7 +77,6 @@ def _resolve_tool_profile_selection(
     if exclude_names:
         selected -= exclude_names
     return selected
-
 
 def apply_tool_profile(
     mcp_server: FastMCP | None = None,
@@ -110,12 +107,10 @@ def apply_tool_profile(
         server.remove_tool(tool_name)
     return keep_names
 
-
 def _config_factory() -> OtaskConfig:
     """Return runtime configuration loaded from the environment."""
 
     return OtaskConfig.from_env()
-
 
 def _client_factory(config: OtaskConfig | None = None) -> OtaskClient:
     """Return an oTask API client.
@@ -126,11 +121,9 @@ def _client_factory(config: OtaskConfig | None = None) -> OtaskClient:
 
     return OtaskClient(config)
 
-
 _DEFAULT_CLIENT_FACTORY = _client_factory
 _shared_client: OtaskClient | None = None
 _shared_client_key: tuple[Any, ...] | None = None
-
 
 def _client_cache_key(config: OtaskConfig) -> tuple[Any, ...]:
     """Return a non-secret cache key for shared API client reuse."""
@@ -144,7 +137,6 @@ def _client_cache_key(config: OtaskConfig) -> tuple[Any, ...]:
         config.enable_raw_request,
     )
 
-
 def _reset_shared_client() -> None:
     """Close and clear the shared oTask client.
 
@@ -157,7 +149,6 @@ def _reset_shared_client() -> None:
         _shared_client.close()
     _shared_client = None
     _shared_client_key = None
-
 
 def _get_client(config: OtaskConfig | None = None) -> OtaskClient:
     """Return a process-shared oTask client for default runtime usage.
@@ -179,12 +170,10 @@ def _get_client(config: OtaskConfig | None = None) -> OtaskClient:
         _shared_client_key = key
     return _shared_client
 
-
 def _compact_params(params: dict[str, Any]) -> dict[str, Any]:
     """Drop query parameters that were not provided by the caller."""
 
     return {key: value for key, value in params.items() if value is not None}
-
 
 def _make_error(
     error: str,
@@ -208,7 +197,6 @@ def _make_error(
     payload.update(extra)
     return payload
 
-
 def _normalize_success(*, method: str, endpoint: str, data: Any) -> dict[str, Any]:
     """Wrap an oTask response with stable MCP metadata."""
 
@@ -218,7 +206,6 @@ def _normalize_success(*, method: str, endpoint: str, data: Any) -> dict[str, An
         "endpoint": endpoint,
         "data": data,
     }
-
 
 _FEATURE_GATED_ENDPOINT_HINTS = (
     "/kanbans",
@@ -233,7 +220,6 @@ _FEATURE_GATED_BODY_HINTS = (
     "not available for your plan",
     "тариф",
 )
-
 
 def _is_feature_unavailable_404(*, status_code: int | None, endpoint: str, body: Any) -> bool:
     """Classify 404 responses that likely come from feature-gated modules.
@@ -252,7 +238,6 @@ def _is_feature_unavailable_404(*, status_code: int | None, endpoint: str, body:
     body_text = str(body).casefold()
     return any(hint in body_text for hint in _FEATURE_GATED_BODY_HINTS)
 
-
 def _error_code_for_endpoint(status_code: int | None, endpoint: str, *, body: Any = None) -> str:
     """Map HTTP status + endpoint/body to stable MCP error codes."""
 
@@ -267,7 +252,6 @@ def _error_code_for_endpoint(status_code: int | None, endpoint: str, *, body: An
     if status_code in {401, 403}:
         return "forbidden"
     return "request_failed"
-
 
 def _normalize_error(error: OtaskAPIError, *, method: str, endpoint: str) -> dict[str, Any]:
     """Wrap a normalized client error with endpoint metadata."""
@@ -294,7 +278,6 @@ def _normalize_error(error: OtaskAPIError, *, method: str, endpoint: str) -> dic
         error_code=error_code,
     )
 
-
 def _missing_ws_error(*, method: str, endpoint: str) -> dict[str, Any]:
     return _make_error(
         "ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured",
@@ -302,7 +285,6 @@ def _missing_ws_error(*, method: str, endpoint: str) -> dict[str, Any]:
         method=method.upper(),
         endpoint=endpoint,
     )
-
 
 def _validation_error(*, method: str, endpoint: str, error: str, **extra: Any) -> dict[str, Any]:
     """Return a safe local validation error without contacting oTask."""
@@ -315,7 +297,6 @@ def _validation_error(*, method: str, endpoint: str, error: str, **extra: Any) -
         **extra,
     )
 
-
 def _timeout_error(config: OtaskConfig, *, method: str, endpoint: str) -> dict[str, Any]:
     """Return a user-friendly timeout error."""
 
@@ -325,7 +306,6 @@ def _timeout_error(config: OtaskConfig, *, method: str, endpoint: str) -> dict[s
         method=method.upper(),
         endpoint=endpoint,
     )
-
 
 def _connect_error(config: OtaskConfig, *, method: str, endpoint: str) -> dict[str, Any]:
     """Return a user-friendly connection error."""
@@ -337,12 +317,10 @@ def _connect_error(config: OtaskConfig, *, method: str, endpoint: str) -> dict[s
         endpoint=endpoint,
     )
 
-
 def _is_missing(value: Any) -> bool:
     """Treat None and blank strings as missing, while preserving falsy IDs like 0."""
 
     return value is None or (isinstance(value, str) and not value.strip())
-
 
 def _is_absolute_or_protocol_relative_path(path: str) -> bool:
     """Return whether a raw path attempts to escape the configured base URL."""
@@ -350,12 +328,10 @@ def _is_absolute_or_protocol_relative_path(path: str) -> bool:
     lowered = path.strip().lower()
     return lowered.startswith(("http://", "https://", "//"))
 
-
 def _resolve_ws_slug(config: OtaskConfig, ws_slug: str | None) -> str | None:
     """Use explicit workspace slug, or fall back to OTASK_DEFAULT_WS_SLUG."""
 
     return ws_slug or config.default_ws_slug
-
 
 def _extract_ws_slug_from_endpoint(endpoint: str) -> str | None:
     """Extract workspace slug from common /ws/{slug}/ paths."""
@@ -366,7 +342,6 @@ def _extract_ws_slug_from_endpoint(endpoint: str) -> str | None:
     tail = endpoint.split(marker, 1)[1]
     return tail.split("/", 1)[0] or None
 
-
 def _pick_name(value: Any) -> Any:
     """Return a compact display object for nested oTask entities."""
 
@@ -376,7 +351,6 @@ def _pick_name(value: Any) -> Any:
         "id": value.get("id"),
         "name": value.get("name") or value.get("title") or value.get("full_name") or value.get("full_name_short"),
     }
-
 
 def _extract_task_items(data: Any) -> list[dict[str, Any]]:
     """Find a task list in common oTask response shapes."""
@@ -399,7 +373,6 @@ def _extract_task_items(data: Any) -> list[dict[str, Any]]:
                 return nested
     return []
 
-
 def _extract_items(data: Any, *, candidate_keys: tuple[str, ...] = ("items", "records", "data")) -> list[dict[str, Any]]:
     """Find a list of JSON objects in common oTask collection response shapes."""
 
@@ -420,7 +393,6 @@ def _extract_items(data: Any, *, candidate_keys: tuple[str, ...] = ("items", "re
                 return nested
     return []
 
-
 def _extract_response_meta(data: Any) -> dict[str, Any]:
     """Return lightweight pagination/meta fields from an oTask response."""
 
@@ -436,7 +408,6 @@ def _extract_response_meta(data: Any) -> dict[str, Any]:
             if key in nested_data and key not in meta:
                 meta[key] = nested_data[key]
     return meta
-
 
 def _compact_task(task: dict[str, Any]) -> dict[str, Any]:
     """Project a raw oTask task into fields agents usually need."""
@@ -464,7 +435,6 @@ def _compact_task(task: dict[str, Any]) -> dict[str, Any]:
         "url": task.get("url") or task.get("link"),
     }
 
-
 def _compact_people(value: Any) -> list[Any]:
     """Return compact display objects for one or many people-like entities."""
 
@@ -476,7 +446,6 @@ def _compact_people(value: Any) -> list[Any]:
         iterable = []
     return [_pick_name(item) for item in iterable if item is not None]
 
-
 def _first_present(mapping: dict[str, Any], keys: tuple[str, ...]) -> Any:
     """Return the first value whose key exists, preserving falsy values like 0."""
 
@@ -484,7 +453,6 @@ def _first_present(mapping: dict[str, Any], keys: tuple[str, ...]) -> Any:
         if key in mapping:
             return mapping[key]
     return None
-
 
 def _do_request(
     client: OtaskClient,
@@ -569,7 +537,6 @@ def _do_request(
     )
     return data, None
 
-
 def _get_json(method: str, endpoint: str, *, params: dict[str, Any] | None = None) -> dict[str, Any]:
     """Perform a GET request and return a normalized MCP tool result."""
 
@@ -586,7 +553,6 @@ def _get_json(method: str, endpoint: str, *, params: dict[str, Any] | None = Non
     if err is not None:
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
-
 
 def _post_json(endpoint: str, *, body: dict[str, Any] | None = None) -> dict[str, Any]:
     """Perform a POST request with a JSON body and return a normalized tool result."""
@@ -605,7 +571,6 @@ def _post_json(endpoint: str, *, body: dict[str, Any] | None = None) -> dict[str
     if err is not None:
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
-
 
 def _compact_collection_response(
     *,
@@ -626,12 +591,10 @@ def _compact_collection_response(
         compact_data["raw"] = data
     return _normalize_success(method=method, endpoint=endpoint, data=compact_data)
 
-
 @mcp.tool()
 def otask_health() -> dict[str, Any]:
     """Return a placeholder health check for the oTask MCP server."""
     return {"ok": True, "status": "ok", "service": "otask-mcp"}
-
 
 @mcp.tool()
 def otask_auth_status() -> dict[str, Any]:
@@ -674,14 +637,12 @@ def otask_auth_status() -> dict[str, Any]:
     status.update({"authenticated": True, "login": safe_login_fields})
     return _normalize_success(method=method, endpoint=endpoint, data=status)
 
-
 @mcp.tool()
 def otask_teams_list() -> dict[str, Any]:
     """List oTask teams available to the authenticated user."""
 
     endpoint = "/api/v1/teams"
     return _get_json("GET", endpoint)
-
 
 @mcp.tool()
 def otask_global_search(query: str, ws_slug: str | None = None) -> dict[str, Any]:
@@ -701,11 +662,9 @@ def otask_global_search(query: str, ws_slug: str | None = None) -> dict[str, Any
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-
 # ---------------------------------------------------------------------------
 # Finance tools
 # ---------------------------------------------------------------------------
-
 
 @mcp.tool()
 def otask_payments_list(
@@ -750,7 +709,6 @@ def otask_payments_list(
     if err is not None:
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
-
 
 @mcp.tool()
 def otask_payment_create(
@@ -802,7 +760,6 @@ def otask_payment_create(
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-
 @mcp.tool()
 def otask_payment_update(
     payment_slug: str,
@@ -841,7 +798,6 @@ def otask_payment_update(
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-
 @mcp.tool()
 def otask_payments_delete(
     payment_ids: list[int] | list[str] | None = None,
@@ -867,7 +823,6 @@ def otask_payments_delete(
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-
 @mcp.tool()
 def otask_payment_categories_list(
     ws_slug: str | None = None,
@@ -886,7 +841,6 @@ def otask_payment_categories_list(
     if err is not None:
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
-
 
 @mcp.tool()
 def otask_payment_category_create(
@@ -920,7 +874,6 @@ def otask_payment_category_create(
     except OtaskAPIError as exc:
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
-
 
 @mcp.tool()
 def otask_payment_analytics(
@@ -958,11 +911,9 @@ def otask_payment_analytics(
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-
 # ---------------------------------------------------------------------------
 # Storage tools
 # ---------------------------------------------------------------------------
-
 
 @mcp.tool()
 def otask_storage_browse(
@@ -990,7 +941,6 @@ def otask_storage_browse(
     if err is not None:
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
-
 
 @mcp.tool()
 def otask_storage_create_folder(
@@ -1026,7 +976,6 @@ def otask_storage_create_folder(
     except OtaskAPIError as exc:
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
-
 
 @mcp.tool()
 def otask_storage_upload(
@@ -1082,7 +1031,6 @@ def otask_storage_upload(
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-
 @mcp.tool()
 def otask_storage_download(
     media_slug: str | None = None,
@@ -1110,7 +1058,6 @@ def otask_storage_download(
     if err is not None:
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
-
 
 @mcp.tool()
 def otask_storage_rename(
@@ -1152,7 +1099,6 @@ def otask_storage_rename(
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-
 @mcp.tool()
 def otask_storage_delete(
     media_ids: list[int] | list[str] | None = None,
@@ -1178,137 +1124,13 @@ def otask_storage_delete(
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-
 # ---------------------------------------------------------------------------
 # Clients tools
 # ---------------------------------------------------------------------------
 
-
-@mcp.tool()
-def otask_clients_list(
-    ws_slug: str | None = None,
-    page: int | None = None,
-    per_page: int | None = None,
-    search: str | None = None,
-) -> dict[str, Any]:
-    """List clients with optional pagination and search filters."""
-
-    method = "GET"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/clients"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws)
-    params = _compact_params(
-        {
-            "page": page,
-            "per_page": per_page,
-            "search": search,
-        }
-    )
-    client = _get_client(config)
-    data, err = _do_request(
-        client,
-        config,
-        method,
-        endpoint,
-        params=params,
-        ws_slug=_extract_ws_slug_from_endpoint(endpoint),
-    )
-    if err is not None:
-        return err
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-
-@mcp.tool()
-def otask_client_create(
-    name: str | None = None,
-    email: str | None = None,
-    phone: str | None = None,
-    company_name: str | None = None,
-    description: str | None = None,
-    ws_slug: str | None = None,
-) -> dict[str, Any]:
-    """Create a client. Only ``name`` is required."""
-
-    method = "POST"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/clients/create"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws)
-
-    if _is_missing(name):
-        return _validation_error(
-            method=method,
-            endpoint=endpoint,
-            error="Missing required client create field(s): name",
-            missing_fields=["name"],
-        )
-
-    body = _compact_params(
-        {
-            "name": name,
-            "email": email,
-            "phone": phone,
-            "company_name": company_name,
-            "description": description,
-        }
-    )
-
-    client = _get_client(config)
-    try:
-        data = client.request(method, endpoint, json=body)
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-
-@mcp.tool()
-def otask_client_update(
-    client_slug: str,
-    ws_slug: str | None = None,
-    name: str | None = None,
-    email: str | None = None,
-    phone: str | None = None,
-    company_name: str | None = None,
-    description: str | None = None,
-) -> dict[str, Any]:
-    """Update a client by slug."""
-
-    method = "POST"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/clients/{client_slug}/update"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws, client_slug=client_slug)
-    body = _compact_params(
-        {
-            "name": name,
-            "email": email,
-            "phone": phone,
-            "company_name": company_name,
-            "description": description,
-        }
-    )
-    if not body:
-        return _validation_error(method=method, endpoint=endpoint, error="Client update body must not be empty")
-
-    client = _get_client(config)
-    try:
-        data = client.request(method, endpoint, json=body)
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-
 # ---------------------------------------------------------------------------
 # Knowledge Base tools
 # ---------------------------------------------------------------------------
-
 
 @mcp.tool()
 def otask_articles_list(ws_slug: str | None = None) -> dict[str, Any]:
@@ -1327,16 +1149,13 @@ def otask_articles_list(ws_slug: str | None = None) -> dict[str, Any]:
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-
 # ---------------------------------------------------------------------------
 # Reports tools
 # ---------------------------------------------------------------------------
 
-
 # ---------------------------------------------------------------------------
 # Knowledge Base write tools
 # ---------------------------------------------------------------------------
-
 
 @mcp.tool()
 def otask_article_get(
@@ -1357,7 +1176,6 @@ def otask_article_get(
     if err is not None:
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
-
 
 @mcp.tool()
 def otask_article_create(
@@ -1399,7 +1217,6 @@ def otask_article_create(
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-
 @mcp.tool()
 def otask_article_update(
     article_slug: str,
@@ -1432,7 +1249,6 @@ def otask_article_update(
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-
 @mcp.tool()
 def otask_article_delete(
     article_slug: str,
@@ -1455,137 +1271,9 @@ def otask_article_delete(
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-
 # ---------------------------------------------------------------------------
 # Team/Workspace tools
 # ---------------------------------------------------------------------------
-
-
-@mcp.tool()
-def otask_members_list(
-    ws_slug: str | None = None,
-    page: int | None = None,
-    per_page: int | None = None,
-    search: str | None = None,
-) -> dict[str, Any]:
-    """List workspace members (paginated)."""
-
-    method = "GET"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/members"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws)
-    params = _compact_params({"page": page, "per_page": per_page, "search": search})
-    client = _get_client(config)
-    data, err = _do_request(
-        client,
-        config,
-        method,
-        endpoint,
-        params=params,
-        ws_slug=_extract_ws_slug_from_endpoint(endpoint),
-    )
-    if err is not None:
-        return err
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-
-@mcp.tool()
-def otask_member_get(
-    member_id: int | str,
-    ws_slug: str | None = None,
-) -> dict[str, Any]:
-    """Get detailed info for a workspace member."""
-
-    method = "GET"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/members/{member_id}/info"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws, member_id=member_id)
-    client = _get_client(config)
-    data, err = _do_request(client, config, method, endpoint)
-    if err is not None:
-        return err
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-
-@mcp.tool()
-def otask_member_invite(
-    emails: list[str],
-    ws_slug: str | None = None,
-    role_id: int | str | None = None,
-) -> dict[str, Any]:
-    """Invite users to a workspace by email."""
-
-    method = "POST"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/members/invite"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws)
-    if not emails:
-        return _validation_error(method=method, endpoint=endpoint, error="emails must not be empty")
-    body = _compact_params({"emails": emails, "role_id": role_id})
-
-    client = _get_client(config)
-    try:
-        data = client.request(method, endpoint, json=body)
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-
-@mcp.tool()
-def otask_member_change_role(
-    member_id: int | str,
-    role_id: int | str,
-    ws_slug: str | None = None,
-) -> dict[str, Any]:
-    """Change a workspace member's role."""
-
-    method = "POST"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/members/change-role"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws)
-
-    client = _get_client(config)
-    try:
-        data = client.request(method, endpoint, json={"member_id": member_id, "role_id": role_id})
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-
-@mcp.tool()
-def otask_member_remove(
-    member_id: int | str,
-    ws_slug: str | None = None,
-) -> dict[str, Any]:
-    """Remove a member from a workspace."""
-
-    method = "DELETE"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/members/{member_id}/destroy"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws, member_id=member_id)
-
-    client = _get_client(config)
-    try:
-        data = client.request(method, endpoint)
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
 
 @mcp.tool()
 def otask_roles_list(
@@ -1605,7 +1293,6 @@ def otask_roles_list(
     if err is not None:
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
-
 
 @mcp.tool()
 def otask_role_create(
@@ -1633,7 +1320,6 @@ def otask_role_create(
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-
 @mcp.tool()
 def otask_workspace_statistics(
     ws_slug: str | None = None,
@@ -1653,26 +1339,21 @@ def otask_workspace_statistics(
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-
 # ---------------------------------------------------------------------------
 # Board CRUD tools
 # ---------------------------------------------------------------------------
-
 
 # ---------------------------------------------------------------------------
 # Task Custom Fields CRUD
 # ---------------------------------------------------------------------------
 
-
 # ---------------------------------------------------------------------------
 # Task advanced: columns, checklists, recurring, search, media, list views
 # ---------------------------------------------------------------------------
 
-
 # ---------------------------------------------------------------------------
 # Users & Members
 # ---------------------------------------------------------------------------
-
 
 @mcp.tool()
 def otask_user_get() -> dict[str, Any]:
@@ -1688,7 +1369,6 @@ def otask_user_get() -> dict[str, Any]:
     except OtaskAPIError as exc:
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
-
 
 @mcp.tool()
 def otask_user_update_settings(
@@ -1707,7 +1387,6 @@ def otask_user_update_settings(
     except OtaskAPIError as exc:
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
-
 
 @mcp.tool()
 def otask_user_update(
@@ -1731,148 +1410,6 @@ def otask_user_update(
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-
-@mcp.tool()
-def otask_member_info(
-    member_id: int | str,
-    ws_slug: str | None = None,
-) -> dict[str, Any]:
-    """Get detailed info about a workspace member."""
-
-    method = "GET"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/members/{id}/info"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws, id=member_id)
-
-    client = _get_client(config)
-    data, err = _do_request(client, config, method, endpoint)
-    if err is not None:
-        return err
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-
-@mcp.tool()
-def otask_member_update(
-    member_id: int | str,
-    ws_slug: str | None = None,
-    role_id: int | str | None = None,
-) -> dict[str, Any]:
-    """Update a workspace member (e.g. change role)."""
-
-    method = "PUT"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/members/{id}/update"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws, id=member_id)
-
-    body = _compact_params({"role_id": role_id})
-    if not body:
-        return _validation_error(method=method, endpoint=endpoint, error="Update body must not be empty")
-
-    client = _get_client(config)
-    try:
-        data = client.request(method, endpoint, json=body)
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-
-@mcp.tool()
-def otask_member_destroy(
-    member_id: int | str,
-    ws_slug: str | None = None,
-) -> dict[str, Any]:
-    """Remove a member from the workspace."""
-
-    method = "DELETE"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/members/{id}/destroy"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws, id=member_id)
-
-    client = _get_client(config)
-    try:
-        data = client.request(method, endpoint)
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-
-@mcp.tool()
-def otask_member_cancel_invite(
-    member_id: int | str,
-    ws_slug: str | None = None,
-) -> dict[str, Any]:
-    """Cancel a pending workspace invitation."""
-
-    method = "DELETE"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/members/{id}/cancel"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws, id=member_id)
-
-    client = _get_client(config)
-    try:
-        data = client.request(method, endpoint)
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-
-@mcp.tool()
-def otask_member_accept(
-    member_id: int | str,
-    ws_slug: str | None = None,
-) -> dict[str, Any]:
-    """Accept a workspace invitation."""
-
-    method = "POST"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/members/{id}/accept"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws, id=member_id)
-
-    client = _get_client(config)
-    try:
-        data = client.request(method, endpoint)
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-
-@mcp.tool()
-def otask_members_export(
-    ws_slug: str | None = None,
-) -> dict[str, Any]:
-    """Export workspace members list."""
-
-    method = "POST"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/members/export"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws)
-
-    client = _get_client(config)
-    try:
-        data = client.request(method, endpoint)
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-
 @mcp.tool()
 def otask_payments_export(
     ws_slug: str | None = None,
@@ -1895,31 +1432,6 @@ def otask_payments_export(
     except OtaskAPIError as exc:
         return _normalize_error(exc, method=method, endpoint=endpoint)
     return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-
-@mcp.tool()
-def otask_clients_export(
-    ws_slug: str | None = None,
-    format: str | None = None,
-) -> dict[str, Any]:
-    """Export clients from a workspace."""
-
-    method = "POST"
-    config = _config_factory()
-    resolved_ws = _resolve_ws_slug(config, ws_slug)
-    endpoint_template = "/api/v1/ws/{ws_slug}/clients/export"
-    if not resolved_ws:
-        return _missing_ws_error(method=method, endpoint=endpoint_template)
-    endpoint = endpoint_template.format(ws_slug=resolved_ws)
-
-    body = _compact_params({"format": format})
-    client = _get_client(config)
-    try:
-        data = client.request(method, endpoint, json=body or None)
-    except OtaskAPIError as exc:
-        return _normalize_error(exc, method=method, endpoint=endpoint)
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
 
 @mcp.tool()
 def otask_raw_request(
@@ -1968,14 +1480,12 @@ def otask_raw_request(
         return _normalize_error(exc, method=method_upper, endpoint=path)
     return _normalize_success(method=method_upper, endpoint=path, data=data)
 
-
 @mcp.tool()
 def otask_endpoint_search(query: str, section: str | None = None, limit: int = 20) -> dict[str, Any]:
     """Search the local extracted oTask endpoint catalog without credentials or network."""
 
     data = search_endpoints(query=query, section=section, limit=limit)
     return _normalize_success(method="LOCAL", endpoint="otask_endpoints.json", data=data)
-
 
 _TASK_TOOL_EXPORTS = register_task_tools(mcp, helpers=globals())
 globals().update(_TASK_TOOL_EXPORTS)
@@ -1985,8 +1495,10 @@ globals().update(_CRM_TOOL_EXPORTS)
 
 _PROJECTS_TOOL_EXPORTS = register_projects_tools(mcp, helpers=globals())
 globals().update(_PROJECTS_TOOL_EXPORTS)
-
-
+_CLIENTS_TOOL_EXPORTS = register_clients_tools(mcp, helpers=globals())
+globals().update(_CLIENTS_TOOL_EXPORTS)
+_MEMBERS_TOOL_EXPORTS = register_members_tools(mcp, helpers=globals())
+globals().update(_MEMBERS_TOOL_EXPORTS)
 
 def main() -> None:
     """Run the MCP server using stdio transport."""
