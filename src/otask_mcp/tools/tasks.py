@@ -9,6 +9,16 @@ from mcp.server.fastmcp import FastMCP
 
 from ..config import OtaskConfig
 from mcp.types import ToolAnnotations as _TA
+from ._envelopes import (
+    DEFAULT_TAG_COLOR,
+    build_interval_add_body,
+    build_tasks_list_params,
+    extract_created_task_identity,
+    extract_subtasks_from_task,
+    merge_task_patch_body,
+    merge_task_update_body,
+    post_filter_tasks,
+)
 
 
 def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
@@ -94,54 +104,27 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     def _extract_created_task_identity(payload: Any) -> tuple[str | None, int | str | None]:
         """Extract created task slug/id from heterogeneous nested create responses."""
 
-        if not isinstance(payload, dict):
-            return (None, None)
+        return extract_created_task_identity(payload)
 
-        def _pick(dct: dict[str, Any]) -> tuple[str | None, int | str | None]:
-            slug_raw = dct.get("slug")
-            child_slug = str(slug_raw).strip() if isinstance(slug_raw, str) and str(slug_raw).strip() else None
-            child_id = dct.get("id")
-            return child_slug, child_id
+    def _fetch_task_subtasks(
+        client: Any,
+        ws_slug: str,
+        task_slug: str,
+    ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        """Load subtasks from ``GET /tasks/{slug}`` instead of the broken list route."""
 
-        for container in (
-            payload,
-            payload.get("data") if isinstance(payload.get("data"), dict) else None,
-            payload.get("task") if isinstance(payload.get("task"), dict) else None,
-            payload.get("item") if isinstance(payload.get("item"), dict) else None,
-            payload.get("result") if isinstance(payload.get("result"), dict) else None,
-        ):
-            if not isinstance(container, dict):
-                continue
-            slug, child_id = _pick(container)
-            if slug:
-                return slug, child_id
-
-        stack: list[Any] = [payload]
-        seen: set[int] = set()
-        slugless_id: int | str | None = None
-        max_nodes = 128
-        while stack and max_nodes > 0:
-            max_nodes -= 1
-            node = stack.pop()
-            node_id = id(node)
-            if node_id in seen:
-                continue
-            seen.add(node_id)
-            if isinstance(node, dict):
-                slug, child_id = _pick(node)
-                if slug:
-                    return slug, child_id
-                if slugless_id is None and child_id is not None:
-                    slugless_id = child_id
-                for value in node.values():
-                    if isinstance(value, (dict, list)):
-                        stack.append(value)
-            elif isinstance(node, list):
-                for item in node:
-                    if isinstance(item, (dict, list)):
-                        stack.append(item)
-
-        return None, slugless_id
+        get_endpoint = f"/api/v1/ws/{ws_slug}/tasks/{task_slug}"
+        current_data = client.request("GET", get_endpoint)
+        task_obj = _extract_task_object(current_data)
+        parent_id = task_obj.get("id")
+        subtasks = extract_subtasks_from_task(task_obj)
+        if parent_id is not None:
+            subtasks = [
+                item
+                for item in subtasks
+                if item.get("parent_id") == parent_id or str(item.get("parent_id")) == str(parent_id)
+            ]
+        return subtasks, task_obj
 
     board_column_cache: dict[tuple[str, str], int | str] = {}
 
@@ -231,6 +214,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         start_at_to: str | None = None,
         created_at_from: str | None = None,
         created_at_to: str | None = None,
+        search: str | None = None,
         include_raw: bool = False,
         strict_performer: bool = False,
         max_pages: int | None = None,
@@ -239,6 +223,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """List tasks with server-side filters and return lightweight task records.
 
         ``date_from`` and ``date_to`` map to oTask deadline filters.
+        ``search`` filters by task title (server param + client-side fallback).
 
         Optional optimizations:
         - ``strict_performer=True``: keep only tasks where ``performer`` is in task performers.
@@ -253,24 +238,25 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
-        base_params = _compact_params(
-            {
-                "per_page": per_page,
-                "separate_subtasks": separate_subtasks,
-                "project": project,
-                "performer": performer,
-                "tag": tag,
-                "priority": priority,
-                "column_value": column_value,
-                "status_id": status_id,
-                "end_at_from": date_from,
-                "end_at_to": date_to,
-                "start_at_from": start_at_from,
-                "start_at_to": start_at_to,
-                "created_at_from": created_at_from,
-                "created_at_to": created_at_to,
-            }
+        base_params = build_tasks_list_params(
+            compact_params=_compact_params,
+            per_page=per_page,
+            separate_subtasks=separate_subtasks,
+            project=project,
+            performer=performer,
+            tag=tag,
+            priority=priority,
+            column_value=column_value,
+            status_id=status_id,
+            date_from=date_from,
+            date_to=date_to,
+            start_at_from=start_at_from,
+            start_at_to=start_at_to,
+            created_at_from=created_at_from,
+            created_at_to=created_at_to,
+            search=search,
         )
+        filter_meta: dict[str, Any] = {}
 
         client = _get_client(config)
 
@@ -321,6 +307,16 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                         filtered_items.append(raw_item)
                 all_raw_items = filtered_items
 
+            all_raw_items, client_filtered = post_filter_tasks(
+                [item for item in all_raw_items if isinstance(item, dict)],
+                project=project,
+                search=search,
+                date_from=date_from,
+                date_to=date_to,
+            )
+            if client_filtered:
+                filter_meta["filtered_client_side"] = True
+
             items = [_compact_task(task) for task in all_raw_items]
             pag_compact_data = {
                 "count": len(items),
@@ -334,6 +330,8 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
 
             result = _normalize_success(method=method, endpoint=endpoint, data=pag_compact_data)
             result["params"] = _compact_params({**base_params, "page": page, "auto_paginate": True})
+            if filter_meta:
+                result["_meta"] = filter_meta
             return result
 
         # Single-page mode (backward compatible default)
@@ -405,6 +403,16 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             if raw_page_count == 0:
                 break
 
+        all_tasks, client_filtered = post_filter_tasks(
+            all_tasks,
+            project=project,
+            search=search,
+            date_from=date_from,
+            date_to=date_to,
+        )
+        if client_filtered:
+            filter_meta["filtered_client_side"] = True
+
         items = [_compact_task(task) for task in all_tasks]
         pagination: dict[str, Any] = dict(pagination_last)
         pagination["fetched_pages"] = fetched_pages
@@ -419,6 +427,8 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
 
         result = _normalize_success(method=method, endpoint=endpoint, data=compact_data)
         result["params"] = _compact_params({**base_params, "page": page})
+        if filter_meta:
+            result["_meta"] = filter_meta
         return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -1448,92 +1458,25 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             # Step 2: Extract current values from response
             task_obj = _extract_task_object(current_data)
 
-            # Extract current performers as list of ids
-            current_performers_raw = task_obj.get("performers")
-            current_performers: list[int] = []
-            if isinstance(current_performers_raw, list):
-                for p in current_performers_raw:
-                    if isinstance(p, dict) and p.get("id") is not None:
-                        pid = p["id"]
-                        if isinstance(pid, int):
-                            current_performers.append(pid)
-                        elif isinstance(pid, str) and pid.isdigit():
-                            current_performers.append(int(pid))
-
-            # Extract current priority_id
-            current_priority_raw = task_obj.get("priority")
-            current_priority_id: int | str | None = None
-            if isinstance(current_priority_raw, dict):
-                current_priority_id = current_priority_raw.get("id")
-            elif current_priority_raw is not None:
-                current_priority_id = current_priority_raw
-
-            # Extract current board_column_id
-            current_column_id: int | str | None = None
-            # Try nested object fields first (board_column, column, status, statuses_options)
-            for _field in ("board_column", "column", "status", "statuses_options"):
-                _raw = task_obj.get(_field)
-                if isinstance(_raw, dict) and _raw.get("id") is not None:
-                    current_column_id = _raw["id"]
-                    break
-                elif isinstance(_raw, (int, str)) and _raw is not None:
-                    current_column_id = _raw
-                    break
-            # Fallback to direct scalar fields
-            if current_column_id is None:
-                current_column_id = (
-                    task_obj.get("board_column_id")
-                    or task_obj.get("column_id")
-                    or task_obj.get("status_id")
-                )
-
-            # Build previous_values for meta
             previous_values: dict[str, Any] = {}
             if "name" in provided_fields:
                 previous_values["name"] = task_obj.get("name")
             if "description" in provided_fields:
                 previous_values["description"] = task_obj.get("description")
             if "priority_id" in provided_fields:
-                previous_values["priority_id"] = current_priority_id
+                previous_values["priority_id"] = task_obj.get("priority_id") or (
+                    task_obj.get("priority", {}).get("id")
+                    if isinstance(task_obj.get("priority"), dict)
+                    else None
+                )
             if "performers" in provided_fields:
-                previous_values["performers"] = current_performers
+                previous_values["performers"] = task_obj.get("performers")
             if "end_at" in provided_fields:
                 previous_values["end_at"] = task_obj.get("end_at")
             if "board_column_id" in provided_fields:
-                previous_values["board_column_id"] = current_column_id
+                previous_values["board_column_id"] = task_obj.get("board_column_id")
 
-            # Step 3: Build merged body (current values + overrides)
-            merged_performers = performers if performers is not None else current_performers
-            # Normalize performers to list of ints
-            normalized_performers: list[int] = []
-            for p in merged_performers:
-                if isinstance(p, int):
-                    normalized_performers.append(p)
-                elif isinstance(p, str) and p.isdigit():
-                    normalized_performers.append(int(p))
-
-            body: dict[str, Any] = {
-                "name": name if name is not None else task_obj.get("name"),
-                "description": description if description is not None else task_obj.get("description"),
-                "priority_id": priority_id if priority_id is not None else current_priority_id,
-                "performers": normalized_performers,
-                "end_at": end_at if end_at is not None else task_obj.get("end_at"),
-                "board_column_id": board_column_id if board_column_id is not None else current_column_id,
-            }
-
-            # Include project_id and board_id from current task if present
-            if task_obj.get("project_id") is not None:
-                body["project_id"] = task_obj["project_id"]
-            elif isinstance(task_obj.get("project"), dict) and task_obj["project"].get("id") is not None:
-                body["project_id"] = task_obj["project"]["id"]
-
-            if task_obj.get("board_id") is not None:
-                body["board_id"] = task_obj["board_id"]
-
-            # Remove None values from the body
-            body = _compact_params(body)
-
-            # Step 4: Send the merged update
+            body = merge_task_patch_body(task_obj, provided_fields)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -1576,31 +1519,23 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         if not body:
             return _validation_error(method=method, endpoint=endpoint, error="Task update body must not be empty")
 
-        # Some oTask installations reject partial updates without name (422).
-        # Keep backward compatibility by auto-merging current name when absent.
-        merged_name = False
-        if "name" not in body:
-            get_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
-            client = _get_client(config)
-            try:
-                current_data = client.request("GET", get_endpoint)
-            except OtaskAPIError as exc:
-                return _normalize_error(exc, method="GET", endpoint=get_endpoint)
-
-            task_obj = _extract_task_object(current_data)
-            current_name = task_obj.get("name")
-            if isinstance(current_name, str) and current_name.strip():
-                body["name"] = current_name
-                merged_name = True
-
+        get_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
         client = _get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            current_data = client.request("GET", get_endpoint)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method="GET", endpoint=get_endpoint)
+
+        task_obj = _extract_task_object(current_data)
+        merged_body = merge_task_update_body(task_obj, body)
+        try:
+            data = client.request(method, endpoint, json=merged_body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         result = _normalize_success(method=method, endpoint=endpoint, data=data)
-        if merged_name:
-            result["_meta"] = {"merge": True, "auto_merged_fields": ["name"]}
+        auto_merged = sorted(set(merged_body.keys()) - set(body.keys()))
+        if auto_merged:
+            result["_meta"] = {"merge": True, "auto_merged_fields": auto_merged}
         return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -1715,6 +1650,9 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         start_at: str | None = None,
         end_at: str | None = None,
         comment: str | None = None,
+        user_id: int | str | None = None,
+        date: str | None = None,
+        seconds: int | str | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
         """Add a manual time interval to an oTask task."""
@@ -1726,7 +1664,42 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
-        body = _compact_params({"start_at": start_at, "end_at": end_at, "comment": comment})
+
+        resolved_user_id = user_id
+        if resolved_user_id is None:
+            get_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
+            client = _get_client(config)
+            try:
+                current_data = client.request("GET", get_endpoint)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method="GET", endpoint=get_endpoint)
+            task_obj = _extract_task_object(current_data)
+            performers = task_obj.get("performers")
+            if isinstance(performers, list):
+                for performer in performers:
+                    if isinstance(performer, dict) and performer.get("id") is not None:
+                        resolved_user_id = performer["id"]
+                        break
+                    if isinstance(performer, int):
+                        resolved_user_id = performer
+                        break
+
+        body = build_interval_add_body(
+            start_at=start_at,
+            end_at=end_at,
+            comment=comment,
+            user_id=resolved_user_id,
+            date=date,
+            seconds=seconds,
+            compact_params=_compact_params,
+        )
+        if not body.get("user_id"):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="user_id is required (pass explicitly or ensure task has performers)",
+                missing_fields=["user_id"],
+            )
         client = _get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
@@ -2042,7 +2015,13 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 missing_fields=["model_type"],
             )
     
-        body = _compact_params({"name": name, "color": color, "model_type": resolved_model})
+        body = _compact_params(
+            {
+                "name": name,
+                "color": color if color is not None else DEFAULT_TAG_COLOR,
+                "model_type": resolved_model,
+            }
+        )
         client = _get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
@@ -2136,18 +2115,46 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         method = "POST"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/move"
+        update_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update"
+        move_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/move"
         if not resolved_ws:
-            return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
-        body = _compact_params({"board_column_id": board_column_id})
+            return _missing_ws_error(method=method, endpoint=move_template)
+        move_endpoint = move_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+        update_endpoint = update_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+        move_body = _compact_params({"board_column_id": board_column_id})
     
         client = _get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = client.request(method, move_endpoint, json=move_body)
         except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+            if exc.status_code != 404:
+                return _normalize_error(exc, method=method, endpoint=move_endpoint)
+
+            get_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
+            try:
+                current_data = client.request("GET", get_endpoint)
+            except OtaskAPIError as get_exc:
+                return _normalize_error(get_exc, method="GET", endpoint=get_endpoint)
+
+            task_obj = _extract_task_object(current_data)
+            merged_body = merge_task_patch_body(task_obj, {"board_column_id": board_column_id})
+            try:
+                data = client.request("POST", update_endpoint, json=merged_body)
+            except OtaskAPIError as update_exc:
+                err = _normalize_error(update_exc, method="POST", endpoint=update_endpoint)
+                err["hint"] = (
+                    "Kanban move endpoint unavailable; tried POST /tasks/{slug}/update with "
+                    "merged board_column_id. Verify column id via otask_project_boards_compact_list."
+                )
+                err["alternative_tool"] = "otask_project_boards_compact_list"
+                return err
+
+            result = _normalize_success(method="POST", endpoint=update_endpoint, data=data)
+            result["fallback"] = True
+            result["fallback_from"] = move_endpoint
+            return result
+
+        return _normalize_success(method=method, endpoint=move_endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
     def otask_task_archive(
@@ -2597,16 +2604,24 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         method = "GET"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/search"
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
     
+        if _is_missing(task_slug):
+            return _validation_error(method=method, endpoint=endpoint, error="task_slug must not be empty")
+
         client = _get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
-        if err is not None:
-            return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+        try:
+            subtasks, _task_obj = _fetch_task_subtasks(client, resolved_ws, task_slug)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+
+        payload = {"count": len(subtasks), "items": subtasks}
+        result = _normalize_success(method=method, endpoint=endpoint, data=payload)
+        result["source"] = "task_get.subtasks"
+        return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_task_media_download(
@@ -2724,32 +2739,31 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         ``otask_tasks_compact_list`` and then use targeted ``otask_task_get``.
         """
     
-        method = "POST"
+        method = "GET"
         config = _config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/list/get-children"
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws)
-    
-        body = _compact_params({"task_slug": task_slug})
+        if _is_missing(task_slug):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint_template,
+                error="task_slug must not be empty",
+                field="task_slug",
+            )
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+
         client = _get_client(config)
         try:
-            data = client.request(method, endpoint, json=body or None)
+            subtasks, _task_obj = _fetch_task_subtasks(client, resolved_ws, task_slug)
         except OtaskAPIError as exc:
-            if exc.status_code == 404 and task_slug:
-                fallback_method = "GET"
-                fallback_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}/search"
-                try:
-                    fallback_data = client.request(fallback_method, fallback_endpoint)
-                    result = _normalize_success(method=method, endpoint=endpoint, data=fallback_data)
-                    result["fallback"] = True
-                    result["fallback_endpoint"] = fallback_endpoint
-                    return result
-                except OtaskAPIError:
-                    pass
             return _normalize_error(exc, method=method, endpoint=endpoint)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        payload = {"count": len(subtasks), "items": subtasks}
+        result = _normalize_success(method=method, endpoint=endpoint, data=payload)
+        result["source"] = "task_get.subtasks"
+        return result
 
     @mcp_server.tool(annotations=_ann(idi=True))
     def otask_task_move_calendar(
