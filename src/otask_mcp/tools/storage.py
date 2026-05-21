@@ -113,6 +113,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
                 missing_fields=["name"],
             )
 
+        assert name is not None
         body = build_storage_create_folder_body(name=name, parent_slug=parent_slug)
 
         client = _get_client(config)
@@ -171,7 +172,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
 
         file_variants = build_storage_upload_file_variants(filename=filename, file_bytes=file_bytes)
         client = _get_client(config)
-        last_error: OtaskAPIError | None = None
+        last_error: Exception | None = None
         for files in file_variants:
             try:
                 data = client.request(method, endpoint, files=files)

@@ -236,6 +236,7 @@ def register_consolidated_finance_members_tools(
             endpoint = endpoint_template.format(
                 ws_slug=resolved_ws, payment_slug=payment_slug
             )
+            assert payment_slug is not None
             overrides = _compact_params(
                 {
                     "name": name,

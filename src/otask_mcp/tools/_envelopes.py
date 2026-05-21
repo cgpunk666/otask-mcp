@@ -423,7 +423,8 @@ def synthesize_boards_from_tasks(tasks: list[dict[str, Any]]) -> list[dict[str, 
         if not isinstance(task, dict):
             continue
 
-        board_obj = task.get("board") if isinstance(task.get("board"), dict) else {}
+        raw_board = task.get("board")
+        board_obj: dict[str, Any] = raw_board if isinstance(raw_board, dict) else {}
         board_id = task.get("board_id") or board_obj.get("id")
         if board_id is None:
             continue
