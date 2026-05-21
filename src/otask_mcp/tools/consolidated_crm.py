@@ -1,0 +1,724 @@
+"""Consolidated CRM tools — replaces 18 individual CRM tools with 4 action-based tools."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations as _TA
+
+
+def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> None:
+    """Register 4 consolidated CRM tools that replace the original 18."""
+
+    def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
+        return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
+
+    OtaskAPIError = helpers["OtaskAPIError"]
+
+    def _compact_params(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_compact_params"](*args, **kwargs)
+
+    def _compact_collection_response(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_compact_collection_response"](*args, **kwargs)
+
+    def _config_factory(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_config_factory"](*args, **kwargs)
+
+    def _do_request(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_do_request"](*args, **kwargs)
+
+    def _extract_items(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_extract_items"](*args, **kwargs)
+
+    def _extract_ws_slug_from_endpoint(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_extract_ws_slug_from_endpoint"](*args, **kwargs)
+
+    def _first_present(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_first_present"](*args, **kwargs)
+
+    def _get_client(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_get_client"](*args, **kwargs)
+
+    def _is_missing(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_is_missing"](*args, **kwargs)
+
+    def _missing_ws_error(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_missing_ws_error"](*args, **kwargs)
+
+    def _normalize_error(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_normalize_error"](*args, **kwargs)
+
+    def _normalize_success(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_normalize_success"](*args, **kwargs)
+
+    def _pick_name(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_pick_name"](*args, **kwargs)
+
+    def _compact_people(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_compact_people"](*args, **kwargs)
+
+    def _post_json(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_post_json"](*args, **kwargs)
+
+    def _resolve_ws_slug(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_resolve_ws_slug"](*args, **kwargs)
+
+    def _validation_error(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_validation_error"](*args, **kwargs)
+
+    def _paginate_all(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_paginate_all"](*args, **kwargs)
+
+    # ------------------------------------------------------------------
+    # Compact projection helpers
+    # ------------------------------------------------------------------
+
+    def _compact_crm_contact(contact: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "id": contact.get("id"),
+            "slug": contact.get("slug"),
+            "name": contact.get("name") or contact.get("title") or contact.get("full_name") or contact.get("full_name_short"),
+            "email": contact.get("email"),
+            "phone": contact.get("phone") or contact.get("phone_number"),
+            "company": _pick_name(contact.get("company")),
+            "responsible": _pick_name(contact.get("responsible") or contact.get("manager")),
+            "created_at": contact.get("created_at"),
+            "updated_at": contact.get("updated_at"),
+            "url": contact.get("url") or contact.get("link"),
+        }
+
+    def _compact_crm_company(company: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "id": company.get("id"),
+            "slug": company.get("slug"),
+            "name": company.get("name") or company.get("title"),
+            "email": company.get("email"),
+            "phone": company.get("phone") or company.get("phone_number"),
+            "responsible": _pick_name(company.get("responsible") or company.get("manager")),
+            "created_at": company.get("created_at"),
+            "updated_at": company.get("updated_at"),
+            "url": company.get("url") or company.get("link"),
+        }
+
+    def _compact_crm_deal(deal: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "id": deal.get("id"),
+            "slug": deal.get("slug"),
+            "title": deal.get("title") or deal.get("name"),
+            "amount": _first_present(deal, ("amount", "budget", "price", "value")),
+            "status": _pick_name(deal.get("status") or deal.get("funnel_status")),
+            "funnel": _pick_name(deal.get("funnel")),
+            "contact": _pick_name(deal.get("contact")),
+            "company": _pick_name(deal.get("company")),
+            "responsible": _pick_name(deal.get("responsible") or deal.get("manager")),
+            "performers": _compact_people(deal.get("performers") or deal.get("members") or deal.get("users")),
+            "created_at": deal.get("created_at"),
+            "updated_at": deal.get("updated_at"),
+            "closed_at": deal.get("closed_at"),
+            "end_at": deal.get("end_at"),
+            "url": deal.get("url") or deal.get("link"),
+        }
+
+    # ==================================================================
+    # Tool 1: otask_crm_company  (replaces crm_companies_list, crm_company_create)
+    # ==================================================================
+
+    @mcp_server.tool(annotations=_ann())
+    def otask_crm_company(
+        action: str,
+        name: str | None = None,
+        email: str | None = None,
+        phone: str | None = None,
+        website: str | None = None,
+        address: str | None = None,
+        description: str | None = None,
+        query: str | None = None,
+        page: int | None = None,
+        per_page: int | None = None,
+        include_raw: bool = False,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Manage CRM companies. Actions: ``list``, ``create``.
+
+        ``list``: Search/list companies with pagination.
+        ``create``: Create a new company (``name`` is required).
+        """
+
+        action = action.strip().lower()
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+
+        # --- list ---
+        if action == "list":
+            method = "POST"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/companies"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            endpoint = endpoint_template.format(ws_slug=resolved_ws)
+            body = _compact_params({"page": page, "per_page": per_page, "query": query})
+
+            client = _get_client(config)
+            try:
+                data = client.request(method, endpoint, json=body)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+
+            items = [_compact_crm_company(c) for c in _extract_items(data, candidate_keys=("companies", "items", "records", "data"))]
+            result = _compact_collection_response(method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw)
+            result["params"] = body
+            return result
+
+        # --- create ---
+        if action == "create":
+            method = "POST"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/companies/create"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+            if _is_missing(name):
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint,
+                    error="Missing required CRM company create field(s): name",
+                    missing_fields=["name"],
+                )
+
+            body = _compact_params({
+                "name": name,
+                "email": email,
+                "phone": phone,
+                "website": website,
+                "address": address,
+                "description": description,
+            })
+
+            client = _get_client(config)
+            try:
+                data = client.request(method, endpoint, json=body)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        return _validation_error(
+            method="POST",
+            endpoint="/api/v1/ws/{ws_slug}/crm/companies",
+            error=f"Unknown action '{action}'. Supported: list, create",
+        )
+
+    # ==================================================================
+    # Tool 2: otask_crm_contact  (replaces crm_contacts_list, crm_contact_create, crm_contact_update)
+    # ==================================================================
+
+    @mcp_server.tool(annotations=_ann())
+    def otask_crm_contact(
+        action: str,
+        contact_slug: str | None = None,
+        name: str | None = None,
+        email: str | None = None,
+        phone: str | None = None,
+        company_id: int | str | None = None,
+        position: str | None = None,
+        query: str | None = None,
+        page: int | None = None,
+        per_page: int | None = None,
+        include_raw: bool = False,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Manage CRM contacts. Actions: ``list``, ``create``, ``update``.
+
+        ``list``: Search/list contacts with pagination.
+        ``create``: Create a contact (``name`` is required).
+        ``update``: Update a contact by ``contact_slug``.
+        """
+
+        action = action.strip().lower()
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+
+        # --- list ---
+        if action == "list":
+            method = "POST"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/contacts"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            endpoint = endpoint_template.format(ws_slug=resolved_ws)
+            body = _compact_params({"page": page, "per_page": per_page, "query": query})
+
+            client = _get_client(config)
+            try:
+                data = client.request(method, endpoint, json=body)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+
+            items = [_compact_crm_contact(c) for c in _extract_items(data, candidate_keys=("contacts", "items", "records", "data"))]
+            result = _compact_collection_response(method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw)
+            result["params"] = body
+            return result
+
+        # --- create ---
+        if action == "create":
+            method = "POST"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/contacts/create"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+            if _is_missing(name):
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint,
+                    error="Missing required CRM contact create field(s): name",
+                    missing_fields=["name"],
+                )
+
+            body = _compact_params({
+                "name": name,
+                "email": email,
+                "phone": phone,
+                "company_id": company_id,
+                "position": position,
+            })
+
+            client = _get_client(config)
+            try:
+                data = client.request(method, endpoint, json=body)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        # --- update ---
+        if action == "update":
+            method = "PATCH"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/contacts/{contact_slug}"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            if _is_missing(contact_slug):
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint_template,
+                    error="contact_slug is required for update action",
+                    missing_fields=["contact_slug"],
+                )
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, contact_slug=contact_slug)
+
+            body = _compact_params({
+                "name": name,
+                "email": email,
+                "phone": phone,
+                "company_id": company_id,
+                "position": position,
+            })
+            if not body:
+                return _validation_error(method=method, endpoint=endpoint, error="CRM contact update body must not be empty")
+
+            client = _get_client(config)
+            try:
+                data = client.request(method, endpoint, json=body)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        return _validation_error(
+            method="POST",
+            endpoint="/api/v1/ws/{ws_slug}/crm/contacts",
+            error=f"Unknown action '{action}'. Supported: list, create, update",
+        )
+
+    # ==================================================================
+    # Tool 3: otask_crm_deal  (replaces 5 deal tools)
+    # ==================================================================
+
+    @mcp_server.tool(annotations=_ann())
+    def otask_crm_deal(
+        action: str,
+        deal_slug: str | None = None,
+        name: str | None = None,
+        description: str | None = None,
+        budget: float | int | str | None = None,
+        funnel_id: int | str | None = None,
+        status_id: int | str | None = None,
+        company_id: int | str | None = None,
+        contact_id: int | str | None = None,
+        funnel: int | str | None = None,
+        query: str | None = None,
+        page: int | None = None,
+        per_page: int | None = None,
+        include_raw: bool = False,
+        auto_paginate: bool = False,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Manage CRM deals. Actions: ``list``, ``list_compact``, ``get``, ``create``, ``update``.
+
+        ``list``: Raw deal list for a funnel (``funnel`` id required).
+        ``list_compact``: Compact deal list with projection (``funnel`` id required).
+        ``get``: Fetch a single deal by ``deal_slug``.
+        ``create``: Create a deal (``name`` is required; ``funnel_id``+``status_id`` must be paired).
+        ``update``: Update a deal by ``deal_slug``.
+        """
+
+        action = action.strip().lower()
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+
+        # --- list (raw) ---
+        if action == "list":
+            method = "POST"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/deals/list"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            if funnel is None:
+                return _validation_error(method=method, endpoint=endpoint_template, error="funnel (funnel id) is required for list action", missing_fields=["funnel"])
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
+            body = _compact_params({"page": page, "per_page": per_page, "query": query, "status_id": status_id})
+
+            result = _post_json(endpoint, body=body)
+            if result.get("ok") is True:
+                result["params"] = body
+            return result
+
+        # --- list_compact ---
+        if action == "list_compact":
+            method = "POST"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/deals/list"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            if funnel is None:
+                return _validation_error(method=method, endpoint=endpoint_template, error="funnel (funnel id) is required for list_compact action", missing_fields=["funnel"])
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
+            body = _compact_params({"page": page, "per_page": per_page, "query": query, "status_id": status_id})
+
+            client = _get_client(config)
+
+            # --- auto_paginate path ---
+            if auto_paginate:
+                pag_body = {k: v for k, v in body.items() if k not in ("page", "per_page")}
+                effective_page_size = per_page if isinstance(per_page, int) and per_page > 0 else 50
+
+                pag_result, pag_err = _paginate_all(
+                    _do_request,
+                    client,
+                    config,
+                    method,
+                    endpoint,
+                    json_body=pag_body if pag_body else None,
+                    page_size=effective_page_size,
+                    max_pages=20,
+                    data_key="data",
+                    ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+                )
+                if pag_err is not None:
+                    return pag_err
+
+                raw_items: list[Any] = pag_result.get("items", []) if pag_result else []
+                items = [_compact_crm_deal(deal) for deal in raw_items]
+                compact_data: dict[str, Any] = {
+                    "count": len(items),
+                    "items": items,
+                    "pagination": {
+                        "pages_fetched": pag_result.get("pages_fetched", 0) if pag_result else 0,
+                        "total": pag_result.get("total") if pag_result else None,
+                        "truncated": pag_result.get("truncated", False) if pag_result else False,
+                    },
+                }
+                result = _normalize_success(method=method, endpoint=endpoint, data=compact_data)
+                result["params"] = _compact_params({**body, "auto_paginate": True})
+                return result
+
+            # Standard single-page path
+            try:
+                data = client.request(method, endpoint, json=body)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+
+            items = [_compact_crm_deal(deal) for deal in _extract_items(data, candidate_keys=("deals", "items", "records", "data"))]
+            result = _compact_collection_response(method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw)
+            result["params"] = body
+            return result
+
+        # --- get ---
+        if action == "get":
+            method = "GET"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals/{deal_slug}"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            if _is_missing(deal_slug):
+                return _validation_error(method=method, endpoint=endpoint_template, error="deal_slug is required for get action", missing_fields=["deal_slug"])
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=deal_slug)
+
+            client = _get_client(config)
+            data, err = _do_request(client, config, method, endpoint)
+            if err is not None:
+                return err
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        # --- create ---
+        if action == "create":
+            method = "POST"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+            if _is_missing(name):
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint,
+                    error="Missing required CRM deal create field(s): name",
+                    missing_fields=["name"],
+                )
+
+            body = _compact_params({
+                "name": name,
+                "funnel_id": funnel_id,
+                "status_id": status_id,
+                "budget": budget,
+                "contact_id": contact_id,
+                "company_id": company_id,
+                "description": description,
+            })
+
+            client = _get_client(config)
+            try:
+                data = client.request(method, endpoint, json=body)
+            except OtaskAPIError as exc:
+                err = _normalize_error(exc, method=method, endpoint=endpoint)
+                if exc.status_code == 404 and "Этап не найден" in (exc.message or ""):
+                    err["error"] = (
+                        exc.message
+                        + " — verify that status_id belongs to the specified funnel_id."
+                    )
+                return err
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        # --- update ---
+        if action == "update":
+            method = "PATCH"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals/{deal_slug}"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            if _is_missing(deal_slug):
+                return _validation_error(method=method, endpoint=endpoint_template, error="deal_slug is required for update action", missing_fields=["deal_slug"])
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=deal_slug)
+
+            body = _compact_params({
+                "name": name,
+                "funnel_id": funnel_id,
+                "status_id": status_id,
+                "budget": budget,
+                "description": description,
+            })
+            if not body:
+                return _validation_error(method=method, endpoint=endpoint, error="CRM deal update body must not be empty")
+
+            client = _get_client(config)
+            try:
+                data = client.request(method, endpoint, json=body)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        return _validation_error(
+            method="POST",
+            endpoint="/api/v1/ws/{ws_slug}/crm/deals",
+            error=f"Unknown action '{action}'. Supported: list, list_compact, get, create, update",
+        )
+
+    # ==================================================================
+    # Tool 4: otask_crm_funnel  (replaces 8 funnel/status tools)
+    # ==================================================================
+
+    @mcp_server.tool(annotations=_ann())
+    def otask_crm_funnel(
+        action: str,
+        funnel: int | str | None = None,
+        name: str | None = None,
+        color: str | None = None,
+        status: int | str | None = None,
+        funnel_id: int | str | None = None,
+        include_archive: bool | int | str | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Manage CRM funnels and their statuses. Actions: ``list``, ``create``, ``update``, ``delete``,
+        ``status_list``, ``status_create``, ``status_update``, ``status_delete``.
+
+        ``list``: List all funnels.
+        ``create``: Create a funnel (``name`` required).
+        ``update``: Update a funnel name (``funnel`` id required).
+        ``delete``: Delete a funnel (``funnel`` id required).
+        ``status_list``: List statuses in a funnel (``funnel`` id required).
+        ``status_create``: Create a status (``funnel`` id + ``name`` required).
+        ``status_update``: Update a status (``funnel`` id + ``status`` id required).
+        ``status_delete``: Delete a status (``funnel`` id + ``status`` id required).
+        """
+
+        action = action.strip().lower()
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+
+        # --- list funnels ---
+        if action == "list":
+            method = "GET"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            endpoint = endpoint_template.format(ws_slug=resolved_ws)
+            client = _get_client(config)
+            data, err = _do_request(client, config, method, endpoint)
+            if err is not None:
+                return err
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        # --- create funnel ---
+        if action == "create":
+            method = "POST"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+            if _is_missing(name):
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint,
+                    error="Missing required field: name",
+                    missing_fields=["name"],
+                )
+
+            body = {"name": name}
+            client = _get_client(config)
+            try:
+                data = client.request(method, endpoint, json=body)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        # --- update funnel ---
+        if action == "update":
+            method = "PATCH"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            if funnel is None:
+                return _validation_error(method=method, endpoint=endpoint_template, error="funnel id is required for update action", missing_fields=["funnel"])
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
+
+            body = _compact_params({"name": name})
+            if not body:
+                return _validation_error(method=method, endpoint=endpoint, error="CRM funnel update body must not be empty")
+
+            client = _get_client(config)
+            try:
+                data = client.request(method, endpoint, json=body)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        # --- delete funnel ---
+        if action == "delete":
+            method = "DELETE"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            if funnel is None:
+                return _validation_error(method=method, endpoint=endpoint_template, error="funnel id is required for delete action", missing_fields=["funnel"])
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
+
+            client = _get_client(config)
+            data, err = _do_request(client, config, method, endpoint)
+            if err is not None:
+                return err
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        # --- status_list ---
+        if action == "status_list":
+            method = "POST"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/statuses"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            endpoint = endpoint_template.format(ws_slug=resolved_ws)
+            body = _compact_params({
+                "funnel_id": funnel_id if funnel_id is not None else funnel,
+                "funnel": funnel,
+                "include_archive": include_archive,
+            })
+
+            result = _post_json(endpoint, body=body)
+            if result.get("ok") is True:
+                result["params"] = body
+            return result
+
+        # --- status_create ---
+        if action == "status_create":
+            method = "POST"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            effective_funnel = funnel if funnel is not None else funnel_id
+            if effective_funnel is None:
+                return _validation_error(method=method, endpoint=endpoint_template, error="funnel id is required for status_create action", missing_fields=["funnel"])
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=effective_funnel)
+
+            if _is_missing(name):
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint,
+                    error="Missing required field: name",
+                    missing_fields=["name"],
+                )
+
+            body = _compact_params({"name": name, "color": color})
+            client = _get_client(config)
+            try:
+                data = client.request(method, endpoint, json=body)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        # --- status_update ---
+        if action == "status_update":
+            method = "PATCH"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            if funnel is None:
+                return _validation_error(method=method, endpoint=endpoint_template, error="funnel id is required for status_update action", missing_fields=["funnel"])
+            if status is None:
+                return _validation_error(method=method, endpoint=endpoint_template, error="status id is required for status_update action", missing_fields=["status"])
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel, status=status)
+
+            body = _compact_params({"name": name, "color": color})
+            if not body:
+                return _validation_error(method=method, endpoint=endpoint, error="CRM funnel status update body must not be empty")
+
+            client = _get_client(config)
+            try:
+                data = client.request(method, endpoint, json=body)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        # --- status_delete ---
+        if action == "status_delete":
+            method = "DELETE"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            if funnel is None:
+                return _validation_error(method=method, endpoint=endpoint_template, error="funnel id is required for status_delete action", missing_fields=["funnel"])
+            if status is None:
+                return _validation_error(method=method, endpoint=endpoint_template, error="status id is required for status_delete action", missing_fields=["status"])
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel, status=status)
+
+            client = _get_client(config)
+            data, err = _do_request(client, config, method, endpoint)
+            if err is not None:
+                return err
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        return _validation_error(
+            method="GET",
+            endpoint="/api/v1/ws/{ws_slug}/crm/funnels",
+            error=f"Unknown action '{action}'. Supported: list, create, update, delete, status_list, status_create, status_update, status_delete",
+        )
