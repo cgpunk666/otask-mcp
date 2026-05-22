@@ -56,3 +56,41 @@ def test_merge_task_patch_body_preserves_project_and_board_context():
     assert body["project_id"] == 42
     assert body["board_id"] == 99
     assert body["priority_id"] == 3
+
+
+def test_merge_task_patch_body_preserves_existing_tags_on_status_only_patch():
+    task_obj = {
+        "name": "Original",
+        "tags": [{"id": 7, "name": "bug"}],
+        "performers": [],
+        "board_column_id": 10,
+    }
+
+    body = merge_task_patch_body(task_obj, {"board_column_id": 11})
+
+    assert body["board_column_id"] == 11
+    assert body["tags"] == [7]
+
+
+def test_merge_task_patch_body_omits_tags_when_task_has_none():
+    task_obj = {
+        "name": "Original",
+        "performers": [],
+        "board_column_id": 10,
+    }
+
+    body = merge_task_patch_body(task_obj, {"board_column_id": 11})
+
+    assert "tags" not in body
+
+
+def test_merge_task_patch_body_honors_explicit_empty_tags():
+    task_obj = {
+        "name": "Original",
+        "tags": [{"id": 7, "name": "bug"}],
+        "performers": [],
+    }
+
+    body = merge_task_patch_body(task_obj, {"tags": []})
+
+    assert body["tags"] == []

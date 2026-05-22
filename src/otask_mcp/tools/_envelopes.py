@@ -170,7 +170,21 @@ def merge_task_patch_body(task_obj: dict[str, Any], overrides: dict[str, Any]) -
     elif isinstance(task_obj.get("board"), dict) and task_obj["board"].get("id") is not None:
         body["board_id"] = task_obj["board"]["id"]
 
-    return {key: value for key, value in body.items() if value is not None}
+    if "tags" in overrides:
+        body["tags"] = extract_tag_ids_from_tags_value(overrides["tags"])
+    elif "tag_ids" in overrides:
+        body["tags"] = extract_tag_ids_from_tags_value(overrides["tag_ids"])
+    else:
+        current_tag_ids = extract_tag_ids_from_task(task_obj)
+        if current_tag_ids:
+            body["tags"] = current_tag_ids
+
+    cleaned = {key: value for key, value in body.items() if value is not None}
+    if "tags" in overrides or "tag_ids" in overrides:
+        cleaned["tags"] = extract_tag_ids_from_tags_value(
+            overrides["tags"] if "tags" in overrides else overrides["tag_ids"]
+        )
+    return cleaned
 
 
 def merge_task_update_body(task_obj: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
@@ -388,6 +402,62 @@ def build_tasks_list_params(
             params["filter[project]"] = project_text
 
     return params
+
+
+def clamp_tasks_list_payload(
+    payload: Any,
+    *,
+    page: int | None,
+    per_page: int | None,
+) -> Any:
+    """Clamp task list payloads when upstream ignores ``per_page`` on ``GET /tasks``."""
+
+    if not isinstance(per_page, int) or per_page <= 0 or not isinstance(payload, dict):
+        return payload
+
+    resolved_page = page if isinstance(page, int) and page > 0 else 1
+    updated = dict(payload)
+
+    def _apply(node: dict[str, Any]) -> bool:
+        tasks = node.get("tasks")
+        if not isinstance(tasks, list):
+            return False
+
+        original_count = len(tasks)
+        if original_count <= per_page:
+            clamped = tasks
+        else:
+            clamped = tasks[:per_page]
+            node["tasks"] = clamped
+
+        meta = node.get("meta")
+        if not isinstance(meta, dict):
+            meta = {}
+            node["meta"] = meta
+
+        total = meta.get("total", original_count)
+        try:
+            total_int = int(total)
+        except (TypeError, ValueError):
+            total_int = original_count
+
+        meta["per_page"] = per_page
+        meta["current_page"] = resolved_page
+        if clamped:
+            meta["from"] = (resolved_page - 1) * per_page + 1
+            meta["to"] = min(resolved_page * per_page, total_int)
+        if total_int > 0 and per_page > 0:
+            meta["last_page"] = max(1, (total_int + per_page - 1) // per_page)
+
+        return True
+
+    if isinstance(updated.get("data"), dict) and _apply(updated["data"]):
+        return updated
+
+    if _apply(updated):
+        return updated
+
+    return payload
 
 
 def _task_project_match(task: dict[str, Any], project: str | int) -> bool:

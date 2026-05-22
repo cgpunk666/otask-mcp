@@ -15,6 +15,7 @@ from ._envelopes import (
     build_task_reminder_body,
     build_task_tags_update_body,
     build_tasks_list_params,
+    clamp_tasks_list_payload,
     extract_boards_from_payload,
     extract_created_task_identity,
     extract_status_columns_from_calendar,
@@ -601,6 +602,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         - ``search`` maps to the API ``query`` parameter for title/text search.
         """.format(pagination_doc=LIST_PAGINATION_DOC)
     
+        requested_page_size = limit if limit is not None else per_page
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "GET"
         config = _config_factory()
@@ -643,6 +645,9 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         )
         if err is not None:
             return err
+
+        if requested_page_size is not None:
+            data = clamp_tasks_list_payload(data, page=page, per_page=per_page)
 
         result = _normalize_success(method=method, endpoint=endpoint, data=data)
         if filter_meta:
