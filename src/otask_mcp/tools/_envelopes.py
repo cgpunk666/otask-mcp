@@ -873,10 +873,11 @@ def lookup_project_id_by_slug(
             slug = project.get("slug")
             pid = project.get("id")
             if slug is not None and str(slug) == target:
-                try:
-                    return int(pid)
-                except (TypeError, ValueError):
-                    return None
+                if pid is not None:
+                    try:
+                        return int(pid)
+                    except (TypeError, ValueError):
+                        return None
             if pid is not None and str(pid) == target:
                 try:
                     return int(pid)

@@ -452,7 +452,8 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                     return col_id
         return None
 
-    def _reminder_date_validation_error(exc: OtaskAPIError) -> bool:
+    def _reminder_date_validation_error(exc):  # type: ignore[valid-type]
+        """Return True if exc is a 422 with 'date' validation failure."""
         if exc.status_code != 422:
             return False
         body = exc.body if isinstance(exc.body, dict) else {}
@@ -2846,8 +2847,9 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             return task_err
 
         tags = task_obj.get("tags") if isinstance(task_obj.get("tags"), list) else []
+        tag_list = tags if isinstance(tags, list) else []
         payload = {
-            "count": len(tags),
+            "count": len(tag_list),
             "items": tags,
             "tag_ids": extract_tag_ids_from_task(task_obj),
         }

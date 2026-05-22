@@ -13,7 +13,6 @@ from otask_mcp.tools._crm_helpers import (
     build_crm_deal_api_body,
     build_deal_list_lookups,
     compact_crm_deal,
-    extract_first_entity_id,
     resolve_deal_funnel_and_status,
 )
 from otask_mcp.tools._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
