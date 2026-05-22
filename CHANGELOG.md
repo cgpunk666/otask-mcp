@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `otask_task_tag_attach`, `otask_task_tag_detach`, `otask_task_tags_list`: task tag attach/detach/list tools
+- `otask_crm_company_get`, `otask_crm_contact_get`: fetch single CRM company/contact by id or slug
+
+### Fixed
+- CRM contact↔company link: pass `companies: [id]` (not nested object) when linking contact to company
+- `otask_payment_update`: accept `payment_id` (int) as alias for `payment_slug`
+- List tools: consistent `limit`/`page` pagination params across all list endpoints
+- Destructive guard: block `delete`/`destroy`/`remove`/`archive` actions consistently in `otask_call` and direct tool paths
+
+### Notes
+- Task watchers: not available — no upstream oTask API for watcher management
+
 ## [1.3.1] - 2026-05-25
 
 ### Fixed
