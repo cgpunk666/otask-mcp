@@ -12,10 +12,10 @@
 
 ## Коротко о важном
 
-- Версия: **1.3.0**
+- Версия: **1.3.1**
 - Python: **3.11+**
 - Инструментов: **183** (full profile; meta — 6 discovery tools, incl. `otask_call_batch`)
-- Тестов: **630**
+- Тестов: **658**
 - Default профиль инструментов: **`meta`** (минимум tool-noise)
 - Ключевые фичи: batch-вызовы, response compaction (auto-strip метаданных), schema cache, search auto-expand (124-term RU→EN словарь / domain синонимы), bulk workspace cleanup
 - Режимы работы (профили):
@@ -24,6 +24,13 @@
   - `consolidated` — компактный универсальный набор для mixed-use.
   - `full` — полный каталог инструментов для edge-cases и глубокого админства.
   - scoped-профили — узкие доменные срезы (tasks/crm/projects/finance и т.д.).
+
+### Новое в v1.3.1
+
+- **Теги задач:** `otask_tags_list`, `otask_task_tag_add`, `otask_task_tag_remove`, `otask_task_tags_list`
+- **CRM get:** `otask_crm_company_get`, `otask_crm_contact_get`
+- **Доски:** `otask_project_board_columns_list`
+- Исправления: `tasks_list` search/limit, обязательный `type` в payments, onboarding в `otask_help`, UUID `project_slug`, сохранение тегов в `task_patch`, единая pagination `limit`/`page`
 
 ### Новое в v1.3.0
 

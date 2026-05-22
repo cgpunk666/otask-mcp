@@ -7,29 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-05-25
+
 ### Added
-- `otask_task_tag_attach`, `otask_task_tag_detach`, `otask_task_tags_list`: task tag attach/detach/list tools
+- `otask_tags_list`, `otask_task_tag_add`, `otask_task_tag_remove`, `otask_task_tags_list`: workspace tag catalog and task tag attach/detach/list
 - `otask_crm_company_get`, `otask_crm_contact_get`: fetch single CRM company/contact by id or slug
+- `otask_project_board_columns_list`: list board columns for status/column resolution
+- `otask_help`: `getting_started` and `ws_slug` onboarding topics
 
 ### Fixed
+- `otask_tasks_list`: pass `search` via shared `build_tasks_list_params`; client-side `post_filter_tasks` fallback; forward `limit` to API `per_page`
+- `otask_payment_create`: `type` required in schema and validated (`expense`/`income` or `100`/`200`); name validation
+- `otask_task_create` / `otask_task_create_subtask`: resolve UUID `project_slug` / `project_id` to integer id before POST (fixes 500 on UUID project_id)
+- `otask_task_patch`: preserve existing tags on merge updates
 - CRM contact↔company link: pass `companies: [id]` (not nested object) when linking contact to company
 - `otask_payment_update`: accept `payment_id` (int) as alias for `payment_slug`
-- List tools: consistent `limit`/`page` pagination params across all list endpoints
+- List tools: consistent `limit`/`page` pagination params across all list endpoints (`resolve_page_and_limit`)
 - Destructive guard: block `delete`/`destroy`/`remove`/`archive` actions consistently in `otask_call` and direct tool paths
+
+### Changed
+- `otask_help`: compact list hints in onboarding/performance topics (~89% token savings vs raw list tools)
+- `otask_tool_search`: case-insensitive Russian search; expanded RU dictionary and `category` filter
 
 ### Notes
 - Task watchers: not available — no upstream oTask API for watcher management
 
-## [1.3.1] - 2026-05-25
-
-### Fixed
-- `otask_tasks_list`: pass `search` via shared `build_tasks_list_params` (`query`, `search`, `title`, `name`); apply client-side `post_filter_tasks` fallback when upstream ignores search filters
-- `otask_payment_create`: `type` is now required in schema and validated (`expense`/`income` or `100`/`200`)
-- `otask_help`: add `getting_started` and `ws_slug` onboarding topics (fixes `guide: null` for getting_started)
-- `otask_task_create` / `otask_task_create_subtask`: resolve UUID `project_slug` / `project_id` to integer id via `otask_projects_list` before POST (fixes 500 on UUID project_id)
-
 ### Quality
-- Regression tests for v1.3.1 fixes in `tests/test_v131_fixes.py`
+- **658 tests** passing
+- Regression tests in `tests/test_v131_fixes.py`, `tests/test_v131_crm_finance_fixes.py`, `tests/test_task_tags.py`
+- `ruff check` + `mypy` clean
 
 ## [1.3.0] - 2026-05-25
 
