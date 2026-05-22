@@ -13,11 +13,14 @@ from ._envelopes import (
     DEFAULT_TAG_COLOR,
     build_interval_add_body,
     build_task_reminder_body,
+    build_task_tags_update_body,
     build_tasks_list_params,
     extract_boards_from_payload,
     extract_created_task_identity,
     extract_status_columns_from_calendar,
     extract_subtasks_from_task,
+    extract_tag_ids_from_task,
+    extract_tags_from_list_payload,
     lookup_project_id_by_slug,
     lookup_task_slug_by_id,
     looks_like_task_uuid,
@@ -26,6 +29,7 @@ from ._envelopes import (
     merge_task_update_body,
     post_filter_tasks,
     resolve_priority_id,
+    resolve_tag_ids_by_name,
     strip_task_search_params,
 )
 from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
@@ -111,6 +115,12 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             break
 
         if isinstance(current, dict):
+            nested_task = current.get("task")
+            if isinstance(nested_task, dict):
+                return nested_task
+            nested_item = current.get("item")
+            if isinstance(nested_item, dict) and nested_item.get("id") is not None:
+                return nested_item
             return current
         return {}
 
@@ -2655,6 +2665,289 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
+    def _load_workspace_tags(client: Any, ws_slug: str) -> list[dict[str, Any]]:
+        endpoint = f"/api/v1/ws/{ws_slug}/kanbans/tags"
+        data = client.request("GET", endpoint)
+        return extract_tags_from_list_payload(data)
+
+    def _load_task_for_tags(
+        client: Any,
+        ws_slug: str,
+        task_slug: str,
+    ) -> tuple[dict[str, Any], str, dict[str, Any] | None]:
+        get_endpoint = f"/api/v1/ws/{ws_slug}/tasks/{task_slug}"
+        try:
+            current_data = client.request("GET", get_endpoint)
+        except OtaskAPIError as exc:
+            return {}, get_endpoint, _normalize_error(exc, method="GET", endpoint=get_endpoint)
+        task_obj = _extract_task_object(current_data)
+        if not task_obj:
+            return {}, get_endpoint, _validation_error(
+                method="GET",
+                endpoint=get_endpoint,
+                error="Task payload did not contain a task object",
+            )
+        return task_obj, get_endpoint, None
+
+    def _normalize_tag_id_list(tag_ids: list[int] | list[str] | None) -> list[int]:
+        if not tag_ids:
+            return []
+        normalized: list[int] = []
+        for raw in tag_ids:
+            if raw is None:
+                continue
+            try:
+                normalized.append(int(raw))
+            except (TypeError, ValueError):
+                continue
+        return normalized
+
+    def _resolve_requested_tag_ids(
+        client: Any,
+        ws_slug: str,
+        *,
+        tag_ids: list[int] | list[str] | None = None,
+        tag_names: list[str] | None = None,
+        method: str,
+        endpoint: str,
+    ) -> tuple[list[int], dict[str, Any] | None]:
+        resolved_ids = _normalize_tag_id_list(tag_ids)
+        if tag_names:
+            available_tags = _load_workspace_tags(client, ws_slug)
+            matched_ids, missing_names = resolve_tag_ids_by_name(available_tags, tag_names)
+            if missing_names:
+                return [], _validation_error(
+                    method=method,
+                    endpoint=endpoint,
+                    error=f"Unknown tag name(s): {', '.join(missing_names)}",
+                    missing_fields=["tag_names"],
+                    data={"unknown_tag_names": missing_names},
+                )
+            for tag_id in matched_ids:
+                if tag_id not in resolved_ids:
+                    resolved_ids.append(tag_id)
+        if not resolved_ids:
+            return [], _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Provide at least one tag via tag_ids and/or tag_names",
+                missing_fields=["tag_ids", "tag_names"],
+            )
+        return resolved_ids, None
+
+    def _update_task_tags(
+        client: Any,
+        ws_slug: str,
+        task_slug: str,
+        tag_ids: list[int],
+    ) -> dict[str, Any]:
+        method = "POST"
+        update_endpoint = f"/api/v1/ws/{ws_slug}/tasks/{task_slug}/update"
+        task_obj, get_endpoint, task_err = _load_task_for_tags(client, ws_slug, task_slug)
+        if task_err is not None:
+            return task_err
+
+        body = build_task_tags_update_body(task_obj, tag_ids)
+        try:
+            data = client.request(method, update_endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=update_endpoint)
+
+        result = _normalize_success(method=method, endpoint=update_endpoint, data=data)
+        updated_task = _extract_task_object(data)
+        if updated_task:
+            result["tags"] = updated_task.get("tags", [])
+            result["tag_ids"] = extract_tag_ids_from_task(updated_task)
+        result["_meta"] = {
+            "operation": "replace_tags",
+            "requested_tag_ids": tag_ids,
+            "source_get_endpoint": get_endpoint,
+        }
+        return result
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    def otask_tags_list(
+        ws_slug: str | None = None,
+        model_type: str | None = None,
+    ) -> dict[str, Any]:
+        """List workspace tags (via kanban tags catalog).
+
+        Optionally filter by ``model_type`` such as ``Task`` or ``Project``.
+        Use returned ``id`` values with ``otask_task_tag_add`` / ``otask_task_tag_remove``,
+        or pass ``tag_names`` and let those tools resolve names automatically.
+        """
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/kanbans/tags"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        client = _get_client(config)
+        data, err = _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+
+        tags = extract_tags_from_list_payload(data)
+        if model_type:
+            model_key = str(model_type).strip()
+            full_model = {
+                "Task": "App\\Models\\Task",
+                "Project": "App\\Models\\Project",
+                "CrmDeal": "App\\Models\\CrmDeal",
+                "CrmContact": "App\\Models\\CrmContact",
+                "CrmCompany": "App\\Models\\CrmCompany",
+                "CrmTask": "App\\Models\\CrmTask",
+            }.get(model_key, model_key)
+            tags = [
+                tag
+                for tag in tags
+                if str(tag.get("model_type", "")).endswith(full_model.split("\\")[-1])
+                or tag.get("model_type") == full_model
+            ]
+
+        payload = {"count": len(tags), "items": tags}
+        result = _normalize_success(method=method, endpoint=endpoint, data=payload)
+        result["source"] = "kanbans/tags"
+        return result
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    def otask_task_tags_list(
+        task_slug: str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """List tags currently attached to a task."""
+
+        method = "GET"
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        if _is_missing(task_slug):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint_template,
+                error="task_slug must not be empty",
+                field="task_slug",
+            )
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+
+        client = _get_client(config)
+        task_obj, _, task_err = _load_task_for_tags(client, resolved_ws, task_slug)
+        if task_err is not None:
+            return task_err
+
+        tags = task_obj.get("tags") if isinstance(task_obj.get("tags"), list) else []
+        payload = {
+            "count": len(tags),
+            "items": tags,
+            "tag_ids": extract_tag_ids_from_task(task_obj),
+        }
+        result = _normalize_success(method=method, endpoint=endpoint, data=payload)
+        result["source"] = "task_get.tags"
+        return result
+
+    @mcp_server.tool(annotations=_ann(idi=True))
+    def otask_task_tag_add(
+        task_slug: str,
+        ws_slug: str | None = None,
+        tag_ids: list[int] | list[str] | None = None,
+        tag_names: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Attach one or more existing tags to a task.
+
+        Tags are applied via ``POST /tasks/{slug}/update`` with a full ``tags`` id list.
+        Pass ``tag_ids`` and/or ``tag_names`` (resolved through ``otask_tags_list``).
+        """
+
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update"
+        if not resolved_ws:
+            return _missing_ws_error(method="POST", endpoint=endpoint_template)
+        if _is_missing(task_slug):
+            return _validation_error(
+                method="POST",
+                endpoint=endpoint_template,
+                error="task_slug must not be empty",
+                field="task_slug",
+            )
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+
+        client = _get_client(config)
+        requested_ids, resolve_err = _resolve_requested_tag_ids(
+            client,
+            resolved_ws,
+            tag_ids=tag_ids,
+            tag_names=tag_names,
+            method="POST",
+            endpoint=endpoint,
+        )
+        if resolve_err is not None:
+            return resolve_err
+
+        task_obj, _, task_err = _load_task_for_tags(client, resolved_ws, task_slug)
+        if task_err is not None:
+            return task_err
+
+        current_ids = extract_tag_ids_from_task(task_obj)
+        merged_ids = list(current_ids)
+        for tag_id in requested_ids:
+            if tag_id not in merged_ids:
+                merged_ids.append(tag_id)
+        return _update_task_tags(client, resolved_ws, task_slug, merged_ids)
+
+    @mcp_server.tool(annotations=_ann(idi=True))
+    def otask_task_tag_remove(
+        task_slug: str,
+        ws_slug: str | None = None,
+        tag_ids: list[int] | list[str] | None = None,
+        tag_names: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Detach one or more tags from a task.
+
+        Accepts ``tag_ids`` and/or ``tag_names``. Replaces the task's tag set via
+        ``POST /tasks/{slug}/update``.
+        """
+
+        config = _config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update"
+        if not resolved_ws:
+            return _missing_ws_error(method="POST", endpoint=endpoint_template)
+        if _is_missing(task_slug):
+            return _validation_error(
+                method="POST",
+                endpoint=endpoint_template,
+                error="task_slug must not be empty",
+                field="task_slug",
+            )
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+
+        client = _get_client(config)
+        requested_ids, resolve_err = _resolve_requested_tag_ids(
+            client,
+            resolved_ws,
+            tag_ids=tag_ids,
+            tag_names=tag_names,
+            method="POST",
+            endpoint=endpoint,
+        )
+        if resolve_err is not None:
+            return resolve_err
+
+        task_obj, _, task_err = _load_task_for_tags(client, resolved_ws, task_slug)
+        if task_err is not None:
+            return task_err
+
+        remaining_ids = [
+            tag_id for tag_id in extract_tag_ids_from_task(task_obj) if tag_id not in requested_ids
+        ]
+        return _update_task_tags(client, resolved_ws, task_slug, remaining_ids)
+
     @mcp_server.tool(annotations=_ann())
     def otask_tag_create(
         name: str | None = None,
@@ -3565,6 +3858,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             or name.startswith("otask_custom_field_")
             or name.startswith("otask_custom_fields_")
             or name.startswith("otask_tag_")
+            or name.startswith("otask_tags_")
             or name.startswith("otask_task_column_")
             or name.startswith("otask_task_columns")
             or name.startswith("otask_workspace_")

@@ -179,6 +179,87 @@ def merge_task_update_body(task_obj: dict[str, Any], overrides: dict[str, Any]) 
     return merge_task_patch_body(task_obj, overrides)
 
 
+def extract_tag_ids_from_tags_value(tags: Any) -> list[int]:
+    """Normalize tag relation payloads to a list of integer tag ids."""
+
+    if not isinstance(tags, list):
+        return []
+
+    ids: list[int] = []
+    for item in tags:
+        if isinstance(item, dict):
+            raw_id = item.get("id")
+        else:
+            raw_id = item
+        if raw_id is None:
+            continue
+        try:
+            ids.append(int(raw_id))
+        except (TypeError, ValueError):
+            continue
+    return ids
+
+
+def extract_tag_ids_from_task(task_obj: dict[str, Any]) -> list[int]:
+    """Return tag ids currently attached to a task object."""
+
+    if not isinstance(task_obj, dict):
+        return []
+    return extract_tag_ids_from_tags_value(task_obj.get("tags"))
+
+
+def extract_tags_from_list_payload(payload: Any) -> list[dict[str, Any]]:
+    """Extract tag dicts from ``GET /kanbans/tags`` and similar envelopes."""
+
+    if isinstance(payload, dict):
+        data = payload.get("data")
+        if isinstance(data, dict) and isinstance(data.get("tags"), list):
+            return [item for item in data["tags"] if isinstance(item, dict)]
+        if isinstance(data, list):
+            return [item for item in data if isinstance(item, dict)]
+    return unwrap_list(payload, keys=("tags", "data", "items"))
+
+
+def build_task_tags_update_body(task_obj: dict[str, Any], tag_ids: list[int]) -> dict[str, Any]:
+    """Build a merged task update body that replaces attached tags."""
+
+    body = merge_task_update_body(task_obj, {})
+    body["tags"] = tag_ids
+    return body
+
+
+def resolve_tag_ids_by_name(
+    available_tags: list[dict[str, Any]],
+    tag_names: list[str] | None,
+) -> tuple[list[int], list[str]]:
+    """Resolve tag names to ids using a workspace tag catalog."""
+
+    if not tag_names:
+        return [], []
+
+    lookup: dict[str, int] = {}
+    for tag in available_tags:
+        if not isinstance(tag, dict):
+            continue
+        name = tag.get("name")
+        tag_id = tag.get("id")
+        if isinstance(name, str) and name.strip() and tag_id is not None:
+            lookup[name.strip().casefold()] = int(tag_id)
+
+    resolved: list[int] = []
+    missing: list[str] = []
+    for raw_name in tag_names:
+        if not isinstance(raw_name, str) or not raw_name.strip():
+            continue
+        key = raw_name.strip().casefold()
+        tag_id = lookup.get(key)
+        if tag_id is None:
+            missing.append(raw_name.strip())
+        else:
+            resolved.append(tag_id)
+    return resolved, missing
+
+
 def extract_created_task_identity(payload: Any) -> tuple[str | None, int | str | None]:
     """Extract created task slug/id from heterogeneous nested create responses."""
 
