@@ -1,4 +1,4 @@
-# Example Hermes MCP configuration for a local source checkout.
+# Example MCP configuration for a local source checkout.
 # Keep real oTask credentials in your environment or secret manager; do not
 # hard-code them here and do not commit .env files.
 mcp_servers:
