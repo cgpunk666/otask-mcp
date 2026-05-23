@@ -123,6 +123,65 @@ hermes mcp test otask
 
 ---
 
+## Готовность к production
+
+### Политика версионирования
+
+Проект следует [Semantic Versioning 2.0.0](https://semver.org/):
+
+- **PATCH** (Z): обратно совместимые исправления — безопасно обновляться без изменений в конфигурации
+- **MINOR** (Y): новая функциональность с полной обратной совместимостью — новые инструменты и фичи не ломают существующие вызовы, параметры и `OTASK_*` переменные окружения
+- **MAJOR** (X): breaking changes — изменение сигнатур инструментов, удаление `OTASK_*` переменных, смена поведения по умолчанию
+
+Обратная совместимость гарантируется между PATCH- и MINOR-версиями. При MAJOR-обновлении публикуются migration notes и полный changelog.
+
+### Совместимость
+
+- **Python:** 3.11+
+- **Зависимости:** `httpx`, `pydantic` (≥2), `mcp`; опционально `uvloop`
+- **MCP-клиенты:** любой stdio-совместимый клиент: Claude Desktop, Claude Code, Cursor, VS Code, Hermes, Codex CLI, Jan, LibreChat и др.
+- **OS:** Linux, macOS, WSL2
+
+Сервер запускается через `python -m otask_mcp` по протоколу stdio и не требует дополнительных зависимостей на стороне клиента.
+
+### Откат версии
+
+Для возврата к предыдущей версии используйте Git-тег:
+
+```bash
+cd otask-mcp
+git fetch --tags
+git checkout v1.3.0       # целевая версия
+pip install -e .
+```
+
+Все переменные окружения (`OTASK_*`) сохраняют совместимость между PATCH и MINOR версиями — откат не требует правки `.env`.
+
+### Гарантии качества
+
+- **650+ тестов** — unit-тесты, интеграционные тесты API, property-based и сценарные тесты
+- **CI** — `ruff` (линтер + форматтер) и `mypy` (строгая типизация) на каждом PR
+- **Contract smoke tests** — проверка сигнатур 183+ инструментов на соответствие заявленной JSON-схеме
+- **MCP protocol conformance** — валидация `tools/list`, `tools/call`, `prompts/list`, `resources/list` согласно спецификации MCP
+- **Schema cache** — JSON-схемы инструментов кешируются на время жизни сервера для предсказуемой производительности
+
+### Политика обновлений
+
+- **CHANGELOG.md** — ведётся для каждого релиза (PATCH, MINOR, MAJOR)
+- **Migration notes** — публикуются при MAJOR-обновлении и при существенных изменениях MINOR-версий (если deprecation затрагивает публичное API)
+- **Deprecation window** — устаревшие параметры и переменные окружения сохраняют работоспособность минимум один MINOR-цикл перед удалением
+- **Bleeding-edge** — ветка `main` проходит CI перед мёржем и пригодна для раннего тестирования
+
+### For AI agents
+
+**Version policy:** This project uses SemVer 2.0.0. PATCH and MINOR releases are backward-compatible — safe to upgrade without config changes. MAJOR releases include migration notes in CHANGELOG.md. Pin Git tags (`v1.3.0`) or PyPI versions (`otask-mcp==1.3.0`) for reproducible deployments.
+
+**Rollback:** `git checkout v<prev> && pip install -e .` — environment variables are stable across PATCH/MINOR releases.
+
+**Quality:** All 183 tools have contract smoke tests. CI enforces ruff + mypy on every PR. If a tool's behavior deviates from its schema, it's a bug — check CHANGELOG.md for known issues and workarounds.
+
+---
+
 ## Документация
 
 - Быстрый старт и env: [docs/quickstart.md](docs/quickstart.md)
