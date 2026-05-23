@@ -1,33 +1,223 @@
 #!/usr/bin/env python3
 """Generate deterministic tool inventory artifacts from server.py.
 
-Writes:
-- docs/tool-inventory.json
-- docs/tool-inventory.md
+CI-friendly: runs without network, exits 0 on success, non-zero on error.
+
+Writes (always):
+- docs/tool-inventory.json  — machine-readable inventory
+- docs/tool-inventory.md    — human-readable markdown
+
+When --check is passed, compares generated markdown against the on-disk
+file and exits non-zero if they differ (CI stale-check gate).
 """
 
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
-from otask_mcp.tool_inventory import build_inventory_from_server_path, render_inventory_markdown
-
 ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from otask_mcp.tool_inventory import (
+    build_inventory_from_server_path,
+)
+
+
 SERVER_PATH = ROOT / "src" / "otask_mcp" / "server.py"
 REPORT_JSON_PATH = ROOT / "docs" / "tool-inventory.json"
 REPORT_MD_PATH = ROOT / "docs" / "tool-inventory.md"
 
 
+def _build_enhanced_inventory(server_path: Path) -> dict:
+    """Build inventory and enrich with budget-aware summary sections."""
+    report = build_inventory_from_server_path(server_path)
+
+    # Add profile summary section
+    profiles = report.get("profiles", {})
+
+    # Budget reference (from Phase 0 audit)
+    report["budget"] = {
+        "profiles": {
+            "core+short": {
+                "tools": profiles.get("core", 0),
+                "note": "Core profile with OTASK_SHORT_DESCRIPTIONS=1. Max 30 tools.",
+            },
+            "consolidated+short": {
+                "tools": profiles.get("consolidated", 0),
+                "note": "Consolidated profile with OTASK_SHORT_DESCRIPTIONS=1. Max 115 tools.",
+            },
+        },
+        "thresholds": {
+            "core+short": {"max_tools": 30, "max_schema_chars": 35000},
+            "consolidated+short": {"max_tools": 120, "max_schema_chars": 95000},
+        },
+    }
+
+    return report
+
+
+def _render_enhanced_markdown(report: dict) -> str:
+    """Render inventory markdown with budget sections."""
+    lines: list[str] = ["# oTask MCP Tool Inventory", ""]
+    lines.append(
+        "> Auto-generated. Run `python scripts/generate_tool_inventory.py` to refresh."
+    )
+    lines.append("")
+
+    totals = report["totals"]
+    lines.append("## Summary")
+    lines.append("")
+    lines.append(f"- Total tools (full profile): {totals['tools']}")
+    lines.append(
+        f"- Total tools (consolidated profile): {report['profiles'].get('consolidated', 'N/A')}"
+    )
+    lines.append(f"- Domain buckets: {totals['domains']}")
+    lines.append(
+        "- Consolidated action-tools: 9 (replacing 52 individual CRUD tools)"
+    )
+    lines.append("")
+
+    lines.append("## Profile counts")
+    lines.append("")
+    for profile, count in report["profiles"].items():
+        note = ""
+        budget = report.get("budget", {}).get("thresholds", {}).get(f"{profile}+short")
+        if budget:
+            note = f" *(CI budget: ≤{budget['max_tools']} tools)*"
+        lines.append(f"- {profile}: {count}{note}")
+    lines.append("")
+
+    lines.append("## Domain counts")
+    lines.append("")
+    for domain, count in report["domains"].items():
+        lines.append(f"- {domain}: {count}")
+    lines.append("")
+
+    # Consolidated tools section
+    lines.append("## Consolidated Tools (9)")
+    lines.append("")
+    lines.append(
+        "These tools use an `action` parameter for dispatch. "
+        "Available in both `full` and `consolidated` profiles."
+    )
+    lines.append("")
+
+    consolidated_info = [
+        ("otask_article", "5", "list, get, create, update, delete",
+         "otask_articles_list, otask_article_get, otask_article_create, otask_article_update, otask_article_delete"),
+        ("otask_storage", "6", "browse, create_folder, upload, download, rename, delete",
+         "6 individual storage tools"),
+        ("otask_tag", "4", "create, update, delete, change_position",
+         "4 individual tag tools"),
+        ("otask_payment", "9", "list, create, update, delete, analytics, export, summary, categories_list, category_create",
+         "9 individual finance tools"),
+        ("otask_member", "12", "list, get, info, resolve, invite, cancel_invite, accept, change_role, update, remove, destroy, export",
+         "12 individual member tools"),
+        ("otask_crm_company", "2", "list, create",
+         "otask_crm_companies_list, otask_crm_company_create"),
+        ("otask_crm_contact", "3", "list, create, update",
+         "otask_crm_contacts_list, otask_crm_contact_create, otask_crm_contact_update"),
+        ("otask_crm_deal", "5", "list, list_compact, get, create, update",
+         "5 individual deal tools"),
+        ("otask_crm_funnel", "8", "list, create, update, delete, status_list, status_create, status_update, status_delete",
+         "8 individual funnel tools"),
+    ]
+    for name, action_count, actions, replaces in consolidated_info:
+        lines.append(
+            f"- `{name}` — actions: {actions} ({action_count})"
+        )
+        lines.append(f"  - Replaces: {replaces}")
+    lines.append("")
+
+    # Individual tools
+    lines.append("## Individual Tools")
+    lines.append("")
+    for row in report.get("tools", []):
+        profiles_str = ", ".join(row.get("profiles", [])) if row.get("profiles") else "-"
+        lines.append(
+            f"- `{row['name']}` — domain: `{row['domain']}`; profiles: `{profiles_str}`"
+        )
+    lines.append("")
+
+    # Budget section
+    lines.append("## CI Token Budget")
+    lines.append("")
+    lines.append(
+        "Token budgets are enforced by `tests/test_budget.py`. "
+        "The test fails if any profile exceeds its thresholds."
+    )
+    lines.append("")
+    for profile, info in report.get("budget", {}).get("profiles", {}).items():
+        lines.append(f"- **{profile}**: {info['tools']} tools")
+        lines.append(f"  - {info['note']}")
+    lines.append("")
+
+    # Context optimization
+    lines.append("## Context Optimization Options")
+    lines.append("")
+    lines.append("| Option | Effect | Savings |")
+    lines.append("|--------|--------|---------|")
+    lines.append(
+        "| `OTASK_TOOL_PROFILE=consolidated` | 9 action-tools replace 52 CRUD tools | ~32% |"
+    )
+    lines.append(
+        "| `OTASK_SHORT_DESCRIPTIONS=1` | Truncate descriptions to first sentence | ~20% |"
+    )
+    lines.append(
+        "| `OTASK_TOOL_DOMAINS=tasks,crm` | Load only specific domains | ~40% |"
+    )
+    lines.append("| All combined | Maximum optimization | up to ~60% |")
+    lines.append("")
+
+    return "\n".join(lines)
+
+
 def main() -> int:
-    report = build_inventory_from_server_path(SERVER_PATH)
+    check_mode = "--check" in sys.argv
 
+    try:
+        report = _build_enhanced_inventory(SERVER_PATH)
+    except Exception as exc:
+        print(f"ERROR: Failed to build inventory: {exc}", file=sys.stderr)
+        return 1
+
+    markdown = _render_enhanced_markdown(report)
+
+    if check_mode:
+        if not REPORT_MD_PATH.exists():
+            print(
+                f"ERROR: {REPORT_MD_PATH.relative_to(ROOT)} does not exist. "
+                "Run without --check to generate it.",
+                file=sys.stderr,
+            )
+            return 1
+        existing = REPORT_MD_PATH.read_text(encoding="utf-8")
+        if existing.strip() != markdown.strip():
+            print(
+                f"ERROR: {REPORT_MD_PATH.relative_to(ROOT)} is stale. "
+                "Run `python scripts/generate_tool_inventory.py` to regenerate.",
+                file=sys.stderr,
+            )
+            return 1
+        print(f"OK: {REPORT_MD_PATH.relative_to(ROOT)} is up-to-date.")
+        return 0
+
+    # Write artifacts
     REPORT_JSON_PATH.parent.mkdir(parents=True, exist_ok=True)
-    REPORT_JSON_PATH.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    REPORT_MD_PATH.write_text(render_inventory_markdown(report), encoding="utf-8")
+    REPORT_JSON_PATH.write_text(
+        json.dumps(report, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    REPORT_MD_PATH.write_text(markdown, encoding="utf-8")
 
-    print(f"Wrote {REPORT_JSON_PATH.relative_to(ROOT)}")
-    print(f"Wrote {REPORT_MD_PATH.relative_to(ROOT)}")
+    rel_json = REPORT_JSON_PATH.relative_to(ROOT)
+    rel_md = REPORT_MD_PATH.relative_to(ROOT)
+    print(f"Wrote {rel_json}")
+    print(f"Wrote {rel_md}")
     print(f"Total tools: {report['totals']['tools']}")
     return 0
 

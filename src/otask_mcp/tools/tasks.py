@@ -75,6 +75,9 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     def _paginate_all(*args: Any, **kwargs: Any) -> Any:
         return helpers["_paginate_all"](*args, **kwargs)
 
+    def _apply_compact_output(*args: Any, **kwargs: Any) -> Any:
+        return helpers["_apply_compact_output"](*args, **kwargs)
+
     def _resolve_ws_slug(*args: Any, **kwargs: Any) -> Any:
         return helpers["_resolve_ws_slug"](*args, **kwargs)
 
@@ -219,6 +222,9 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         strict_performer: bool = False,
         max_pages: int | None = None,
         auto_paginate: bool = False,
+        format: str = "json",
+        fields: list[str] | None = None,
+        max_items: int | None = None,
     ) -> dict[str, Any]:
         """List tasks with server-side filters and return lightweight task records.
 
@@ -228,6 +234,9 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         Optional optimizations:
         - ``strict_performer=True``: keep only tasks where ``performer`` is in task performers.
         - ``max_pages``: auto-fetch several pages in one tool call and merge results.
+        - ``format``: output format — "json" (default), "compact", or "summary".
+        - ``fields``: optional list of field names for projection (e.g. ["slug", "title", "status"]).
+        - ``max_items``: cap number of returned items.
         """
 
         method = "GET"
@@ -237,6 +246,18 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        # --- validate compaction params ---
+        from ..tools.compact_output import validate_compact_params
+
+        compact_err = validate_compact_params(
+            format=format if format != "json" else None,
+            fields=fields,
+            max_items=max_items,
+            max_pages=max_pages,
+        )
+        if compact_err is not None:
+            return compact_err
 
         base_params = build_tasks_list_params(
             compact_params=_compact_params,
@@ -332,7 +353,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             result["params"] = _compact_params({**base_params, "page": page, "auto_paginate": True})
             if filter_meta:
                 result["_meta"] = filter_meta
-            return result
+            return _apply_compact_output(result, format=format, fields=fields, max_items=max_items)
 
         # Single-page mode (backward compatible default)
         pages_to_fetch = 1
@@ -429,7 +450,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         result["params"] = _compact_params({**base_params, "page": page})
         if filter_meta:
             result["_meta"] = filter_meta
-        return result
+        return _apply_compact_output(result, format=format, fields=fields, max_items=max_items)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_tasks_for_member(

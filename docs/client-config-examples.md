@@ -190,7 +190,7 @@ If your OpenClaw build uses a different key name (`servers` vs `mcpServers`), ke
 
 ## Profile & Optimization Examples
 
-### Consolidated profile (115 tools, action-based CRUD)
+### Consolidated profile (118 tools, action-based CRUD)
 
 ```json
 {
