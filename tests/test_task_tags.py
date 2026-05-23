@@ -17,7 +17,6 @@ from otask_mcp import server
 from otask_mcp.config import OtaskConfig
 from otask_mcp.tools._envelopes import (
     build_task_tags_update_body,
-    extract_tag_ids_from_task,
     resolve_tag_ids_by_name,
 )
 
