@@ -5,7 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.4.0] - 2026-05-23
+
+### Added
+- Production readiness documentation and baseline
+- Enterprise roadmap
+
+### Changed
+- Версия: 1.3.1 → 1.4.0
+- README: актуальные метрики (189 инструментов, 572 теста)
+- Конфиги: `hermes-mcp-example.yaml` → `mcp-example.yaml`
+
+### Fixed
+- CI: green pipeline (ruff + mypy)
+
+### Security
+- Репозиторий вычищен от внутренних инструментов разработки
+- AI-следы удалены из кодовой базы
 
 ## [1.3.1] - 2026-05-22
 

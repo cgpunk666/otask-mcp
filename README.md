@@ -12,10 +12,10 @@
 
 ## Коротко о важном
 
-- Версия: **1.3.1**
+- Версия: **1.4.0**
 - Python: **3.11+**
-- Инструментов: **183** (full profile; meta — 6 discovery tools, incl. `otask_call_batch`)
-- Тестов: **658**
+- Инструментов: **189** (full profile; meta — 6 discovery tools, incl. `otask_call_batch`)
+- Тестов: **572**
 - Default профиль инструментов: **`meta`** (минимум tool-noise)
 - Ключевые фичи: batch-вызовы, response compaction (auto-strip метаданных), schema cache, search auto-expand (124-term RU→EN словарь / domain синонимы), bulk workspace cleanup
 - Режимы работы (профили):
@@ -24,6 +24,13 @@
   - `consolidated` — компактный универсальный набор для mixed-use.
   - `full` — полный каталог инструментов для edge-cases и глубокого админства.
   - scoped-профили — узкие доменные срезы (tasks/crm/projects/finance и т.д.).
+
+### Новое в v1.4.0
+
+- **Production baseline:** зелёный CI (ruff + mypy), очистка репозитория от внутренних утилит, переименование конфигов
+- **Инструменты:** +6 новых (CRM, теги, доски, хранилище)
+- **Документация:** актуализирован Quickstart, добавлены Enterprise Roadmap, Client Config Examples
+- **Стабильность:** 12 файлов удалено, чистый production-grade код
 
 ### Новое в v1.3.1
 
