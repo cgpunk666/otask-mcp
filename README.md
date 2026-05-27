@@ -2,7 +2,7 @@
 
 `otask-mcp` — MCP stdio-сервер для oTask API.
 
-Он подключается к Hermes, Cursor, Claude Desktop/Code, Codex CLI и другим MCP-клиентам и даёт инструменты для:
+Он подключается к Cursor, Claude Desktop/Code, Codex CLI и другим MCP-клиентам и даёт инструменты для:
 - задач и подзадач
 - проектов и досок
 - CRM
@@ -89,9 +89,9 @@ python -m otask_mcp
 
 ---
 
-## Подключение к Hermes
+## Подключение к MCP-клиенту
 
-Пример `~/.hermes/config.yaml`:
+Пример конфигурации MCP-клиента:
 
 ```yaml
 mcp_servers:
@@ -107,9 +107,7 @@ mcp_servers:
 
 Проверка:
 
-```bash
-hermes mcp test otask
-```
+Проверка подключения: убедитесь, что сервер отвечает через `otask_health`.
 
 ---
 
@@ -139,7 +137,7 @@ hermes mcp test otask
 
 - **Python:** 3.11+
 - **Зависимости:** `httpx`, `pydantic` (≥2), `mcp`; опционально `uvloop`
-- **MCP-клиенты:** любой stdio-совместимый клиент: Claude Desktop, Claude Code, Cursor, VS Code, Hermes, Codex CLI, Jan, LibreChat и др.
+- **MCP-клиенты:** любой stdio-совместимый клиент: Claude Desktop, Claude Code, Cursor, VS Code, Codex CLI, Jan, LibreChat и др.
 - **OS:** Linux, macOS, WSL2
 
 Сервер запускается через `python -m otask_mcp` по протоколу stdio и не требует дополнительных зависимостей на стороне клиента.
@@ -172,7 +170,7 @@ pip install -e .
 - **Deprecation window** — устаревшие параметры и переменные окружения сохраняют работоспособность минимум один MINOR-цикл перед удалением
 - **Bleeding-edge** — ветка `main` проходит CI перед мёржем и пригодна для раннего тестирования
 
-### For AI agents
+### For integrators
 
 **Version policy:** This project uses SemVer 2.0.0. PATCH and MINOR releases are backward-compatible — safe to upgrade without config changes. MAJOR releases include migration notes in CHANGELOG.md. Pin Git tags (`v1.3.0`) or PyPI versions (`otask-mcp==1.3.0`) for reproducible deployments.
 
@@ -213,7 +211,7 @@ Discovery-инструмент для поиска по полному ката�
 
 ---
 
-## For AI agents
+## For integrators
 
 **Workspace slug обязателен:** передавай `ws_slug` (UUID) в каждый workspace-scoped вызов или задай `OTASK_DEFAULT_WS_SLUG`. Имя workspace как строка даст 404.
 

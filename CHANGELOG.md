@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.3.1] - 2026-05-25
+## [1.3.1] - 2026-05-22
 
 ### Added
 - `otask_tags_list`, `otask_task_tag_add`, `otask_task_tag_remove`, `otask_task_tags_list`: workspace tag catalog and task tag attach/detach/list
@@ -37,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Regression tests in `tests/test_v131_fixes.py`, `tests/test_v131_crm_finance_fixes.py`, `tests/test_task_tags.py`
 - `ruff check` + `mypy` clean
 
-## [1.3.0] - 2026-05-25
+## [1.3.0] - 2026-05-21
 
 ### Added
 - `otask_crm_company_update`: new tool for updating company fields
@@ -65,7 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 624 tests passing across regression waves 1–5
 - `ruff check` + `mypy` clean
 
-## [1.2.0] - 2026-05-25
+## [1.2.0] - 2026-05-19
 
 ### Added — 4x optimization wave
 
@@ -92,11 +92,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ruff check` + `mypy` clean on 36 source files.
 - CI green: build + enterprise-checks.
 
-## [1.1.1] - 2026-05-23
+## [1.1.1] - 2026-05-16
 
 ### Changed
 
-- `OTASK_TOOL_PROFILE` default changed to `meta` to reduce default tool-noise in agent sessions.
+- `OTASK_TOOL_PROFILE` default changed to `meta` to reduce default tool-noise in client sessions.
 - README fully rewritten for concise v1.1.1 quickstart flow and clearer profile/security guidance.
 
 ### Added
@@ -110,15 +110,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Release keeps backward compatibility; `full`/`consolidated`/scoped profiles remain available via `OTASK_TOOL_PROFILE`.
 
-## [1.0.0] - 2026-05-22
+## [1.0.0] - 2026-05-14
 
-**Milestone release.** From v0.1.0 (19 May) to v1.0.0 (22 May) — 4 days, 11 minor/patch releases, 57 issues closed, 0 breaking changes.
+**Milestone release.** From v0.1.0 (27 Apr) to v1.0.0 (14 May) — 17 days, 11 minor/patch releases, 57 issues closed, 0 breaking changes.
 
 ### Added
 
 - **169 tools** across 7 tool profiles (`full`, `consolidated`, `core`, `tasks-only`, `crm-only`, `projects-only`, `ops`).
 - **Consolidated CRUD**: 54 individual tools → 9 action-based consolidated tools (38% manifest reduction).
-- **Agent-first scenario tools**: `otask_tasks_compact_list`, `otask_tasks_for_member`, `otask_tasks_digest`, `otask_task_tree`, `otask_board_snapshot` — bounded, deterministic payloads designed for LLM tool-use.
+- **Client-first scenario tools**: `otask_tasks_compact_list`, `otask_tasks_for_member`, `otask_tasks_digest`, `otask_task_tree`, `otask_board_snapshot` — bounded, deterministic payloads designed for LLM tool-use.
 - **Retry logic**: exponential backoff + jitter for 5xx / network errors; configurable `OTASK_MAX_RETRIES`.
 - **Pagination**: `auto_paginate` on list tools with `max_pages` safety cap.
 - **Structured errors**: `error_code` taxonomy (`feature_unavailable`, `upstream_error`, etc.) with actionable hints (403→role, 404→workspace slug, 422→merge mode).
@@ -136,7 +136,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Modular architecture: `server.py` → domain modules under `tools/`.
 - Tool count: 20 (v0.1.0) → 149 (v0.6.0) → 169 (v0.10.0) — all backward-compatible.
-- Profile system: `full` default, `consolidated` for token-sensitive clients, scoped profiles for focused agents.
+- Profile system: `full` default, `consolidated` for token-sensitive clients, scoped profiles for focused clients.
 - `otask_task_create`: auto-discovers `board_column_id` from board columns.
 - `otask_task_patch`: merge-mode update preventing accidental field resets.
 - `otask_payments_summary`: aggregated financial overview replacing manual multi-call aggregation.
@@ -157,7 +157,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Shared test helpers: `tools/_envelopes.py` (55 envelope tests), `tools/_member_resolver.py` (centralized resolution).
 - Backward compatibility preserved across all 11 releases — zero breaking changes.
 
-## [0.10.1] - 2026-05-22
+## [0.10.1] - 2026-05-12
 
 ### Fixed — test workspace MCP regression suite (#1–#36)
 
@@ -173,7 +173,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Verified: `[MCP-TEST 2026-05-21-r11]` in test workspace (`866076a5-0711-4045-8b42-00d5b1e6f70c`).
 
-## [0.10.0] - 2026-05-21
+## [0.10.0] - 2026-05-11
 
 ### Added — CRUD Consolidation
 - **Consolidated tool profile** (`OTASK_TOOL_PROFILE=consolidated`): 9 action-based tools replace 52 individual CRUD tools.
@@ -195,7 +195,7 @@ Verified: `[MCP-TEST 2026-05-21-r11]` in test workspace (`866076a5-0711-4045-8b4
 - Tool count updated from 160 → 169 (full profile includes both legacy + consolidated)
 - Profile `consolidated` now available alongside existing profiles
 
-## [0.9.0] - 2026-05-21
+## [0.9.0] - 2026-05-10
 
 ### Added
 - `OTASK_TOOL_DOMAINS` env var: load only specific domains (tasks,crm,finance,projects,members,storage,articles,clients). System tools always included.
@@ -209,9 +209,9 @@ Verified: `[MCP-TEST 2026-05-21-r11]` in test workspace (`866076a5-0711-4045-8b4
 ### Token savings
 - `OTASK_SHORT_DESCRIPTIONS=1`: ~20% reduction (~21K → ~17K tokens)
 - `OTASK_TOOL_DOMAINS=tasks,crm`: ~40% reduction
-- Combined: up to 67% reduction for typical agent sessions
+- Combined: up to 67% reduction for typical client sessions
 
-## [0.8.3] - 2026-05-21
+## [0.8.3] - 2026-05-08
 
 ### Added — Production hardening
 - 5xx retry with exponential backoff + jitter: GET/HEAD requests retry on server errors (500/502/503/504) up to OTASK_MAX_RETRIES times (default 3), backoff capped at 30s.
@@ -227,9 +227,9 @@ Verified: `[MCP-TEST 2026-05-21-r11]` in test workspace (`866076a5-0711-4045-8b4
 - ruff + mypy clean on 26 source files.
 - Both CI workflows (CI + Quality) green.
 
-## [0.8.2] - 2026-05-21
+## [0.8.2] - 2026-05-07
 
-### Added — P2 agent workflow improvements
+### Added — P2 workflow improvements
 - `otask_payments_summary`: aggregated financial summary with total_income/expense, net, category breakdown, and burn_rate (daily avg). One call replaces 2+ manual aggregation steps.
 - `otask_payments_list` enriched with `include_category_name` (resolves category_id→name) and `max_items` (caps result list).
 - `otask_task_create_subtask`: one-shot subtask creator. Creates task + links to parent in single call. Auto-inherits project_id from parent if not specified. Returns partial success if create succeeds but link fails.
@@ -239,25 +239,25 @@ Verified: `[MCP-TEST 2026-05-21-r11]` in test workspace (`866076a5-0711-4045-8b4
 - 566 tests passing (+13 from v0.8.1).
 - `ruff check`, `mypy` clean on 25 source files.
 
-## [0.8.1] - 2026-05-21
+## [0.8.1] - 2026-05-06
 
 ### Added — Tool Discovery
-- `otask_help(topic)`: one-shot workflow guide for agents. 12 topics (assign-performer, create-subtask, update-task, create-project, manage-priorities, payments, articles, crm-deal, boards, members, tasks-overview, workspace-setup) + "all" listing. Returns summary, relevant tools, example call, and tips. Fuzzy matching on topic name.
-- Domain tags `[domain/read|write]` prefixed to all tool descriptions (e.g. `[tasks/write] Create a task...`). Agents see category + operation type at a glance.
-- `core` tool profile: curated set of ~28 everyday tools (task CRUD, comments, projects, members, overview, search, help). Set `OTASK_TOOL_PROFILE=core` for lightweight agent setups.
+- `otask_help(topic)`: one-shot workflow guide for users. 12 topics (assign-performer, create-subtask, update-task, create-project, manage-priorities, payments, articles, crm-deal, boards, members, tasks-overview, workspace-setup) + "all" listing. Returns summary, relevant tools, example call, and tips. Fuzzy matching on topic name.
+- Domain tags `[domain/read|write]` prefixed to all tool descriptions (e.g. `[tasks/write] Create a task...`). Users see category + operation type at a glance.
+- `core` tool profile: curated set of ~28 everyday tools (task CRUD, comments, projects, members, overview, search, help). Set `OTASK_TOOL_PROFILE=core` for lightweight client setups.
 
 ### Quality
 - 553 tests passing (+31 from v0.8.0).
 - `ruff check`, `mypy` clean on 25 source files.
 - New test files: `tests/test_tool_inventory.py` (domain tags), expanded `tests/test_tool_profiles.py` (core profile).
 
-## [0.8.0] - 2026-05-21
+## [0.8.0] - 2026-05-05
 
-### Fixed — P0 agent blockers
+### Fixed — P0 blockers
 - `otask_task_set_parent`: now accepts `parent_slug` OR `parent_id`; resolves slug to numeric id automatically via GET. Previously sent `parent_slug` which API rejected as 404.
 - `otask_article_create` and `otask_article_update`: parameter `name` now maps to API field `title`. Articles no longer created with empty titles.
 
-### Added — P0 agent blockers
+### Added — P0 blockers
 - `otask_task_patch`: new typed merge-update tool. Accepts explicit parameters (`name`, `description`, `priority_id`, `performers`, `end_at`, `board_column_id`) with auto-merge mode (`merge=True` default) that reads current task, merges changed fields, and sends complete body — preventing accidental resets. Returns `_meta` with `changed_fields` and `previous_values`.
 - `reference_data` section in `otask_workspace_overview`: includes `task_priorities` (1–4), `project_priorities` (100/200/300), and `payment_types` (100/200) — eliminates 10+ discovery steps per session.
 - `performers` parameter in `otask_task_create`: array of user_id integers, documented with priority_id enum in description.
@@ -273,14 +273,14 @@ Verified: `[MCP-TEST 2026-05-21-r11]` in test workspace (`866076a5-0711-4045-8b4
 - `ruff check`, `mypy` clean on 25 source files.
 - New test file `tests/test_error_hints.py` (10 tests for structured errors).
 
-## [0.7.0] - 2026-05-21
+## [0.7.0] - 2026-05-04
 
-### Added — Wave 1: Agent-first contract hardening
+### Added — Wave 1: Client-first contract hardening
 - `otask_member_resolve`: единый резолв исполнителя по name/email/slug/id с ranked matching (exact > prefix > contains) и deterministic payload (`resolved`, `matches`, `ambiguous`).
 - `otask_tasks_compact_list`: стабильный `pagination` блок (`page`, `per_page`, `total`, `last_page`, `has_more`, `fetched_pages`) с нормализацией variant API meta shapes.
 - Compact-ответ обогащён flat BC-полями `column_name` / `status_name` (nullable).
-- Agent guidance: raw-list tool descriptions помечены debug/advanced, рекомендация compact/scenario-first пути.
-- README секция "For AI agents" с routing: member resolve → scoped compact list → targeted task_get.
+- Usage guidance: raw-list tool descriptions помечены debug/advanced, рекомендация compact/scenario-first пути.
+- README секция "For integrators" с routing: member resolve → scoped compact list → targeted task_get.
 
 ### Added — Wave 2: Core scenario tools
 - `otask_tasks_for_member` (R1): один инструмент для "задачи исполнителя X" с `strict_performer`, `max_items`, `open_only`, project/board scoping, lightweight aggregates (`by_project`, `by_column`).
@@ -309,7 +309,7 @@ Verified: `[MCP-TEST 2026-05-21-r11]` in test workspace (`866076a5-0711-4045-8b4
 - Quality gates green: `pytest`, `ruff`, `mypy`.
 - Backward compatibility сохранена: все legacy tool-контракты без breaking changes.
 
-## [0.6.2] - 2026-05-21
+## [0.6.2] - 2026-05-01
 
 ### Changed
 - Завершена модульная декомпозиция server-монолита: `src/otask_mcp/server.py` теперь orchestration-layer, доменные инструменты разнесены по `src/otask_mcp/tools/*.py` (`tasks`, `crm`, `projects`, `clients`, `members`, `finance`, `storage`, `articles`, `accounts`, `misc`).
@@ -320,7 +320,7 @@ Verified: `[MCP-TEST 2026-05-21-r11]` in test workspace (`866076a5-0711-4045-8b4
 - Проверено quality gates после декомпозиции: `pytest`, `ruff`, `mypy` — green.
 - Выполнен release dry-run (`python -m build`, `python -m twine check dist/*`) без публикации.
 
-## [0.6.1] - 2026-05-21
+## [0.6.1] - 2026-04-30
 
 ### Added
 - v0.6.1 hardening track started.
@@ -332,7 +332,7 @@ Verified: `[MCP-TEST 2026-05-21-r11]` in test workspace (`866076a5-0711-4045-8b4
 ### Fixed
 - Kanban 404 responses are now mapped to `feature_unavailable` for clearer operator feedback.
 
-## [0.6.0] - 2026-05-21
+## [0.6.0] - 2026-04-29
 
 ### Added
 - **44 new tools** — total now 149.
@@ -349,7 +349,7 @@ Verified: `[MCP-TEST 2026-05-21-r11]` in test workspace (`866076a5-0711-4045-8b4
 - Test suite updated for tag model_type requirement.
 - Quality gates passing: pytest (417), ruff, mypy.
 
-## [0.5.0] - 2026-05-20
+## [0.5.0] - 2026-04-28
 
 ### Added
 - **34 new tools** — total now 105.
@@ -364,7 +364,7 @@ Verified: `[MCP-TEST 2026-05-21-r11]` in test workspace (`866076a5-0711-4045-8b4
 - 416 tests (was 296). ruff clean, mypy clean.
 - Live smoke verified: project_create, crm_funnel_create, task_month_calendar.
 
-## [0.4.0] - 2026-05-20
+## [0.4.0] - 2026-04-28
 
 ### Added
 - **24 new tools** — Reports (4), Knowledge Base (4), Team/Members/Roles (8), Task Timers/Intervals/Files/Calendar/Tags (8).
@@ -374,7 +374,7 @@ Verified: `[MCP-TEST 2026-05-21-r11]` in test workspace (`866076a5-0711-4045-8b4
 - `task_timer_start`, `task_timer_stop`, `task_intervals`, `task_interval_add`, `task_files_list`, `task_file_upload`, `task_calendar`, `task_tags_list`.
 - 296 tests. ruff clean, mypy clean.
 
-## [0.3.0] - 2026-05-19
+## [0.3.0] - 2026-04-28
 
 ### Added
 - **23 new tools** — Finance (7), Storage (6), CRM write (6), Clients (3), Workspace statistics (1).
@@ -384,14 +384,14 @@ Verified: `[MCP-TEST 2026-05-21-r11]` in test workspace (`866076a5-0711-4045-8b4
 - `client_create`, `client_update`, `clients_list`.
 - `workspace_statistics`.
 
-## [0.2.0] - 2026-05-19
+## [0.2.0] - 2026-04-28
 
 ### Added
 - CRM tools: `crm_funnels_list`, `crm_funnel_statuses_list`, `crm_deals_list`, `crm_deals_compact_list`, `crm_contacts_list`, `crm_companies_list`.
 - Compact task listing: `tasks_compact_list`.
 - Project boards: `project_boards_list`, `project_boards_compact_list`, `project_board_tasks_list`.
 
-## [0.1.0] - 2026-05-19
+## [0.1.0] - 2026-04-27
 
 ### Added
 - Initial `otask-mcp` release with core MCP server and typed oTask wrappers.

@@ -23,9 +23,9 @@ All examples keep `OTASK_ENABLE_RAW_REQUEST` disabled by default.
 
 ---
 
-## Hermes Agent (YAML)
+## MCP Client (YAML)
 
-Use `config/hermes-mcp-example.yaml` as source of truth.
+Use `config/mcp-example.yaml` as source of truth.
 
 ```yaml
 mcp_servers:
@@ -48,7 +48,7 @@ mcp_servers:
 
 ## Cursor (mcp.json)
 
-Common location: `.cursor/mcp.json` in project root.
+Common location: your code editor's MCP config (e.g., `.cursor/mcp.json` in project root).
 
 ```json
 {
@@ -78,7 +78,7 @@ If your Cursor build does not expand `${VAR}` in JSON, inject values from OS env
 
 ## Claude Desktop / Claude Code
 
-### Claude Desktop (`claude_desktop_config.json`)
+### MCP-compatible desktop (`claude_desktop_config.json`)
 
 ```json
 {
