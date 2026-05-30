@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 import json
 import logging
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 _SENSITIVE_TEXT_MARKERS = (

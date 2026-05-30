@@ -1,4 +1,4 @@
-﻿"""Tests for user update name mapping (#35)."""
+"""Tests for user update name mapping (#35)."""
 
 from __future__ import annotations
 

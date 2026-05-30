@@ -1,9 +1,8 @@
-﻿"""Tests for members list search filtering (#34)."""
+"""Tests for members list search filtering (#34)."""
 
 from __future__ import annotations
 
 from otask_mcp.tools._member_resolver import apply_members_list_search, extract_member_items
-
 
 MEMBERS_PAYLOAD = {
     "success": True,
@@ -20,9 +19,9 @@ MEMBERS_PAYLOAD = {
             {
                 "id": 10117,
                 "user_id": 10117,
-                "first_name": "Игорь",
-                "last_name": "Кулешов",
-                "full_name": "Игорь Кулешов",
+                "first_name": "?????",
+                "last_name": "???????",
+                "full_name": "????? ???????",
                 "email": "i.kuleshov@argument.design",
             },
         ],

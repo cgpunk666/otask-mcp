@@ -1,6 +1,6 @@
-# oTask MCP
+# oTask API MCP
 
-`otask-mcp` — MCP stdio-сервер для oTask API.
+**oTask API MCP** (`otask-mcp`) — MCP stdio-сервер-обёртка над oTask API.
 
 Он подключается к Cursor, Claude Desktop/Code, Codex CLI и другим MCP-клиентам и даёт инструменты для:
 - задач и подзадач
@@ -47,6 +47,24 @@
 
 ---
 
+## Как получить код
+
+Используйте **`git clone`**, а не zip-архив с [GitHub Releases](https://github.com/pafozz/otask-mcp/releases):
+
+- В zip **нет** каталога `.git/` — не видна история коммитов, сложнее откаты и сравнение версий.
+- На Windows 11 проводник может открыть zip как обычную папку — кажется, что репозиторий уже на месте, хотя это не git checkout.
+
+```bash
+git clone https://github.com/pafozz/otask-mcp.git
+cd otask-mcp
+```
+
+Для воспроизводимой установки пиньте тег: `git checkout v1.4.0` (или актуальный из [CHANGELOG.md](CHANGELOG.md)).
+
+> Старые release zip на GitHub лучше не раздавать клиентам — только clone или pin по тегу.
+
+---
+
 ## Быстрый старт
 
 ```bash
@@ -59,11 +77,17 @@ python -m pip install -e .
 cp .env.example .env
 ```
 
-Минимальный `.env`:
+Минимальный `.env` (логин/пароль):
 
 ```bash
 OTASK_USER=...
 OTASK_PASSWORD=...
+```
+
+Минимальный `.env` (API-токен, без login):
+
+```bash
+OTASK_API_TOKEN=...
 ```
 
 Рекомендуемый `.env`:
@@ -86,10 +110,12 @@ python -m otask_mcp
 
 ## Базовые настройки
 
+**Аутентификация:** `OTASK_API_TOKEN` **или** пара `OTASK_USER` + `OTASK_PASSWORD`. При 401 с одним только токеном клиент вернёт понятную ошибку; с парой логин/пароль — одна повторная попытка через login.
+
 - `OTASK_BASE_URL` (default: `https://api.otask.ru`)
 - `OTASK_TIMEOUT` (default: `30`)
 - `OTASK_MAX_RETRIES` (default: `3`)
-- `OTASK_ENABLE_RAW_REQUEST` (default: `0`)
+- `OTASK_ENABLE_RAW_REQUEST` (default: `0`) — см. раздел **`otask_raw_request`** ниже и [docs/cookbook.md](docs/cookbook.md)
 - `OTASK_TOOL_PROFILE` (default: `meta`)
 
 Если нужен полный список переменных и профилей — см. [docs/quickstart.md](docs/quickstart.md).
@@ -118,11 +144,23 @@ mcp_servers:
 
 ---
 
+---
+
+## `otask_raw_request` (escape hatch)
+
+Generic HTTP к `/api/v1/` для эндпоинтов без typed tool. **Выключен по умолчанию.**
+
+| | |
+|---|---|
+| **Когда** | Нет подходящего typed tool; отладка upstream; проверка payload (см. [docs/cookbook.md](docs/cookbook.md#otask_raw_request--escape-hatch-осторожно)) |
+| **Включить** | `OTASK_ENABLE_RAW_REQUEST=1` + profile `core` или `full` (в meta не exposed; через `otask_call` — заблокирован) |
+| **Guardrails** | Allowlist методов и `/api/v1/` paths · [docs/mcp-roles-and-guardrails.md](docs/mcp-roles-and-guardrails.md) · [SECURITY.md](SECURITY.md) |
+
 ## Безопасность
 
 - Не храните креды в репозитории.
 - Передавайте секреты только через env vars.
-- `otask_raw_request` выключен по умолчанию.
+- `otask_raw_request` выключен по умолчанию — не включайте в production/demo без явной необходимости.
 
 Подробнее: [SECURITY.md](SECURITY.md)
 

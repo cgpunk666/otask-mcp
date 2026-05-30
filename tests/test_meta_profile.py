@@ -21,7 +21,6 @@ from otask_mcp import server
 from otask_mcp.client import OtaskAPIError
 from otask_mcp.config import OtaskConfig
 
-
 # ── FakeClient (mirrors test_tools_read.py pattern) ──────────────────────────
 
 
@@ -43,7 +42,7 @@ class FakeClient:
         self.login_called = False
         self.closed = False
 
-    def __enter__(self) -> "FakeClient":
+    def __enter__(self) -> FakeClient:
         return self
 
     def __exit__(self, *exc_info: object) -> None:
@@ -78,7 +77,7 @@ def fake_setup(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
             user="user",
             password="pw",
             base_url="https://api.test",
-            default_ws_slug="main",
+            default_ws_slug="00000000-0000-0000-0000-000000000001",
         )
     }
     clients: list[FakeClient] = []

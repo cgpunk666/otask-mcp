@@ -1,4 +1,4 @@
-﻿"""Tests for member resolver helpers (#5)."""
+"""Tests for member resolver helpers (#5)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ from otask_mcp.tools._member_resolver import (
     resolve_member,
     score_candidate,
 )
-
 
 MEMBERS_PAYLOAD = {
     "success": True,
@@ -26,9 +25,9 @@ MEMBERS_PAYLOAD = {
             {
                 "id": 10117,
                 "user_id": 10117,
-                "first_name": "Игорь",
-                "last_name": "Кулешов",
-                "full_name": "Игорь Кулешов",
+                "first_name": "?????",
+                "last_name": "???????",
+                "full_name": "????? ???????",
                 "email": "i.kuleshov@argument.design",
             },
         ],

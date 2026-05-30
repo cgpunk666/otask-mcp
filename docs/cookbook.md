@@ -1266,8 +1266,61 @@ Consolidated tools используют параметр `action` вместо �
 
 ---
 
+## `otask_raw_request` — escape hatch (осторожно)
+
+Typed tools покрывают почти все сценарии. **`otask_raw_request`** — прямой HTTP к `/api/v1/` для эндпоинтов, которых ещё нет в MCP, или для отладки расхождений с upstream.
+
+### Когда использовать
+
+| Ситуация | Рекомендация |
+|----------|--------------|
+| Есть typed tool (`otask_task_create`, `otask_payment_create`, …) | **Используйте typed tool** — схема, merge, hints |
+| Эндпоинт отсутствует в реестре MCP | `otask_raw_request` после проверки path в `otask_endpoint_search` |
+| Regression / сравнение payload с UI | Временно, с `OTASK_ENABLE_RAW_REQUEST=1`, только в test workspace |
+| Meta-профиль + `otask_call` | **`otask_raw_request` заблокирован** через proxy — вызывайте напрямую (profile `core`/`full`) |
+
+### Включение
+
+По умолчанию инструмент **выключен** (`OTASK_ENABLE_RAW_REQUEST=0`).
+
+```bash
+# Только для доверенного оператора / отладки
+export OTASK_ENABLE_RAW_REQUEST=1
+export OTASK_TOOL_PROFILE=full   # raw_request не exposed в meta (6 tools)
+```
+
+В MCP-клиенте:
+
+```yaml
+env:
+  OTASK_ENABLE_RAW_REQUEST: "1"
+  OTASK_TOOL_PROFILE: "full"
+```
+
+### Guardrails (сервер)
+
+- Разрешены только методы: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`
+- Path должен начинаться с `/api/v1/` (без absolute URL)
+- Upload файлов не поддерживается
+- Политика ролей и demo-safe defaults: [mcp-roles-and-guardrails.md](mcp-roles-and-guardrails.md) (Tier **B** — bypass)
+- Общая безопасность: [SECURITY.md](../SECURITY.md)
+
+### Пример
+
+```json
+{
+  "method": "GET",
+  "path": "/api/v1/ws/866076a5-0711-4045-8b42-00d5b1e6f70c/projects",
+  "params": {"page": 1}
+}
+```
+
+Ответ — стандартный MCP envelope (`ok`, `method`, `endpoint`, `data` / `error`).
+
+**Production и демо:** держите `OTASK_ENABLE_RAW_REQUEST=0`. Предпочитайте typed tools и `otask_call` для hidden read/write в meta-профиле.
+
+---
+
 ## Заметки
 
-- Для production-сценариев держите `OTASK_ENABLE_RAW_REQUEST=0`.
-- Для нестандартного API используйте `otask_raw_request` только при явной необходимости.
 - Все инструменты принимают `ws_slug` — если не передан, используется `OTASK_DEFAULT_WS_SLUG` из env.

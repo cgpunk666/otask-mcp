@@ -1,7 +1,7 @@
 """Tests for clients feature_unavailable and storage upstream_error (#9, #30, #14)."""
 
 from otask_mcp.client import OtaskAPIError
-from otask_mcp.server import _error_code_for_endpoint, _normalize_error
+from otask_mcp.server_core import _error_code_for_endpoint, _normalize_error
 
 
 def test_clients_404_classified_as_feature_unavailable():

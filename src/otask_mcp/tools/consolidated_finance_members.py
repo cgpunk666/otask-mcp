@@ -11,6 +11,19 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
+from ..client import OtaskAPIError
+from ..context import ToolContext
+from ..server_core import (
+    _compact_params,
+    _do_request,
+    _extract_ws_slug_from_endpoint,
+    _is_missing,
+    _missing_ws_error,
+    _normalize_error,
+    _normalize_success,
+    _resolve_ws_slug,
+    _validation_error,
+)
 from ._envelopes import (
     build_category_create_body,
     build_payment_create_body,
@@ -29,7 +42,7 @@ from ._envelopes import (
 
 
 def register_consolidated_finance_members_tools(
-    mcp_server: FastMCP, *, helpers: dict[str, Any]
+    mcp_server: FastMCP, *, ctx: ToolContext
 ) -> None:
     """Register consolidated finance and member tools."""
 
@@ -38,40 +51,6 @@ def register_consolidated_finance_members_tools(
         return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
 
     # -- helper proxies ---------------------------------------------------
-    OtaskAPIError = helpers["OtaskAPIError"]
-
-    def _compact_params(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_compact_params"](*args, **kwargs)
-
-    def _config_factory(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_config_factory"](*args, **kwargs)
-
-    def _do_request(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_do_request"](*args, **kwargs)
-
-    def _extract_ws_slug_from_endpoint(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_extract_ws_slug_from_endpoint"](*args, **kwargs)
-
-    def _get_client(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_get_client"](*args, **kwargs)
-
-    def _is_missing(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_is_missing"](*args, **kwargs)
-
-    def _missing_ws_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_missing_ws_error"](*args, **kwargs)
-
-    def _normalize_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_normalize_error"](*args, **kwargs)
-
-    def _normalize_success(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_normalize_success"](*args, **kwargs)
-
-    def _resolve_ws_slug(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_resolve_ws_slug"](*args, **kwargs)
-
-    def _validation_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_validation_error"](*args, **kwargs)
 
     def _fetch_payment_object(
         client: Any,
@@ -83,13 +62,14 @@ def register_consolidated_finance_members_tools(
         """Load current payment state for merge-before-update flows."""
 
         get_endpoint = f"/api/v1/ws/{resolved_ws}/payments/{payment_slug}"
+        payment_obj: dict[str, Any] | None = None
         try:
             current_data = client.request("GET", get_endpoint)
             payment_obj = extract_payment_object(current_data)
-            if payment_obj:
-                return payment_obj, None
         except OtaskAPIError:
-            pass
+            payment_obj = None
+        if payment_obj:
+            return payment_obj, None
 
         list_endpoint = f"/api/v1/ws/{resolved_ws}/payments"
         list_data, list_err = _do_request(
@@ -146,7 +126,7 @@ def register_consolidated_finance_members_tools(
         # ── list ────────────────────────────────────────────────────
         if action == "list":
             method = "GET"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/payments"
             if not resolved_ws:
@@ -162,7 +142,7 @@ def register_consolidated_finance_members_tools(
                 per_page=per_page,
                 compact_params=_compact_params,
             )
-            client = _get_client(config)
+            client = ctx.get_client(config)
             data, err = _do_request(
                 client,
                 config,
@@ -180,7 +160,7 @@ def register_consolidated_finance_members_tools(
         # ── create ──────────────────────────────────────────────────
         if action == "create":
             method = "POST"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/payments/create"
             if not resolved_ws:
@@ -228,7 +208,7 @@ def register_consolidated_finance_members_tools(
                 compact_params=_compact_params,
             )
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -240,7 +220,7 @@ def register_consolidated_finance_members_tools(
         # ── update ──────────────────────────────────────────────────
         if action == "update":
             method = "POST"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/payments/{payment_slug}/update"
             if not resolved_ws:
@@ -274,7 +254,7 @@ def register_consolidated_finance_members_tools(
                     error="Payment update body must not be empty",
                 )
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             current_payment, fetch_err = _fetch_payment_object(
                 client,
                 config,
@@ -296,7 +276,7 @@ def register_consolidated_finance_members_tools(
         # ── delete ──────────────────────────────────────────────────
         if action == "delete":
             method = "DELETE"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/payments/destroy"
             if not resolved_ws:
@@ -310,7 +290,7 @@ def register_consolidated_finance_members_tools(
                     error="payment_ids must not be empty",
                 )
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json={"lists": payment_ids})
             except OtaskAPIError as exc:
@@ -322,7 +302,7 @@ def register_consolidated_finance_members_tools(
         # ── analytics ───────────────────────────────────────────────
         if action == "analytics":
             method = "GET"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/payments/analytics"
             if not resolved_ws:
@@ -335,7 +315,7 @@ def register_consolidated_finance_members_tools(
                     "project_id": project_id,
                 }
             )
-            client = _get_client(config)
+            client = ctx.get_client(config)
             data, err = _do_request(
                 client,
                 config,
@@ -353,7 +333,7 @@ def register_consolidated_finance_members_tools(
         # ── export ──────────────────────────────────────────────────
         if action == "export":
             method = "POST"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/payments/export"
             if not resolved_ws:
@@ -365,7 +345,7 @@ def register_consolidated_finance_members_tools(
                 return _validation_error(method=method, endpoint=endpoint, error=format_error)
 
             body = _compact_params({"format": normalized_format})
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body or None)
             except OtaskAPIError as exc:
@@ -377,7 +357,7 @@ def register_consolidated_finance_members_tools(
         # ── summary ─────────────────────────────────────────────────
         if action == "summary":
             method = "GET"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/payments"
             if not resolved_ws:
@@ -393,7 +373,7 @@ def register_consolidated_finance_members_tools(
                 per_page=100,
                 compact_params=_compact_params,
             )
-            client = _get_client(config)
+            client = ctx.get_client(config)
             data, err = _do_request(
                 client,
                 config,
@@ -409,7 +389,7 @@ def register_consolidated_finance_members_tools(
             payments = filter_payments_by_member(payments, member_id)
 
             cat_endpoint = f"/api/v1/ws/{resolved_ws}/payments/categories"
-            cat_client = _get_client(config)
+            cat_client = ctx.get_client(config)
             cat_data, cat_err = _do_request(cat_client, config, method, cat_endpoint)
 
             cat_map: dict[int | str, dict[str, Any]] = {}
@@ -454,7 +434,7 @@ def register_consolidated_finance_members_tools(
                     days = max((d_to - d_from).days, 1)
                     burn_rate = round(total_expense / days, 2)
                 except (ValueError, TypeError):
-                    pass
+                    burn_rate = None
 
             summary_result: dict[str, Any] = {
                 "ok": True,
@@ -475,13 +455,13 @@ def register_consolidated_finance_members_tools(
         # ── categories_list ─────────────────────────────────────────
         if action == "categories_list":
             method = "GET"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/payments/categories"
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             endpoint = endpoint_template.format(ws_slug=resolved_ws)
-            client = _get_client(config)
+            client = ctx.get_client(config)
             data, err = _do_request(client, config, method, endpoint)
             if err is not None:
                 return err
@@ -492,7 +472,7 @@ def register_consolidated_finance_members_tools(
         # ── category_create ─────────────────────────────────────────
         if action == "category_create":
             method = "POST"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/payments/categories"
             if not resolved_ws:
@@ -509,7 +489,7 @@ def register_consolidated_finance_members_tools(
 
             body = build_category_create_body(name=name, type=type, compact_params=_compact_params)
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -550,7 +530,7 @@ def register_consolidated_finance_members_tools(
         # ── list ────────────────────────────────────────────────────
         if action == "list":
             method = "GET"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/members"
             if not resolved_ws:
@@ -559,7 +539,7 @@ def register_consolidated_finance_members_tools(
             params = _compact_params(
                 {"page": page, "per_page": per_page, "search": search}
             )
-            client = _get_client(config)
+            client = ctx.get_client(config)
             data, err = _do_request(
                 client,
                 config,
@@ -585,7 +565,7 @@ def register_consolidated_finance_members_tools(
         # ── get ─────────────────────────────────────────────────────
         if action == "get":
             method = "GET"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/members/{member_id}/info"
             if not resolved_ws:
@@ -602,7 +582,7 @@ def register_consolidated_finance_members_tools(
             endpoint = endpoint_template.format(
                 ws_slug=resolved_ws, member_id=member_id
             )
-            client = _get_client(config)
+            client = ctx.get_client(config)
             data, err = _do_request(client, config, method, endpoint)
             if err is not None:
                 return err
@@ -613,7 +593,7 @@ def register_consolidated_finance_members_tools(
         # ── info ────────────────────────────────────────────────────
         if action == "info":
             method = "GET"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/members/{id}/info"
             if not resolved_ws:
@@ -628,7 +608,7 @@ def register_consolidated_finance_members_tools(
                 )
 
             endpoint = endpoint_template.format(ws_slug=resolved_ws, id=member_id)
-            client = _get_client(config)
+            client = ctx.get_client(config)
             data, err = _do_request(client, config, method, endpoint)
             if err is not None:
                 return err
@@ -639,7 +619,7 @@ def register_consolidated_finance_members_tools(
         # ── resolve ─────────────────────────────────────────────────
         if action == "resolve":
             method = "GET"
-            config = _config_factory()
+            config = ctx.config_factory()
             endpoint_template = "/api/v1/ws/{ws_slug}/members"
 
             if _is_missing(query):
@@ -683,7 +663,7 @@ def register_consolidated_finance_members_tools(
         # ── invite ──────────────────────────────────────────────────
         if action == "invite":
             method = "POST"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/members/invite"
             if not resolved_ws:
@@ -699,7 +679,7 @@ def register_consolidated_finance_members_tools(
 
             body = _compact_params({"emails": emails, "role_id": role_id})
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -711,7 +691,7 @@ def register_consolidated_finance_members_tools(
         # ── cancel_invite ───────────────────────────────────────────
         if action == "cancel_invite":
             method = "DELETE"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/members/{id}/cancel"
             if not resolved_ws:
@@ -727,7 +707,7 @@ def register_consolidated_finance_members_tools(
 
             endpoint = endpoint_template.format(ws_slug=resolved_ws, id=member_id)
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint)
             except OtaskAPIError as exc:
@@ -739,7 +719,7 @@ def register_consolidated_finance_members_tools(
         # ── accept ──────────────────────────────────────────────────
         if action == "accept":
             method = "POST"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/members/{id}/accept"
             if not resolved_ws:
@@ -755,7 +735,7 @@ def register_consolidated_finance_members_tools(
 
             endpoint = endpoint_template.format(ws_slug=resolved_ws, id=member_id)
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint)
             except OtaskAPIError as exc:
@@ -767,7 +747,7 @@ def register_consolidated_finance_members_tools(
         # ── change_role ─────────────────────────────────────────────
         if action == "change_role":
             method = "POST"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/members/change-role"
             if not resolved_ws:
@@ -789,7 +769,7 @@ def register_consolidated_finance_members_tools(
                     missing_fields=["role_id"],
                 )
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(
                     method, endpoint, json={"member_id": member_id, "role_id": role_id}
@@ -803,7 +783,7 @@ def register_consolidated_finance_members_tools(
         # ── update ──────────────────────────────────────────────────
         if action == "update":
             method = "PUT"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/members/{id}/update"
             if not resolved_ws:
@@ -827,7 +807,7 @@ def register_consolidated_finance_members_tools(
                     error="Update body must not be empty",
                 )
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -839,7 +819,7 @@ def register_consolidated_finance_members_tools(
         # ── remove ──────────────────────────────────────────────────
         if action == "remove":
             method = "DELETE"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/members/{member_id}/destroy"
             if not resolved_ws:
@@ -857,7 +837,7 @@ def register_consolidated_finance_members_tools(
                 ws_slug=resolved_ws, member_id=member_id
             )
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint)
             except OtaskAPIError as exc:
@@ -869,7 +849,7 @@ def register_consolidated_finance_members_tools(
         # ── destroy ─────────────────────────────────────────────────
         if action == "destroy":
             method = "DELETE"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/members/{id}/destroy"
             if not resolved_ws:
@@ -885,7 +865,7 @@ def register_consolidated_finance_members_tools(
 
             endpoint = endpoint_template.format(ws_slug=resolved_ws, id=member_id)
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint)
             except OtaskAPIError as exc:
@@ -897,14 +877,14 @@ def register_consolidated_finance_members_tools(
         # ── export ──────────────────────────────────────────────────
         if action == "export":
             method = "POST"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/members/export"
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint)
             except OtaskAPIError as exc:

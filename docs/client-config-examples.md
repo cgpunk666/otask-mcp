@@ -8,8 +8,11 @@ All examples keep `OTASK_ENABLE_RAW_REQUEST` disabled by default.
 
 ## Shared env vars
 
-- `OTASK_USER` (required)
-- `OTASK_PASSWORD` (required)
+**Authentication** — set **either** `OTASK_API_TOKEN` **or** both `OTASK_USER` + `OTASK_PASSWORD`:
+
+- `OTASK_API_TOKEN` (optional) — pre-issued bearer token; skips `/api/v1/auth/login`. On HTTP 401 the client raises a clear error unless login credentials are also configured (then it re-logins once).
+- `OTASK_USER` (required with password when no API token)
+- `OTASK_PASSWORD` (required with user when no API token)
 - `OTASK_BASE_URL` (optional, default `https://api.otask.ru`)
 - `OTASK_DEFAULT_WS_SLUG` (optional but recommended)
 - `OTASK_TIMEOUT` (optional, default `30`)
@@ -154,6 +157,31 @@ OpenClaw commonly consumes standard MCP JSON server blocks. Use the same structu
 ```
 
 If your OpenClaw build uses a different key name (`servers` vs `mcpServers`), keep the same command/args/env payload.
+
+---
+
+## API token only (no login)
+
+Use when you already have a bearer token (e.g. from the oTask web UI or a prior login). Do **not** commit the token.
+
+```json
+{
+  "mcpServers": {
+    "otask": {
+      "command": "python",
+      "args": ["-m", "otask_mcp"],
+      "env": {
+        "OTASK_API_TOKEN": "${OTASK_API_TOKEN}",
+        "OTASK_BASE_URL": "https://api.otask.ru",
+        "OTASK_DEFAULT_WS_SLUG": "${OTASK_DEFAULT_WS_SLUG}",
+        "OTASK_ENABLE_RAW_REQUEST": "0"
+      }
+    }
+  }
+}
+```
+
+`otask_auth_status` reports `auth_mode: "api_token"` without exposing the secret.
 
 ---
 

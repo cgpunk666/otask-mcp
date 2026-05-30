@@ -38,7 +38,7 @@ class SequencedClient:
 @pytest.fixture()
 def patch_server(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     state: dict[str, Any] = {
-        "config": OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="main"),
+        "config": OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001"),
         "responses": [],
         "clients": [],
     }
@@ -58,24 +58,24 @@ def patch_server(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 
 def test_storage_browse_fallbacks_to_media_after_500_root(patch_server: dict[str, Any]) -> None:
     patch_server["responses"] = [
-        OtaskAPIError(status_code=500, method="GET", path="/api/v1/ws/main/storages", body="server"),
+        OtaskAPIError(status_code=500, method="GET", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/storages", body="server"),
         {"data": [{"id": 1}]},
     ]
 
     result = server.otask_storage_browse()
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/storages/media"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media"
     reqs = patch_server["clients"][-1].requests
-    assert reqs[0]["path"] == "/api/v1/ws/main/storages"
-    assert reqs[1]["path"] == "/api/v1/ws/main/storages/media"
+    assert reqs[0]["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages"
+    assert reqs[1]["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media"
 
 
 def test_storage_upload_retries_file_field_variants_on_server_error(patch_server: dict[str, Any], tmp_path: Any) -> None:
     f = tmp_path / "x.txt"
     f.write_text("hello")
     patch_server["responses"] = [
-        OtaskAPIError(status_code=500, method="POST", path="/api/v1/ws/main/storages/media/upload", body="server"),
+        OtaskAPIError(status_code=500, method="POST", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media/upload", body="server"),
         {"ok": True, "id": 99},
     ]
 
@@ -83,7 +83,7 @@ def test_storage_upload_retries_file_field_variants_on_server_error(patch_server
 
     assert result["ok"] is True
     reqs = patch_server["clients"][-1].requests
-    assert reqs[0]["path"] == "/api/v1/ws/main/storages/media/upload"
+    assert reqs[0]["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media/upload"
     assert list(reqs[0]["files"].keys()) == ["file"]
     assert list(reqs[1]["files"].keys()) == ["media"]
 
@@ -92,9 +92,9 @@ def test_storage_upload_keeps_upstream_error_after_all_variants_fail(patch_serve
     f = tmp_path / "x.txt"
     f.write_text("hello")
     patch_server["responses"] = [
-        OtaskAPIError(status_code=500, method="POST", path="/api/v1/ws/main/storages/media/upload", body="server"),
-        OtaskAPIError(status_code=500, method="POST", path="/api/v1/ws/main/storages/media/upload", body="server"),
-        OtaskAPIError(status_code=500, method="POST", path="/api/v1/ws/main/storages/media/upload", body="server"),
+        OtaskAPIError(status_code=500, method="POST", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media/upload", body="server"),
+        OtaskAPIError(status_code=500, method="POST", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media/upload", body="server"),
+        OtaskAPIError(status_code=500, method="POST", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media/upload", body="server"),
     ]
 
     result = server.otask_storage_upload(file_path=str(f))

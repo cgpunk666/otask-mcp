@@ -7,45 +7,27 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
+from ..client import OtaskAPIError
+from ..context import ToolContext
+from ..server_core import (
+    _compact_params,
+    _do_request,
+    _is_missing,
+    _missing_ws_error,
+    _normalize_error,
+    _normalize_success,
+    _resolve_ws_slug,
+    _validation_error,
+)
 
-def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
+
+def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
     """Register accounts-domain tools on the provided FastMCP instance."""
 
     def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
         return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
 
 
-    OtaskAPIError = helpers["OtaskAPIError"]
-
-    def _compact_params(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_compact_params"](*args, **kwargs)
-
-    def _config_factory(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_config_factory"](*args, **kwargs)
-
-    def _do_request(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_do_request"](*args, **kwargs)
-
-    def _get_client(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_get_client"](*args, **kwargs)
-
-    def _is_missing(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_is_missing"](*args, **kwargs)
-
-    def _missing_ws_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_missing_ws_error"](*args, **kwargs)
-
-    def _normalize_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_normalize_error"](*args, **kwargs)
-
-    def _normalize_success(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_normalize_success"](*args, **kwargs)
-
-    def _resolve_ws_slug(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_resolve_ws_slug"](*args, **kwargs)
-
-    def _validation_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_validation_error"](*args, **kwargs)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_teams_list() -> dict[str, Any]:
@@ -53,10 +35,10 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
 
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         endpoint = "/api/v1/teams"
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -74,10 +56,10 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         """
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         endpoint = "/api/v1/teams"
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -151,13 +133,13 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         """List roles in a workspace."""
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/roles"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -172,7 +154,7 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         """Create a new role in a workspace."""
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/roles/create"
         if not resolved_ws:
@@ -182,7 +164,7 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
             return _validation_error(method=method, endpoint=endpoint, error="name is required", missing_fields=["name"])
         body = _compact_params({"name": name, "permissions": permissions})
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -201,13 +183,13 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         """
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/statistics"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -218,10 +200,10 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         """Get current authenticated user profile."""
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         endpoint = "/api/v1/users"
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
@@ -235,11 +217,11 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         """Update current user settings (notification preferences, etc)."""
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         endpoint = "/api/v1/users/update-settings"
 
         body = _compact_params(settings or {})
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
@@ -257,7 +239,7 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         """
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         endpoint = "/api/v1/users/update"
 
         from ..tools._member_resolver import build_user_profile_update_body
@@ -269,7 +251,7 @@ def register_accounts_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> 
         if not body:
             return _validation_error(method=method, endpoint=endpoint, error="Update body must not be empty")
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:

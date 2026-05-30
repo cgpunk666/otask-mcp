@@ -17,69 +17,34 @@ from otask_mcp.tools._crm_helpers import (
 )
 from otask_mcp.tools._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 
+from ..client import OtaskAPIError
+from ..context import ToolContext
+from ..server_core import (
+    _compact_collection_response,
+    _compact_params,
+    _compact_people,
+    _do_request,
+    _extract_items,
+    _extract_ws_slug_from_endpoint,
+    _first_present,
+    _is_missing,
+    _missing_ws_error,
+    _normalize_error,
+    _normalize_success,
+    _pick_name,
+    _post_json,
+    _resolve_ws_slug,
+    _validation_error,
+)
+from ._pagination import paginate_all as _paginate_all
 
-def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
+
+def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
     """Register CRM-domain tools on the provided FastMCP instance."""
 
     def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
         return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
 
-
-    OtaskAPIError = helpers["OtaskAPIError"]
-
-    def _compact_params(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_compact_params"](*args, **kwargs)
-
-    def _compact_collection_response(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_compact_collection_response"](*args, **kwargs)
-
-    def _config_factory(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_config_factory"](*args, **kwargs)
-
-    def _do_request(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_do_request"](*args, **kwargs)
-
-    def _extract_items(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_extract_items"](*args, **kwargs)
-
-    def _extract_ws_slug_from_endpoint(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_extract_ws_slug_from_endpoint"](*args, **kwargs)
-
-    def _first_present(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_first_present"](*args, **kwargs)
-
-    def _get_client(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_get_client"](*args, **kwargs)
-
-    def _is_missing(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_is_missing"](*args, **kwargs)
-
-    def _missing_ws_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_missing_ws_error"](*args, **kwargs)
-
-    def _normalize_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_normalize_error"](*args, **kwargs)
-
-    def _normalize_success(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_normalize_success"](*args, **kwargs)
-
-    def _paginate_all(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_paginate_all"](*args, **kwargs)
-
-    def _pick_name(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_pick_name"](*args, **kwargs)
-
-    def _compact_people(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_compact_people"](*args, **kwargs)
-
-    def _post_json(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_post_json"](*args, **kwargs)
-
-    def _resolve_ws_slug(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_resolve_ws_slug"](*args, **kwargs)
-
-    def _validation_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_validation_error"](*args, **kwargs)
 
     # ------------------------------------------------------------------
     # CRM helper functions (closures over shared helpers)
@@ -209,13 +174,13 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         """List CRM funnels in a workspace."""
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -231,7 +196,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         """List CRM funnel statuses using oTask's flexible POST filter body."""
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/statuses"
         if not resolved_ws:
@@ -254,14 +219,14 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         query: str | None = None,
         status_id: int | str | None = None,
     ) -> dict[str, Any]:
-        """List raw CRM deals for a funnel with optional server-side filters.
+        f"""List raw CRM deals for a funnel with optional server-side filters.
 
-        {pagination_doc}
-        """.format(pagination_doc=LIST_PAGINATION_DOC)
+        {LIST_PAGINATION_DOC}
+        """
 
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/deals/list"
         if not resolved_ws:
@@ -286,14 +251,14 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         include_raw: bool = False,
         auto_paginate: bool = False,
     ) -> dict[str, Any]:
-        """List CRM deals for a funnel and return lightweight deal records.
+        f"""List CRM deals for a funnel and return lightweight deal records.
 
-        {pagination_doc}
-        """.format(pagination_doc=LIST_PAGINATION_DOC)
+        {LIST_PAGINATION_DOC}
+        """
 
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/deals/list"
         if not resolved_ws:
@@ -301,7 +266,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
         body = _compact_params({"page": page, "per_page": per_page, "query": query, "status_id": status_id})
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
 
         # --- auto_paginate path ---
         if auto_paginate:
@@ -369,14 +334,14 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         query: str | None = None,
         include_raw: bool = False,
     ) -> dict[str, Any]:
-        """List CRM contacts with pagination/search and return compact records.
+        f"""List CRM contacts with pagination/search and return compact records.
 
-        {pagination_doc}
-        """.format(pagination_doc=LIST_PAGINATION_DOC)
+        {LIST_PAGINATION_DOC}
+        """
 
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/contacts"
         if not resolved_ws:
@@ -384,7 +349,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         body = _compact_params({"page": page, "per_page": per_page, "query": query})
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -404,14 +369,14 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         query: str | None = None,
         include_raw: bool = False,
     ) -> dict[str, Any]:
-        """List CRM companies with pagination/search and return compact records.
+        f"""List CRM companies with pagination/search and return compact records.
 
-        {pagination_doc}
-        """.format(pagination_doc=LIST_PAGINATION_DOC)
+        {LIST_PAGINATION_DOC}
+        """
 
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/companies"
         if not resolved_ws:
@@ -419,7 +384,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         body = _compact_params({"page": page, "per_page": per_page, "query": query})
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -442,7 +407,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         """
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/companies/{company}"
         if not resolved_ws:
@@ -458,7 +423,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             return id_err
 
         endpoint = endpoint_template.format(ws_slug=resolved_ws, company=resolved_company)
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -476,7 +441,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         """
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/contacts/{contact}"
         if not resolved_ws:
@@ -492,7 +457,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             return id_err
 
         endpoint = endpoint_template.format(ws_slug=resolved_ws, contact=resolved_contact)
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -515,7 +480,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
     name field."""
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/contacts/create"
         if not resolved_ws:
@@ -538,7 +503,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             position=position,
         )
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -562,7 +527,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         """
 
         method = "PATCH"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/contacts/{contact_slug}"
         if not resolved_ws:
@@ -588,7 +553,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         if not body:
             return _validation_error(method=method, endpoint=endpoint, error="CRM contact update body must not be empty")
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -609,7 +574,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         """Create a CRM company. Only ``name`` is required."""
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/companies/create"
         if not resolved_ws:
@@ -634,7 +599,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             description=description,
         )
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -660,7 +625,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         """
 
         method = "PATCH"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/companies/{company}"
         if not resolved_ws:
@@ -692,7 +657,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
                 error="CRM company update body must not be empty",
             )
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -718,7 +683,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         """
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals"
         if not resolved_ws:
@@ -733,7 +698,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
                 missing_fields=["name"],
             )
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             resolved_funnel_id, resolved_status_id, resolve_error = resolve_deal_funnel_and_status(
                 client,
@@ -788,7 +753,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         """
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals/{deal_slug}"
         if not resolved_ws:
@@ -804,7 +769,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             return id_err
 
         endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=resolved_deal)
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -829,7 +794,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         """
 
         method = "PATCH"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals/{deal_slug}"
         if not resolved_ws:
@@ -857,7 +822,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         if not body:
             return _validation_error(method=method, endpoint=endpoint, error="CRM deal update body must not be empty")
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -877,7 +842,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         WARNING: This is a destructive operation. There is no undo.
         """
         method = "DELETE"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals/{deal_slug}"
         if not resolved_ws:
@@ -894,7 +859,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
 
         endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=resolved_deal)
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -912,7 +877,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         """Create a new CRM funnel in a workspace."""
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels"
         if not resolved_ws:
@@ -928,7 +893,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             )
 
         body = {"name": name}
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -944,7 +909,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         """Update a CRM funnel's name."""
 
         method = "PATCH"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"
         if not resolved_ws:
@@ -959,7 +924,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
                 error="CRM funnel update body must not be empty",
             )
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -974,14 +939,14 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         """Delete a CRM funnel permanently."""
 
         method = "DELETE"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -1001,7 +966,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         """Create a new status in a CRM funnel."""
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses"
         if not resolved_ws:
@@ -1017,7 +982,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             )
 
         body = _compact_params({"name": name, "color": color})
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -1035,7 +1000,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         """Update a CRM funnel status's name and/or color."""
 
         method = "PATCH"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}"
         if not resolved_ws:
@@ -1052,7 +1017,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
                 error="CRM funnel status update body must not be empty",
             )
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -1068,7 +1033,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
         """Delete a CRM funnel status permanently."""
 
         method = "DELETE"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}"
         if not resolved_ws:
@@ -1077,7 +1042,7 @@ def register_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[
             ws_slug=resolved_ws, funnel=funnel, status=status
         )
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err

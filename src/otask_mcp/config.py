@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import os
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True, slots=True)
@@ -16,6 +16,7 @@ class OtaskConfig:
 
     user: str | None = field(default=None, repr=False)
     password: str | None = field(default=None, repr=False)
+    api_token: str | None = field(default=None, repr=False)
     base_url: str = "https://api.otask.ru"
     default_ws_slug: str | None = None
     timeout: float = 30.0
@@ -23,7 +24,7 @@ class OtaskConfig:
     enable_raw_request: bool = False
 
     @classmethod
-    def from_env(cls) -> "OtaskConfig":
+    def from_env(cls) -> OtaskConfig:
         """Create config from OTASK_* environment variables.
 
         This method only reads values. It does not print, log, validate by
@@ -39,6 +40,7 @@ class OtaskConfig:
         return cls(
             user=os.getenv("OTASK_USER") or None,
             password=os.getenv("OTASK_PASSWORD") or None,
+            api_token=os.getenv("OTASK_API_TOKEN") or None,
             base_url=(os.getenv("OTASK_BASE_URL") or "https://api.otask.ru").rstrip("/"),
             default_ws_slug=os.getenv("OTASK_DEFAULT_WS_SLUG") or None,
             timeout=timeout,
@@ -48,6 +50,12 @@ class OtaskConfig:
 
     @property
     def has_credentials(self) -> bool:
-        """Whether both required authentication credentials are configured."""
+        """Whether authentication is configured (API token or login credentials)."""
 
-        return bool(self.user and self.password)
+        return bool(self.api_token) or bool(self.user and self.password)
+
+    @property
+    def uses_api_token(self) -> bool:
+        """Whether requests should authenticate with a preconfigured bearer token."""
+
+        return bool(self.api_token)

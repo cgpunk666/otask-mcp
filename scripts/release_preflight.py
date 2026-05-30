@@ -4,15 +4,15 @@
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from otask_mcp.release_governance import (  # noqa: E402
+from otask_mcp.release_governance import (
     PreflightConfig,
     render_human_summary,
     run_release_preflight,

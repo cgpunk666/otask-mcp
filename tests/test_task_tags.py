@@ -61,7 +61,7 @@ def fake_setup(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
             user="user",
             password="pw",
             base_url="https://api.test",
-            default_ws_slug="main",
+            default_ws_slug="00000000-0000-0000-0000-000000000001",
         ),
     }
     clients: list[TagRoutingFakeClient] = []
@@ -93,7 +93,7 @@ def test_tags_list_returns_catalog(fake_setup: dict[str, Any]) -> None:
     result = server.otask_tags_list(model_type="Task")
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/kanbans/tags"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/kanbans/tags"
     assert result["data"]["count"] == 2
     assert fake_setup["clients"][-1].requests[0]["path"].endswith("/kanbans/tags")
 
