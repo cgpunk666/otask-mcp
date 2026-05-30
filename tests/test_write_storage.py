@@ -20,10 +20,10 @@ def test_storage_create_folder_posts_name_and_optional_parent(fake_setup: dict[s
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/storages/media/create-folder"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media/create-folder"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/storages/media/create-folder",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media/create-folder",
         "params": None,
         "json": {"folderNew": "Documents", "currentFolder": "parent-1"},
     }
@@ -37,7 +37,7 @@ def test_storage_create_folder_without_parent(fake_setup: dict[str, Any]) -> Non
 
     assert result["ok"] is True
     all_requests = [req for client in fake_setup["clients"] for req in client.requests]
-    browse_req = next(req for req in all_requests if req["path"] == "/api/v1/ws/main/storages")
+    browse_req = next(req for req in all_requests if req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages")
     create_req = next(req for req in all_requests if req["path"].endswith("/create-folder"))
     assert browse_req["method"] == "GET"
     assert create_req["json"] == {
@@ -52,7 +52,7 @@ def test_storage_create_folder_validates_name_is_required(fake_setup: dict[str, 
 
     assert result["ok"] is False
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/storages/media/create-folder"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media/create-folder"
     assert result["missing_fields"] == ["name"]
     assert "Missing required" in result["error"]
     assert fake_setup["clients"] == []
@@ -65,10 +65,10 @@ def test_storage_upload_uses_media_upload_endpoint(fake_setup: dict[str, Any], t
     result = server.otask_storage_upload(file_path=str(test_file))
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/storages/media/upload"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media/upload"
     req = last_request(fake_setup)
     assert req["method"] == "POST"
-    assert req["path"] == "/api/v1/ws/main/storages/media/upload"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media/upload"
     # Verify files was passed
     assert req.get("files") is not None
 
@@ -80,9 +80,9 @@ def test_storage_upload_uses_folder_endpoint_when_folder_slug_provided(fake_setu
     result = server.otask_storage_upload(file_path=str(test_file), folder_slug="folder-5")
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/storages/folder-5/upload"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/folder-5/upload"
     req = last_request(fake_setup)
-    assert req["path"] == "/api/v1/ws/main/storages/folder-5/upload"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/folder-5/upload"
 
 
 @pytest.mark.parametrize("file_path", [None, "", "   "])
@@ -105,19 +105,19 @@ def test_storage_rename_posts_new_name(fake_setup: dict[str, Any]) -> None:
     result = server.otask_storage_rename(media_slug="media-7", new_name="Updated Name")
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/storages/media/media-7/editname"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media/media-7/editname"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/storages/media/media-7/editname",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media/media-7/editname",
         "params": None,
         "json": {"newName": "Updated Name"},
     }
 
 
 def test_storage_rename_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_storage_rename(media_slug="m1", new_name="New", ws_slug="files-ws")
+    result = server.otask_storage_rename(media_slug="m1", new_name="New", ws_slug="00000000-0000-0000-0000-000000000011")
 
-    assert result["endpoint"] == "/api/v1/ws/files-ws/storages/media/m1/editname"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000011/storages/media/m1/editname"
 
 
 @pytest.mark.parametrize(
@@ -143,19 +143,19 @@ def test_storage_delete_sends_ids_in_json_body(fake_setup: dict[str, Any]) -> No
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
-    assert result["endpoint"] == "/api/v1/ws/main/storages/media/destroy"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media/destroy"
     assert last_request(fake_setup) == {
         "method": "DELETE",
-        "path": "/api/v1/ws/main/storages/media/destroy",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media/destroy",
         "params": None,
         "json": {"lists": [10, 20, 30]},
     }
 
 
 def test_storage_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_storage_delete(media_ids=[5], ws_slug="files-ws")
+    result = server.otask_storage_delete(media_ids=[5], ws_slug="00000000-0000-0000-0000-000000000011")
 
-    assert result["endpoint"] == "/api/v1/ws/files-ws/storages/media/destroy"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000011/storages/media/destroy"
 
 
 @pytest.mark.parametrize("media_ids", [None, []])
@@ -165,7 +165,7 @@ def test_storage_delete_rejects_empty_ids(fake_setup: dict[str, Any], media_ids:
     assert result["ok"] is False
     assert result["error"] == "media_ids must not be empty"
     assert result["method"] == "DELETE"
-    assert result["endpoint"] == "/api/v1/ws/main/storages/media/destroy"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media/destroy"
     assert fake_setup["clients"] == []
 
 

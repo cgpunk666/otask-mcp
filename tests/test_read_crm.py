@@ -20,11 +20,11 @@ def test_crm_funnels_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> 
 def test_crm_funnel_statuses_list_posts_compact_body(fake_setup: dict[str, Any]) -> None:
     result = server.otask_crm_funnel_statuses_list(funnel_id=5, include_archive=False)
 
-    assert result["endpoint"] == "/api/v1/ws/main/crm/funnels/statuses"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/funnels/statuses"
     assert result["params"] == {"funnel_id": 5, "include_archive": False}
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/crm/funnels/statuses",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/funnels/statuses",
         "params": None,
         "json": {"funnel_id": 5, "include_archive": False},
     }
@@ -33,11 +33,11 @@ def test_crm_funnel_statuses_list_posts_compact_body(fake_setup: dict[str, Any])
 def test_crm_deals_list_posts_filters_to_funnel_endpoint(fake_setup: dict[str, Any]) -> None:
     result = server.otask_crm_deals_list(funnel="7", page=2, per_page=25, query="лид", status_id="new")
 
-    assert result["endpoint"] == "/api/v1/ws/main/crm/funnels/7/deals/list"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/funnels/7/deals/list"
     assert result["params"] == {"page": 2, "per_page": 25, "query": "лид", "status_id": "new"}
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/crm/funnels/7/deals/list",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/funnels/7/deals/list",
         "params": None,
         "json": {"page": 2, "per_page": 25, "query": "лид", "status_id": "new"},
     }
@@ -117,14 +117,14 @@ def test_crm_contacts_list_compacts_contacts_and_body(fake_setup: dict[str, Any]
 
     result = server.otask_crm_contacts_list(page=1, per_page=10, query="Елена")
 
-    assert result["endpoint"] == "/api/v1/ws/main/crm/contacts"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/contacts"
     assert result["params"] == {"page": 1, "per_page": 10, "query": "Елена"}
     assert result["data"]["items"][0]["name"] == "Елена Соколова"
     assert result["data"]["items"][0]["company"] == {"id": 31, "name": "ООО Ромашка"}
     assert "raw" not in result["data"]
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/crm/contacts",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/contacts",
         "params": None,
         "json": {"page": 1, "per_page": 10, "query": "Елена"},
     }
@@ -135,7 +135,7 @@ def test_crm_companies_list_compacts_companies_and_can_include_raw(fake_setup: d
 
     result = server.otask_crm_companies_list(query="Василёк", include_raw=True)
 
-    assert result["endpoint"] == "/api/v1/ws/main/crm/companies"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/companies"
     assert result["params"] == {"query": "Василёк"}
     assert result["data"]["items"] == [
         {
@@ -154,10 +154,10 @@ def test_crm_companies_list_compacts_companies_and_can_include_raw(fake_setup: d
 
 
 def test_task_get_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_get("task-1", ws_slug="custom")
+    result = server.otask_task_get("task-1", ws_slug="00000000-0000-0000-0000-000000000003")
 
-    assert result["endpoint"] == "/api/v1/ws/custom/tasks/task-1"
-    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/custom/tasks/task-1", "params": None}
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000003/tasks/task-1"
+    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/00000000-0000-0000-0000-000000000003/tasks/task-1", "params": None}
 
 
 def test_task_list_get_children_uses_task_get_subtasks_source(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -181,7 +181,7 @@ def test_task_list_get_children_uses_task_get_subtasks_source(monkeypatch: pytes
                 }
             return {"data": {"tasks": []}}
 
-    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="main")
+    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
     client = ChildFallbackClient(config)
 
     monkeypatch.setattr(server, "_config_factory", lambda: config)
@@ -190,7 +190,7 @@ def test_task_list_get_children_uses_task_get_subtasks_source(monkeypatch: pytes
     result = server.otask_task_list_get_children(task_slug="root")
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/root"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/root"
     assert result.get("source") == "task_get.subtasks"
     assert result["data"]["count"] == 2
     assert any(req["method"] == "GET" and req["path"].endswith("/tasks/root") for req in client.requests)
@@ -225,7 +225,7 @@ def test_task_tree_depth_limit_and_counters(monkeypatch: pytest.MonkeyPatch) -> 
                     return {"data": {"tasks": [{"id": 4, "slug": "grandchild", "name": "Grandchild", "status": {"name": "Done"}}]}}
             return {"data": {"tasks": []}}
 
-    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="main")
+    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
     client = TreeClient(config)
 
     monkeypatch.setattr(server, "_config_factory", lambda: config)
@@ -275,7 +275,7 @@ def test_task_tree_include_done_false_filters_done_nodes(monkeypatch: pytest.Mon
                     }
             return {"data": {"tasks": []}}
 
-    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="main")
+    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
     client = TreeClient(config)
 
     monkeypatch.setattr(server, "_config_factory", lambda: config)
@@ -306,10 +306,10 @@ def test_task_tree_validates_depth(fake_setup: dict[str, Any]) -> None:
 def test_global_search_requires_query_param_and_workspace(fake_setup: dict[str, Any]) -> None:
     result = server.otask_global_search("needle")
 
-    assert result["endpoint"] == "/api/v1/ws/main/global-search"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/global-search"
     assert last_request(fake_setup) == {
         "method": "GET",
-        "path": "/api/v1/ws/main/global-search",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/global-search",
         "params": {"query": "needle"},
     }
 
@@ -400,6 +400,6 @@ def test_crm_deal_get_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None
 def test_crm_deal_get_defaults_workspace(fake_setup: dict[str, Any]) -> None:
     result = server.otask_crm_deal_get("deal-7")
 
-    assert result["endpoint"] == "/api/v1/ws/main/crm/deals/deal-7"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/deals/deal-7"
 
 

@@ -19,10 +19,10 @@ def test_members_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None
     result = server.otask_members_list(page=2, per_page=10, search="alice")
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/members"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/members"
     assert last_request(fake_setup) == {
         "method": "GET",
-        "path": "/api/v1/ws/main/members",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/members",
         "params": {"page": 2, "per_page": 10, "search": "alice"},
     }
 
@@ -30,28 +30,28 @@ def test_members_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None
 def test_members_list_defaults_workspace(fake_setup: dict[str, Any]) -> None:
     result = server.otask_members_list()
 
-    assert result["endpoint"] == "/api/v1/ws/main/members"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/members"
     assert last_request(fake_setup)["params"] == {}
 
 
 def test_members_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_members_list(ws_slug="other")
+    result = server.otask_members_list(ws_slug="00000000-0000-0000-0000-000000000002")
 
-    assert result["endpoint"] == "/api/v1/ws/other/members"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000002/members"
 
 
 def test_member_get_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
     result = server.otask_member_get(42)
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/members/42/info"
-    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/main/members/42/info", "params": None}
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/members/42/info"
+    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/members/42/info", "params": None}
 
 
 def test_member_get_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_member_get(7, ws_slug="team-ws")
+    result = server.otask_member_get(7, ws_slug="00000000-0000-0000-0000-000000000015")
 
-    assert result["endpoint"] == "/api/v1/ws/team-ws/members/7/info"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/members/7/info"
 
 
 def test_member_resolve_exact_match_returns_resolved(fake_setup: dict[str, Any]) -> None:
@@ -67,7 +67,7 @@ def test_member_resolve_exact_match_returns_resolved(fake_setup: dict[str, Any])
     result = server.otask_member_resolve(query="alice@example.com")
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/members"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/members"
     assert result["data"]["resolved"] == {
         "user_id": 1,
         "name": "Alice Jones",
@@ -77,7 +77,7 @@ def test_member_resolve_exact_match_returns_resolved(fake_setup: dict[str, Any])
     assert result["data"]["matches"][0]["email"] == "alice@example.com"
     assert last_request(fake_setup) == {
         "method": "GET",
-        "path": "/api/v1/ws/main/members",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/members",
         "params": {"search": "alice@example.com"},
     }
 
@@ -122,22 +122,22 @@ def test_roles_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
     result = server.otask_roles_list()
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/roles"
-    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/main/roles", "params": None}
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/roles"
+    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/roles", "params": None}
 
 
 def test_roles_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_roles_list(ws_slug="org-ws")
+    result = server.otask_roles_list(ws_slug="00000000-0000-0000-0000-000000000014")
 
-    assert result["endpoint"] == "/api/v1/ws/org-ws/roles"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/roles"
 
 
 def test_workspace_statistics_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
     result = server.otask_workspace_statistics()
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/statistics"
-    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/main/statistics", "params": None}
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/statistics"
+    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/statistics", "params": None}
 
 
 def test_workspace_statistics_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:

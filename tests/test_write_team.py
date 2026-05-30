@@ -20,19 +20,19 @@ def test_member_invite_posts_emails_and_role(fake_setup: dict[str, Any]) -> None
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/members/invite"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/members/invite"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/members/invite",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/members/invite",
         "params": None,
         "json": {"emails": ["alice@example.com", "bob@example.com"], "role_id": 3},
     }
 
 
 def test_member_invite_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_member_invite(emails=["x@y.z"], ws_slug="other")
+    result = server.otask_member_invite(emails=["x@y.z"], ws_slug="00000000-0000-0000-0000-000000000002")
 
-    assert result["endpoint"] == "/api/v1/ws/other/members/invite"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000002/members/invite"
 
 
 def test_member_invite_omits_none_role_id(fake_setup: dict[str, Any]) -> None:
@@ -48,7 +48,7 @@ def test_member_invite_rejects_empty_emails(fake_setup: dict[str, Any]) -> None:
     assert result["ok"] is False
     assert result["error"] == "emails must not be empty"
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/members/invite"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/members/invite"
     assert fake_setup["clients"] == []
 
 
@@ -57,19 +57,19 @@ def test_member_change_role_posts_member_and_role(fake_setup: dict[str, Any]) ->
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/members/change-role"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/members/change-role"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/members/change-role",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/members/change-role",
         "params": None,
         "json": {"member_id": 42, "role_id": 5},
     }
 
 
 def test_member_change_role_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_member_change_role(member_id=1, role_id=2, ws_slug="org-ws")
+    result = server.otask_member_change_role(member_id=1, role_id=2, ws_slug="00000000-0000-0000-0000-000000000014")
 
-    assert result["endpoint"] == "/api/v1/ws/org-ws/members/change-role"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/members/change-role"
 
 
 def test_member_remove_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
@@ -77,18 +77,18 @@ def test_member_remove_uses_expected_endpoint(fake_setup: dict[str, Any]) -> Non
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
-    assert result["endpoint"] == "/api/v1/ws/main/members/99/destroy"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/members/99/destroy"
     assert last_request(fake_setup) == {
         "method": "DELETE",
-        "path": "/api/v1/ws/main/members/99/destroy",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/members/99/destroy",
         "params": None,
     }
 
 
 def test_member_remove_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_member_remove(member_id=7, ws_slug="team-ws")
+    result = server.otask_member_remove(member_id=7, ws_slug="00000000-0000-0000-0000-000000000015")
 
-    assert result["endpoint"] == "/api/v1/ws/team-ws/members/7/destroy"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/members/7/destroy"
 
 
 def test_role_create_posts_name_and_permissions(fake_setup: dict[str, Any]) -> None:
@@ -96,19 +96,19 @@ def test_role_create_posts_name_and_permissions(fake_setup: dict[str, Any]) -> N
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/roles/create"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/roles/create"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/roles/create",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/roles/create",
         "params": None,
         "json": {"name": "Developer", "permissions": ["tasks.read", "tasks.write"]},
     }
 
 
 def test_role_create_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_role_create(name="Admin", ws_slug="org-ws")
+    result = server.otask_role_create(name="Admin", ws_slug="00000000-0000-0000-0000-000000000014")
 
-    assert result["endpoint"] == "/api/v1/ws/org-ws/roles/create"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/roles/create"
 
 
 def test_role_create_omits_none_permissions(fake_setup: dict[str, Any]) -> None:
@@ -124,7 +124,7 @@ def test_role_create_validates_name_is_required(fake_setup: dict[str, Any], kwar
 
     assert result["ok"] is False
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/roles/create"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/roles/create"
     assert result["missing_fields"] == ["name"]
     assert "name is required" in result["error"]
     assert fake_setup["clients"] == []

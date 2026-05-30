@@ -20,10 +20,10 @@ def test_custom_fields_create_posts_name_and_type(fake_setup: dict[str, Any]) ->
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/custom-fields"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/custom-fields"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/tasks/custom-fields",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/custom-fields",
         "params": None,
         "json": {"name": "Priority Level", "type": "select"},
     }
@@ -67,19 +67,19 @@ def test_custom_field_update_puts_name(fake_setup: dict[str, Any]) -> None:
 
     assert result["ok"] is True
     assert result["method"] == "PUT"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/custom-fields/42"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/custom-fields/42"
     assert last_request(fake_setup) == {
         "method": "PUT",
-        "path": "/api/v1/ws/main/tasks/custom-fields/42",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/custom-fields/42",
         "params": None,
         "json": {"name": "Renamed Field"},
     }
 
 
 def test_custom_field_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_custom_field_update(field_id=42, ws_slug="team-ws", name="X")
+    result = server.otask_custom_field_update(field_id=42, ws_slug="00000000-0000-0000-0000-000000000015", name="X")
 
-    assert result["endpoint"] == "/api/v1/ws/team-ws/tasks/custom-fields/42"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/tasks/custom-fields/42"
 
 
 @pytest.mark.parametrize("body_kwargs", [{}, {"name": None}])
@@ -96,18 +96,18 @@ def test_custom_field_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) 
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/custom-fields/42"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/custom-fields/42"
     assert last_request(fake_setup) == {
         "method": "DELETE",
-        "path": "/api/v1/ws/main/tasks/custom-fields/42",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/custom-fields/42",
         "params": None,
     }
 
 
 def test_custom_field_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_custom_field_delete(field_id=42, ws_slug="team-ws")
+    result = server.otask_custom_field_delete(field_id=42, ws_slug="00000000-0000-0000-0000-000000000015")
 
-    assert result["endpoint"] == "/api/v1/ws/team-ws/tasks/custom-fields/42"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/tasks/custom-fields/42"
 
 
 def test_custom_field_option_create_posts_value_and_color(fake_setup: dict[str, Any]) -> None:
@@ -115,10 +115,10 @@ def test_custom_field_option_create_posts_value_and_color(fake_setup: dict[str, 
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/custom-fields/5/options"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/custom-fields/5/options"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/tasks/custom-fields/5/options",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/custom-fields/5/options",
         "params": None,
         "json": {"value": "High", "color": "#ff0000"},
     }
@@ -144,18 +144,18 @@ def test_custom_field_option_delete_uses_expected_endpoint(fake_setup: dict[str,
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/custom-fields/5/options/99"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/custom-fields/5/options/99"
     assert last_request(fake_setup) == {
         "method": "DELETE",
-        "path": "/api/v1/ws/main/tasks/custom-fields/5/options/99",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/custom-fields/5/options/99",
         "params": None,
     }
 
 
 def test_custom_field_option_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_custom_field_option_delete(field_id=5, option_id=99, ws_slug="team-ws")
+    result = server.otask_custom_field_option_delete(field_id=5, option_id=99, ws_slug="00000000-0000-0000-0000-000000000015")
 
-    assert result["endpoint"] == "/api/v1/ws/team-ws/tasks/custom-fields/5/options/99"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/tasks/custom-fields/5/options/99"
 
 
 # ---------------------------------------------------------------------------
@@ -168,10 +168,10 @@ def test_tag_create_posts_name_and_color(fake_setup: dict[str, Any]) -> None:
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/tags/create"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tags/create"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/tags/create",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/tags/create",
         "params": None,
         "json": {"name": "bug", "color": "#ff0000", "model_type": "App\\Models\\Task"},
     }
@@ -188,9 +188,9 @@ def test_tag_create_omits_none_color(fake_setup: dict[str, Any]) -> None:
 
 
 def test_tag_create_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_tag_create(name="test", ws_slug="org-ws", model_type="Task")
+    result = server.otask_tag_create(name="test", ws_slug="00000000-0000-0000-0000-000000000014", model_type="Task")
 
-    assert result["endpoint"] == "/api/v1/ws/org-ws/tags/create"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/tags/create"
 
 
 @pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}, {"name": "bug", "model_type": ""}])
@@ -208,19 +208,19 @@ def test_tag_update_puts_name_and_color(fake_setup: dict[str, Any]) -> None:
 
     assert result["ok"] is True
     assert result["method"] == "PUT"
-    assert result["endpoint"] == "/api/v1/ws/main/tags/7/update"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tags/7/update"
     assert last_request(fake_setup) == {
         "method": "PUT",
-        "path": "/api/v1/ws/main/tags/7/update",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/tags/7/update",
         "params": None,
         "json": {"name": "enhancement", "color": "#00ff00"},
     }
 
 
 def test_tag_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_tag_update(tag_id=7, ws_slug="org-ws", name="X")
+    result = server.otask_tag_update(tag_id=7, ws_slug="00000000-0000-0000-0000-000000000014", name="X")
 
-    assert result["endpoint"] == "/api/v1/ws/org-ws/tags/7/update"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/tags/7/update"
 
 
 @pytest.mark.parametrize("body_kwargs", [{}, {"name": None, "color": None}])
@@ -237,18 +237,18 @@ def test_tag_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
-    assert result["endpoint"] == "/api/v1/ws/main/tags/7/destroy"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tags/7/destroy"
     assert last_request(fake_setup) == {
         "method": "DELETE",
-        "path": "/api/v1/ws/main/tags/7/destroy",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/tags/7/destroy",
         "params": None,
     }
 
 
 def test_tag_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_tag_delete(tag_id=7, ws_slug="team-ws")
+    result = server.otask_tag_delete(tag_id=7, ws_slug="00000000-0000-0000-0000-000000000015")
 
-    assert result["endpoint"] == "/api/v1/ws/team-ws/tags/7/destroy"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/tags/7/destroy"
 
 
 # ---------------------------------------------------------------------------

@@ -26,10 +26,10 @@ def test_client_create_posts_required_and_optional_fields(fake_setup: dict[str, 
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/clients/create"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/clients/create"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/clients/create",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/clients/create",
         "params": None,
         "json": {
             "name": "Acme Corp",
@@ -68,19 +68,19 @@ def test_client_update_posts_body_omitting_none(fake_setup: dict[str, Any]) -> N
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/clients/client-42/update"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/clients/client-42/update"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/clients/client-42/update",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/clients/client-42/update",
         "params": None,
         "json": {"name": "Updated Client", "email": "new@acme.test"},
     }
 
 
 def test_client_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_client_update("client-1", ws_slug="other-ws", description="New desc")
+    result = server.otask_client_update("client-1", ws_slug="00000000-0000-0000-0000-000000000004", description="New desc")
 
-    assert result["endpoint"] == "/api/v1/ws/other-ws/clients/client-1/update"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000004/clients/client-1/update"
 
 
 def test_client_update_rejects_empty_body(fake_setup: dict[str, Any]) -> None:
@@ -89,7 +89,7 @@ def test_client_update_rejects_empty_body(fake_setup: dict[str, Any]) -> None:
     assert result["ok"] is False
     assert result["error"] == "Client update body must not be empty"
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/clients/client-1/update"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/clients/client-1/update"
     assert fake_setup["clients"] == []
 
 

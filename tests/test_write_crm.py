@@ -27,7 +27,7 @@ def test_crm_contact_create_posts_required_and_optional_fields(fake_setup: dict[
     assert result["ok"] is True
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/crm/contacts/create",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/contacts/create",
         "params": None,
         "json": {
             "name": "Иван Петров",
@@ -53,7 +53,7 @@ def test_crm_contact_create_validates_name_required(fake_setup: dict[str, Any], 
 
     assert result["ok"] is False
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/crm/contacts/create"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/contacts/create"
     assert result["missing_fields"] == ["name"]
     assert "Missing required" in result["error"]
     assert fake_setup["clients"] == []
@@ -68,10 +68,10 @@ def test_crm_contact_update_patches_body_omitting_none(fake_setup: dict[str, Any
 
     assert result["ok"] is True
     assert result["method"] == "PATCH"
-    assert result["endpoint"] == "/api/v1/ws/main/crm/contacts/contact-42"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/contacts/contact-42"
     assert last_request(fake_setup) == {
         "method": "PATCH",
-        "path": "/api/v1/ws/main/crm/contacts/contact-42",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/contacts/contact-42",
         "params": None,
         "json": {"name": "Пётр", "email": "petr@example.test"},
     }
@@ -89,7 +89,7 @@ def test_crm_contact_update_rejects_empty_body(fake_setup: dict[str, Any]) -> No
     assert result["ok"] is False
     assert result["error"] == "CRM contact update body must not be empty"
     assert result["method"] == "PATCH"
-    assert result["endpoint"] == "/api/v1/ws/main/crm/contacts/contact-1"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/contacts/contact-1"
     assert fake_setup["clients"] == []
 
 
@@ -105,10 +105,10 @@ def test_crm_company_create_posts_required_and_optional_fields(fake_setup: dict[
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/crm/companies/create"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/companies/create"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/crm/companies/create",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/companies/create",
         "params": None,
         "json": {
             "name": "ООО Ромашка",
@@ -152,10 +152,10 @@ def test_crm_deal_create_posts_required_and_optional_fields(fake_setup: dict[str
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/crm/deals"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/deals"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/crm/deals",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/deals",
         "params": None,
         "json": {
             "name": "Enterprise licence",
@@ -210,7 +210,7 @@ def test_crm_deal_create_returns_helpful_error_on_invalid_status_id(fake_setup: 
         status_code=404,
         method="POST",
         message="Этап не найден",
-        path="/api/v1/ws/main/crm/deals",
+        path="/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/deals",
         body={},
     )
     result = server.otask_crm_deal_create(name="Bad deal", funnel_id=1, status_id=999)
@@ -228,10 +228,10 @@ def test_crm_deal_update_patches_body_omitting_none(fake_setup: dict[str, Any]) 
 
     assert result["ok"] is True
     assert result["method"] == "PATCH"
-    assert result["endpoint"] == "/api/v1/ws/main/crm/deals/deal-42"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/deals/deal-42"
     assert last_request(fake_setup) == {
         "method": "PATCH",
-        "path": "/api/v1/ws/main/crm/deals/deal-42",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/deals/deal-42",
         "params": None,
         "json": {"name": "Updated deal", "amount": 200000},
     }
@@ -286,34 +286,34 @@ def test_crm_write_tools_return_safe_error_when_ws_missing(
 
 
 def test_crm_contact_create_propagates_api_error(fake_setup: dict[str, Any]) -> None:
-    fake_setup["error"] = OtaskAPIError(status_code=422, method="POST", path="/api/v1/ws/main/crm/contacts/create", body={"message": "duplicate"})
+    fake_setup["error"] = OtaskAPIError(status_code=422, method="POST", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/contacts/create", body={"message": "duplicate"})
 
     result = server.otask_crm_contact_create(name="Test")
 
     assert result["ok"] is False
     assert result["status_code"] == 422
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/crm/contacts/create"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/contacts/create"
 
 
 def test_crm_deal_create_propagates_api_error(fake_setup: dict[str, Any]) -> None:
-    fake_setup["error"] = OtaskAPIError(status_code=400, method="POST", path="/api/v1/ws/main/crm/deals", body={"message": "bad"})
+    fake_setup["error"] = OtaskAPIError(status_code=400, method="POST", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/deals", body={"message": "bad"})
 
     result = server.otask_crm_deal_create(name="Test")
 
     assert result["ok"] is False
     assert result["status_code"] == 400
-    assert result["endpoint"] == "/api/v1/ws/main/crm/deals"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/deals"
 
 
 def test_client_create_propagates_api_error(fake_setup: dict[str, Any]) -> None:
-    fake_setup["error"] = OtaskAPIError(status_code=500, method="POST", path="/api/v1/ws/main/clients/create", body={"message": "server error"})
+    fake_setup["error"] = OtaskAPIError(status_code=500, method="POST", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/clients/create", body={"message": "server error"})
 
     result = server.otask_client_create(name="Test")
 
     assert result["ok"] is False
     assert result["status_code"] == 500
-    assert result["endpoint"] == "/api/v1/ws/main/clients/create"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/clients/create"
 
 
 # ---------------------------------------------------------------------------
@@ -326,10 +326,10 @@ def test_crm_funnel_create_posts_name(fake_setup: dict[str, Any]) -> None:
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/crm/funnels"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/funnels"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/crm/funnels",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/funnels",
         "params": None,
         "json": {"name": "Sales Pipeline"},
     }
@@ -347,7 +347,7 @@ def test_crm_funnel_create_validates_name_is_required(fake_setup: dict[str, Any]
 
     assert result["ok"] is False
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/crm/funnels"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/funnels"
     assert result["missing_fields"] == ["name"]
     assert "Missing required" in result["error"]
     assert fake_setup["clients"] == []
@@ -358,19 +358,19 @@ def test_crm_funnel_update_patches_name(fake_setup: dict[str, Any]) -> None:
 
     assert result["ok"] is True
     assert result["method"] == "PATCH"
-    assert result["endpoint"] == "/api/v1/ws/main/crm/funnels/5"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/funnels/5"
     assert last_request(fake_setup) == {
         "method": "PATCH",
-        "path": "/api/v1/ws/main/crm/funnels/5",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/funnels/5",
         "params": None,
         "json": {"name": "Renamed Funnel"},
     }
 
 
 def test_crm_funnel_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_funnel_update(funnel=5, ws_slug="org-ws", name="New")
+    result = server.otask_crm_funnel_update(funnel=5, ws_slug="00000000-0000-0000-0000-000000000014", name="New")
 
-    assert result["endpoint"] == "/api/v1/ws/org-ws/crm/funnels/5"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/crm/funnels/5"
 
 
 @pytest.mark.parametrize("body_kwargs", [{}, {"name": None}])
@@ -380,7 +380,7 @@ def test_crm_funnel_update_rejects_empty_body(fake_setup: dict[str, Any], body_k
     assert result["ok"] is False
     assert result["error"] == "CRM funnel update body must not be empty"
     assert result["method"] == "PATCH"
-    assert result["endpoint"] == "/api/v1/ws/main/crm/funnels/5"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/funnels/5"
     assert fake_setup["clients"] == []
 
 
@@ -389,18 +389,18 @@ def test_crm_funnel_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) ->
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
-    assert result["endpoint"] == "/api/v1/ws/main/crm/funnels/7"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/funnels/7"
     assert last_request(fake_setup) == {
         "method": "DELETE",
-        "path": "/api/v1/ws/main/crm/funnels/7",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/funnels/7",
         "params": None,
     }
 
 
 def test_crm_funnel_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_funnel_delete(funnel=7, ws_slug="team-ws")
+    result = server.otask_crm_funnel_delete(funnel=7, ws_slug="00000000-0000-0000-0000-000000000015")
 
-    assert result["endpoint"] == "/api/v1/ws/team-ws/crm/funnels/7"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/crm/funnels/7"
 
 
 # ---------------------------------------------------------------------------
@@ -413,10 +413,10 @@ def test_crm_funnel_status_create_posts_name_and_color(fake_setup: dict[str, Any
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/crm/funnels/3/statuses"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/funnels/3/statuses"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/crm/funnels/3/statuses",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/funnels/3/statuses",
         "params": None,
         "json": {"name": "New Lead", "color": "#ff0000"},
     }
@@ -442,19 +442,19 @@ def test_crm_funnel_status_update_patches_name_and_color(fake_setup: dict[str, A
 
     assert result["ok"] is True
     assert result["method"] == "PATCH"
-    assert result["endpoint"] == "/api/v1/ws/main/crm/funnels/3/statuses/10"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/funnels/3/statuses/10"
     assert last_request(fake_setup) == {
         "method": "PATCH",
-        "path": "/api/v1/ws/main/crm/funnels/3/statuses/10",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/funnels/3/statuses/10",
         "params": None,
         "json": {"name": "Renamed", "color": "#00ff00"},
     }
 
 
 def test_crm_funnel_status_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_funnel_status_update(funnel=3, status=10, ws_slug="org-ws", name="X")
+    result = server.otask_crm_funnel_status_update(funnel=3, status=10, ws_slug="00000000-0000-0000-0000-000000000014", name="X")
 
-    assert result["endpoint"] == "/api/v1/ws/org-ws/crm/funnels/3/statuses/10"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/crm/funnels/3/statuses/10"
 
 
 @pytest.mark.parametrize("body_kwargs", [{}, {"name": None, "color": None}])
@@ -471,17 +471,17 @@ def test_crm_funnel_status_delete_uses_expected_endpoint(fake_setup: dict[str, A
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
-    assert result["endpoint"] == "/api/v1/ws/main/crm/funnels/3/statuses/10"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/funnels/3/statuses/10"
     assert last_request(fake_setup) == {
         "method": "DELETE",
-        "path": "/api/v1/ws/main/crm/funnels/3/statuses/10",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/funnels/3/statuses/10",
         "params": None,
     }
 
 
 def test_crm_funnel_status_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_funnel_status_delete(funnel=3, status=10, ws_slug="team-ws")
+    result = server.otask_crm_funnel_status_delete(funnel=3, status=10, ws_slug="00000000-0000-0000-0000-000000000015")
 
-    assert result["endpoint"] == "/api/v1/ws/team-ws/crm/funnels/3/statuses/10"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/crm/funnels/3/statuses/10"
 
 

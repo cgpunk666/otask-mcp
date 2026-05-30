@@ -20,17 +20,17 @@ def test_task_timer_start_uses_expected_endpoint(fake_setup: dict[str, Any]) -> 
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/start-timer"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/start-timer"
     req = last_request(fake_setup)
     assert req["method"] == "POST"
-    assert req["path"] == "/api/v1/ws/main/tasks/abc-1/start-timer"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/start-timer"
 
 
 def test_task_timer_start_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_timer_start(task_slug="abc-1", ws_slug="other")
+    result = server.otask_task_timer_start(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000002")
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/other/tasks/abc-1/start-timer"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000002/tasks/abc-1/start-timer"
 
 
 def test_task_timer_start_returns_error_on_api_failure(fake_setup: dict[str, Any]) -> None:
@@ -51,13 +51,13 @@ def test_task_timer_stop_uses_expected_endpoint(fake_setup: dict[str, Any]) -> N
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/stop-timer"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/stop-timer"
 
 
 def test_task_timer_stop_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_timer_stop(task_slug="abc-1", ws_slug="org-ws")
+    result = server.otask_task_timer_stop(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000014")
 
-    assert result["endpoint"] == "/api/v1/ws/org-ws/tasks/abc-1/stop-timer"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/tasks/abc-1/stop-timer"
 
 
 # ---------------------------------------------------------------------------
@@ -70,10 +70,10 @@ def test_task_intervals_uses_expected_endpoint(fake_setup: dict[str, Any]) -> No
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/intervals/get"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/intervals/get"
     req = last_request(fake_setup)
     assert req["method"] == "POST"
-    assert req["path"] == "/api/v1/ws/main/tasks/abc-1/intervals/get"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/intervals/get"
 
 
 def test_task_intervals_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
@@ -92,16 +92,16 @@ def test_task_files_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> N
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/files/get"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/files/get"
     req = last_request(fake_setup)
     assert req["method"] == "POST"
-    assert req["path"] == "/api/v1/ws/main/tasks/abc-1/files/get"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/files/get"
 
 
 def test_task_files_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_files_list(task_slug="abc-1", ws_slug="org-ws")
+    result = server.otask_task_files_list(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000014")
 
-    assert result["endpoint"] == "/api/v1/ws/org-ws/tasks/abc-1/files/get"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/tasks/abc-1/files/get"
 
 
 # ---------------------------------------------------------------------------
@@ -114,17 +114,17 @@ def test_task_calendar_uses_expected_endpoint(fake_setup: dict[str, Any]) -> Non
 
     assert result["ok"] is True
     assert result["method"] == "GET"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/calendar"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/calendar"
     req = last_request(fake_setup)
     assert req["method"] == "GET"
-    assert req["path"] == "/api/v1/ws/main/tasks/calendar"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/calendar"
     assert req["params"] == {"date_from": "2025-01-01", "date_to": "2025-01-07"}
 
 
 def test_task_calendar_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_calendar(ws_slug="org-ws")
+    result = server.otask_task_calendar(ws_slug="00000000-0000-0000-0000-000000000014")
 
-    assert result["endpoint"] == "/api/v1/ws/org-ws/tasks/calendar"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/tasks/calendar"
 
 
 def test_task_calendar_omits_none_params(fake_setup: dict[str, Any]) -> None:
@@ -166,16 +166,16 @@ def test_task_duplicate_uses_expected_endpoint(fake_setup: dict[str, Any]) -> No
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/duplicate"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/duplicate"
     req = last_request(fake_setup)
     assert req["method"] == "POST"
-    assert req["path"] == "/api/v1/ws/main/tasks/abc-1/duplicate"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/duplicate"
 
 
 def test_task_duplicate_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_duplicate(task_slug="abc-1", ws_slug="other")
+    result = server.otask_task_duplicate(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000002")
 
-    assert result["endpoint"] == "/api/v1/ws/other/tasks/abc-1/duplicate"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000002/tasks/abc-1/duplicate"
 
 
 def test_task_duplicate_returns_error_on_api_failure(fake_setup: dict[str, Any]) -> None:
@@ -196,16 +196,16 @@ def test_task_archive_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/in-archive"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/in-archive"
     req = last_request(fake_setup)
     assert req["method"] == "POST"
-    assert req["path"] == "/api/v1/ws/main/tasks/abc-1/in-archive"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/in-archive"
 
 
 def test_task_archive_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_archive(task_slug="abc-1", ws_slug="org-ws")
+    result = server.otask_task_archive(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000014")
 
-    assert result["endpoint"] == "/api/v1/ws/org-ws/tasks/abc-1/in-archive"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/tasks/abc-1/in-archive"
 
 
 # ---------------------------------------------------------------------------
@@ -218,16 +218,16 @@ def test_task_remove_reminder_uses_expected_endpoint(fake_setup: dict[str, Any])
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/reminder"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/reminder"
     req = last_request(fake_setup)
     assert req["method"] == "DELETE"
-    assert req["path"] == "/api/v1/ws/main/tasks/abc-1/reminder"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/reminder"
 
 
 def test_task_remove_reminder_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_remove_reminder(task_slug="abc-1", ws_slug="other")
+    result = server.otask_task_remove_reminder(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000002")
 
-    assert result["endpoint"] == "/api/v1/ws/other/tasks/abc-1/reminder"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000002/tasks/abc-1/reminder"
 
 
 # ---------------------------------------------------------------------------
@@ -240,17 +240,17 @@ def test_task_month_calendar_uses_expected_endpoint(fake_setup: dict[str, Any]) 
 
     assert result["ok"] is True
     assert result["method"] == "GET"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/month-calendar"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/month-calendar"
     req = last_request(fake_setup)
     assert req["method"] == "GET"
-    assert req["path"] == "/api/v1/ws/main/tasks/month-calendar"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/month-calendar"
     assert req["params"] == {"month": "2025-06"}
 
 
 def test_task_month_calendar_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_month_calendar(month="2025-01", ws_slug="org-ws")
+    result = server.otask_task_month_calendar(month="2025-01", ws_slug="00000000-0000-0000-0000-000000000014")
 
-    assert result["endpoint"] == "/api/v1/ws/org-ws/tasks/month-calendar"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/tasks/month-calendar"
 
 
 # ---------------------------------------------------------------------------
@@ -263,10 +263,10 @@ def test_kanban_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
 
     assert result["ok"] is True
     assert result["method"] == "GET"
-    assert result["endpoint"] == "/api/v1/ws/main/kanbans"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/kanbans"
     req = last_request(fake_setup)
     assert req["method"] == "GET"
-    assert req["path"] == "/api/v1/ws/main/kanbans"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/kanbans"
 
 
 def test_kanban_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
@@ -390,7 +390,7 @@ def test_task_patch_merge_true_gets_then_posts_merged_fields(monkeypatch: pytest
             return None
 
     created: list[SequenceClient] = []
-    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="main")
+    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
 
     def config_factory() -> OtaskConfig:
         return config
@@ -414,7 +414,7 @@ def test_task_patch_merge_true_gets_then_posts_merged_fields(monkeypatch: pytest
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/task-7/update"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/task-7/update"
 
     # Should have made two requests: GET then POST
     assert len(created[0].calls) == 2
@@ -422,12 +422,12 @@ def test_task_patch_merge_true_gets_then_posts_merged_fields(monkeypatch: pytest
     # First call: GET current task
     get_call = created[0].calls[0]
     assert get_call["method"] == "GET"
-    assert get_call["path"] == "/api/v1/ws/main/tasks/task-7"
+    assert get_call["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/task-7"
 
     # Second call: POST update with merged body
     post_call = created[0].calls[1]
     assert post_call["method"] == "POST"
-    assert post_call["path"] == "/api/v1/ws/main/tasks/task-7/update"
+    assert post_call["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/task-7/update"
     post_body = post_call["json"]
 
     # Overridden fields
@@ -463,7 +463,7 @@ def test_task_patch_merge_false_posts_only_provided_fields(fake_setup: dict[str,
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/update"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/update"
 
     # Only one POST request (no GET)
     client = fake_setup["clients"][-1]

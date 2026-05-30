@@ -26,7 +26,7 @@ def test_auth_status_reports_config_and_redacts_login_tokens(fake_setup: dict[st
 
 
 def test_auth_status_missing_credentials_does_not_create_client(fake_setup: dict[str, Any]) -> None:
-    fake_setup["config"] = OtaskConfig(base_url="https://api.test", default_ws_slug="main")
+    fake_setup["config"] = OtaskConfig(base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
 
     result = server.otask_auth_status()
 
@@ -67,7 +67,7 @@ def test_default_client_is_shared_and_reuses_token(monkeypatch: pytest.MonkeyPat
             self.close_count += 1
 
     created: list[CountingAuthClient] = []
-    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="main")
+    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
 
     def config_factory() -> OtaskConfig:
         return config
@@ -87,7 +87,7 @@ def test_default_client_is_shared_and_reuses_token(monkeypatch: pytest.MonkeyPat
 
     assert len(created) == 1
     assert created[0].login_count == 1
-    assert [request["path"] for request in created[0].requests] == ["/api/v1/teams", "/api/v1/ws/main/panel/projects"]
+    assert [request["path"] for request in created[0].requests] == ["/api/v1/teams", "/api/v1/ws/00000000-0000-0000-0000-000000000001/panel/projects"]
     server._reset_shared_client()
     assert created[0].close_count == 1
 

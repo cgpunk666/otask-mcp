@@ -19,14 +19,14 @@ def test_articles_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> Non
     result = server.otask_articles_list()
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/articles"
-    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/main/articles", "params": None}
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles"
+    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles", "params": None}
 
 
 def test_articles_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_articles_list(ws_slug="kb-ws")
+    result = server.otask_articles_list(ws_slug="00000000-0000-0000-0000-000000000013")
 
-    assert result["endpoint"] == "/api/v1/ws/kb-ws/articles"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000013/articles"
 
 
 # ---------------------------------------------------------------------------
@@ -62,20 +62,20 @@ def test_article_get_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
     result = server.otask_article_get("art-42")
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/articles/art-42"
-    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/main/articles/art-42", "params": None}
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles/art-42"
+    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles/art-42", "params": None}
 
 
 def test_article_get_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_article_get("art-7", ws_slug="kb-ws")
+    result = server.otask_article_get("art-7", ws_slug="00000000-0000-0000-0000-000000000013")
 
-    assert result["endpoint"] == "/api/v1/ws/kb-ws/articles/art-7"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000013/articles/art-7"
 
 
 def test_article_get_defaults_workspace(fake_setup: dict[str, Any]) -> None:
     result = server.otask_article_get("art-1")
 
-    assert result["endpoint"] == "/api/v1/ws/main/articles/art-1"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles/art-1"
 
 
 # Article tools: name→title API field mapping

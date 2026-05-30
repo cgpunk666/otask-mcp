@@ -29,10 +29,10 @@ def test_payment_create_posts_required_and_optional_fields_omitting_none(fake_se
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/payments/create"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/payments/create"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/payments/create",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/payments/create",
         "params": None,
         "json": {
             "amount": 50000,
@@ -78,7 +78,7 @@ def test_payment_create_validates_name_is_required(fake_setup: dict[str, Any], k
 
     assert result["ok"] is False
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/payments/create"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/payments/create"
     assert result["missing_fields"] == ["name"]
     assert "Missing required" in result["error"]
     assert fake_setup["clients"] == []
@@ -109,10 +109,10 @@ def test_payment_update_posts_body_omitting_none(fake_setup: dict[str, Any]) -> 
     )
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/payments/pay-42/update"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/payments/pay-42/update"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/payments/pay-42/update",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/payments/pay-42/update",
         "params": None,
         "json": {
             "payment_date": "2026-01-01",
@@ -124,9 +124,9 @@ def test_payment_update_posts_body_omitting_none(fake_setup: dict[str, Any]) -> 
 
 
 def test_payment_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_payment_update("pay-42", ws_slug="finance-ws", name="New name")
+    result = server.otask_payment_update("pay-42", ws_slug="00000000-0000-0000-0000-000000000010", name="New name")
 
-    assert result["endpoint"] == "/api/v1/ws/finance-ws/payments/pay-42/update"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000010/payments/pay-42/update"
 
 
 @pytest.mark.parametrize("body_kwargs", [{}, {"name": None, "amount": None}])
@@ -136,7 +136,7 @@ def test_payment_update_rejects_empty_body(fake_setup: dict[str, Any], body_kwar
     assert result["ok"] is False
     assert result["error"] == "Payment update body must not be empty"
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/payments/pay-42/update"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/payments/pay-42/update"
     assert fake_setup["clients"] == []
 
 
@@ -145,19 +145,19 @@ def test_payments_delete_sends_ids_in_json_body(fake_setup: dict[str, Any]) -> N
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
-    assert result["endpoint"] == "/api/v1/ws/main/payments/destroy"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/payments/destroy"
     assert last_request(fake_setup) == {
         "method": "DELETE",
-        "path": "/api/v1/ws/main/payments/destroy",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/payments/destroy",
         "params": None,
         "json": {"lists": [1, 2, 3]},
     }
 
 
 def test_payments_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_payments_delete(payment_ids=[5], ws_slug="finance-ws")
+    result = server.otask_payments_delete(payment_ids=[5], ws_slug="00000000-0000-0000-0000-000000000010")
 
-    assert result["endpoint"] == "/api/v1/ws/finance-ws/payments/destroy"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000010/payments/destroy"
 
 
 @pytest.mark.parametrize("payment_ids", [None, []])
@@ -167,7 +167,7 @@ def test_payments_delete_rejects_empty_ids(fake_setup: dict[str, Any], payment_i
     assert result["ok"] is False
     assert result["error"] == "payment_ids must not be empty"
     assert result["method"] == "DELETE"
-    assert result["endpoint"] == "/api/v1/ws/main/payments/destroy"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/payments/destroy"
     assert fake_setup["clients"] == []
 
 
@@ -176,10 +176,10 @@ def test_payment_category_create_posts_name_and_type(fake_setup: dict[str, Any])
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/payments/categories"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/payments/categories"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/payments/categories",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/payments/categories",
         "params": None,
         "json": {"name": "Rent", "type_id": 200},
     }
@@ -199,7 +199,7 @@ def test_payment_category_create_validates_name_is_required(fake_setup: dict[str
 
     assert result["ok"] is False
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/payments/categories"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/payments/categories"
     assert result["missing_fields"] == ["name"]
     assert "Missing required" in result["error"]
     assert fake_setup["clients"] == []

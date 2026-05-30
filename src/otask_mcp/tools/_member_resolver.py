@@ -9,13 +9,12 @@ MEMBER_LIST_KEYS: tuple[str, ...] = ("list", "members", "items", "records", "dat
 
 
 def _get_helpers() -> tuple[Any, Any, Any, Any, Any, Any]:
-    """Lazy import of server helpers to avoid circular imports."""
-    from ..server import (
-        _config_factory,
+    """Lazy import of runtime helpers to avoid circular imports."""
+    from ..server import _config_factory, _get_client
+    from ..server_core import (
         _do_request,
         _extract_items,
         _extract_ws_slug_from_endpoint,
-        _get_client,
         _resolve_ws_slug,
     )
     return _config_factory, _do_request, _extract_items, _extract_ws_slug_from_endpoint, _get_client, _resolve_ws_slug

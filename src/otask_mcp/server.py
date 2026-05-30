@@ -8,7 +8,7 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 
-from .client import OtaskAPIError, OtaskClient
+from .client import OtaskClient
 from .config import OtaskConfig
 from .context import ToolContext, build_tool_context
 from .tool_inventory import classify_domain, expand_domains
@@ -32,33 +32,9 @@ from .tools.discovery import register_discovery_tools
 from .tools.scenarios import register_scenarios_tools
 from .tools.workspace_tools import register_workspace_tools
 from .server_core import (
-    _compact_collection_response,
-    _compact_params,
-    _compact_people,
-    _compact_task,
-    _connect_error,
-    _coerce_compact_ref,
     _do_request,
-    _error_code_for_endpoint,
-    _extract_compact_pagination,
-    _extract_items,
-    _extract_response_meta,
-    _extract_task_items,
     _extract_ws_slug_from_endpoint,
-    _first_compact_ref,
-    _first_present,
-    _is_absolute_or_protocol_relative_path,
-    _is_feature_unavailable_404,
-    _is_missing,
-    _make_error,
-    _missing_ws_error,
-    _normalize_error,
     _normalize_success,
-    _pick_name,
-    _post_json,
-    _resolve_ws_slug,
-    _timeout_error,
-    _validation_error,
 )
 
 

@@ -19,18 +19,18 @@ def test_clients_list_uses_expected_endpoint_and_filters(fake_setup: dict[str, A
     result = server.otask_clients_list(page=2, per_page=10, search="Acme")
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/clients"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/clients"
     assert last_request(fake_setup) == {
         "method": "GET",
-        "path": "/api/v1/ws/main/clients",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/clients",
         "params": {"page": 2, "per_page": 10, "search": "Acme"},
     }
 
 
 def test_clients_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_clients_list(ws_slug="other-ws")
+    result = server.otask_clients_list(ws_slug="00000000-0000-0000-0000-000000000004")
 
-    assert result["endpoint"] == "/api/v1/ws/other-ws/clients"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000004/clients"
 
 
 def test_clients_list_omits_none_params(fake_setup: dict[str, Any]) -> None:
@@ -53,7 +53,7 @@ def test_clients_list_falls_back_to_all_on_404(monkeypatch: pytest.MonkeyPatch) 
                 return {"data": [{"id": 1, "name": "Acme"}]}
             return {"data": []}
 
-    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="main")
+    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
     client = ClientsFallbackClient(config)
 
     monkeypatch.setattr(server, "_config_factory", lambda: config)
@@ -62,9 +62,9 @@ def test_clients_list_falls_back_to_all_on_404(monkeypatch: pytest.MonkeyPatch) 
     result = server.otask_clients_list(search="Acme")
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/clients/all"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/clients/all"
     assert result.get("fallback") is True
-    assert result.get("fallback_from") == "/api/v1/ws/main/clients"
+    assert result.get("fallback_from") == "/api/v1/ws/00000000-0000-0000-0000-000000000001/clients"
     assert any(req["path"].endswith("/clients") for req in client.requests)
     assert any(req["path"].endswith("/clients/all") for req in client.requests)
 

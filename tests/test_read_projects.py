@@ -14,26 +14,26 @@ def test_projects_list_defaults_workspace_and_omits_none_params(fake_setup: dict
     result = server.otask_projects_list(query="roadmap", page=2, per_page=None, tag_ids=[1, 2], is_regular=False)
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/panel/projects"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/panel/projects"
     assert last_request(fake_setup) == {
         "method": "GET",
-        "path": "/api/v1/ws/main/panel/projects",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/panel/projects",
         "params": {"query": "roadmap", "is_regular": False, "tag_ids": [1, 2], "page": 2},
     }
 
 
 def test_projects_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_projects_list(ws_slug="other", sort_field="created_at", sort_type="desc")
+    result = server.otask_projects_list(ws_slug="00000000-0000-0000-0000-000000000002", sort_field="created_at", sort_type="desc")
 
-    assert result["endpoint"] == "/api/v1/ws/other/panel/projects"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000002/panel/projects"
     assert last_request(fake_setup)["params"] == {"sort_field": "created_at", "sort_type": "desc"}
 
 
 def test_project_get_uses_summary_endpoint(fake_setup: dict[str, Any]) -> None:
     result = server.otask_project_get("proj-1")
 
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/summary"
-    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/main/projects/proj-1/summary", "params": None}
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/summary"
+    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/summary", "params": None}
 
 
 def test_project_boards_list_uses_catalog_endpoint(fake_setup: dict[str, Any]) -> None:
@@ -44,8 +44,8 @@ def test_project_boards_list_uses_catalog_endpoint(fake_setup: dict[str, Any]) -
     }
     result = server.otask_project_boards_list("proj-1")
 
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards"
-    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/main/projects/proj-1/boards", "params": None}
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards"
+    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards", "params": None}
 
 
 def test_project_boards_compact_list_extracts_embedded_columns(fake_setup: dict[str, Any]) -> None:
@@ -69,7 +69,7 @@ def test_project_boards_compact_list_extracts_embedded_columns(fake_setup: dict[
 
     result = server.otask_project_boards_compact_list("proj-1", include_raw=True)
 
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards"
     assert result["data"]["count"] == 1
     assert result["data"]["items"] == [
         {
@@ -89,8 +89,8 @@ def test_project_boards_compact_list_extracts_embedded_columns(fake_setup: dict[
 def test_project_board_tasks_list_uses_catalog_endpoint(fake_setup: dict[str, Any]) -> None:
     result = server.otask_project_board_tasks_list("proj-1", "kanban")
 
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards/kanban"
-    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/main/projects/proj-1/boards/kanban", "params": None}
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards/kanban"
+    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards/kanban", "params": None}
 
 
 def test_project_board_tasks_list_can_return_compact_filtered_items(fake_setup: dict[str, Any]) -> None:
@@ -125,7 +125,7 @@ def test_board_snapshot_baseline_returns_bounded_items(fake_setup: dict[str, Any
     result = server.otask_board_snapshot("proj-1", "kanban", group_by_column=False, max_items=2)
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards/kanban"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards/kanban"
     assert result["data"]["count"] == 2
     assert result["data"]["total_before_limit"] == 3
     assert result["data"]["truncated"] is True
@@ -195,7 +195,7 @@ class FakeClient404Boards:
 
 def _patch_404_boards(monkeypatch: pytest.MonkeyPatch, summary_response: dict[str, Any]) -> FakeClient404Boards:
     """Patch factories to use FakeClient404Boards and return the client for assertions."""
-    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="main")
+    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
 
     def config_factory() -> OtaskConfig:
         return config
@@ -227,7 +227,7 @@ def test_project_boards_list_falls_back_to_project_summary_on_404(monkeypatch: p
 
     assert result["ok"] is True
     assert result["fallback"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards"
     assert result["data"]["boards"] == [
         {"id": 10, "slug": "kanban", "name": "Kanban", "position": 1, "columns": []},
         {"id": 20, "slug": "scrum", "name": "Scrum", "position": 2, "columns": []},
@@ -239,7 +239,7 @@ def test_project_boards_list_falls_back_to_project_summary_on_404(monkeypatch: p
 
 
 def test_project_boards_list_returns_error_when_not_404(fake_setup: dict[str, Any]) -> None:
-    fake_setup["error"] = OtaskAPIError(status_code=500, method="GET", path="/api/v1/ws/main/projects/proj-1/boards", body={"message": "boom"})
+    fake_setup["error"] = OtaskAPIError(status_code=500, method="GET", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards", body={"message": "boom"})
 
     result = server.otask_project_boards_list("proj-1")
 
@@ -249,7 +249,7 @@ def test_project_boards_list_returns_error_when_not_404(fake_setup: dict[str, An
 
 
 def test_project_boards_list_fallback_returns_error_when_summary_also_fails(monkeypatch: pytest.MonkeyPatch) -> None:
-    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="main")
+    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
 
     def config_factory() -> OtaskConfig:
         return config
@@ -305,7 +305,7 @@ def test_project_boards_compact_list_falls_back_to_project_summary_on_404(monkey
 
     assert result["ok"] is True
     assert result["fallback"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards"
     assert result["data"]["count"] == 1
     assert result["data"]["items"] == [
         {
@@ -351,18 +351,18 @@ def test_project_statistics_uses_expected_endpoint(fake_setup: dict[str, Any]) -
 
     assert result["ok"] is True
     assert result["method"] == "GET"
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/statistics"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/statistics"
     assert last_request(fake_setup) == {
         "method": "GET",
-        "path": "/api/v1/ws/main/projects/proj-1/statistics",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/statistics",
         "params": None,
     }
 
 
 def test_project_statistics_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_statistics("proj-1", ws_slug="other")
+    result = server.otask_project_statistics("proj-1", ws_slug="00000000-0000-0000-0000-000000000002")
 
-    assert result["endpoint"] == "/api/v1/ws/other/projects/proj-1/statistics"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000002/projects/proj-1/statistics"
 
 
 def test_project_tasks_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
@@ -370,10 +370,10 @@ def test_project_tasks_uses_expected_endpoint(fake_setup: dict[str, Any]) -> Non
 
     assert result["ok"] is True
     assert result["method"] == "GET"
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/tasks"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/tasks"
     assert last_request(fake_setup) == {
         "method": "GET",
-        "path": "/api/v1/ws/main/projects/proj-1/tasks",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/tasks",
         "params": {"page": 2, "per_page": 10},
     }
 
@@ -386,9 +386,9 @@ def test_project_tasks_omits_none_params(fake_setup: dict[str, Any]) -> None:
 
 
 def test_project_tasks_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_tasks("proj-1", ws_slug="team-ws")
+    result = server.otask_project_tasks("proj-1", ws_slug="00000000-0000-0000-0000-000000000015")
 
-    assert result["endpoint"] == "/api/v1/ws/team-ws/projects/proj-1/tasks"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/projects/proj-1/tasks"
 
 
 def test_project_summary_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
@@ -396,18 +396,18 @@ def test_project_summary_uses_expected_endpoint(fake_setup: dict[str, Any]) -> N
 
     assert result["ok"] is True
     assert result["method"] == "GET"
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/summary"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/summary"
     assert last_request(fake_setup) == {
         "method": "GET",
-        "path": "/api/v1/ws/main/projects/proj-1/summary",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/summary",
         "params": None,
     }
 
 
 def test_project_summary_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_summary("proj-1", ws_slug="team-ws")
+    result = server.otask_project_summary("proj-1", ws_slug="00000000-0000-0000-0000-000000000015")
 
-    assert result["endpoint"] == "/api/v1/ws/team-ws/projects/proj-1/summary"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/projects/proj-1/summary"
 
 
 def test_board_tasks_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
@@ -415,18 +415,18 @@ def test_board_tasks_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
 
     assert result["ok"] is True
     assert result["method"] == "GET"
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards/kanban"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards/kanban"
     assert last_request(fake_setup) == {
         "method": "GET",
-        "path": "/api/v1/ws/main/projects/proj-1/boards/kanban",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards/kanban",
         "params": None,
     }
 
 
 def test_board_tasks_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_board_tasks("proj-1", "kanban", ws_slug="org-ws")
+    result = server.otask_board_tasks("proj-1", "kanban", ws_slug="00000000-0000-0000-0000-000000000014")
 
-    assert result["endpoint"] == "/api/v1/ws/org-ws/projects/proj-1/boards/kanban"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/projects/proj-1/boards/kanban"
 
 
 def test_project_and_board_read_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:

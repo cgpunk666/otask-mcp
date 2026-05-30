@@ -27,10 +27,10 @@ def test_tasks_list_uses_expected_filters(fake_setup: dict[str, Any]) -> None:
         created_at_to="2026-05-31",
     )
 
-    assert result["endpoint"] == "/api/v1/ws/main/tasks"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks"
     assert last_request(fake_setup) == {
         "method": "GET",
-        "path": "/api/v1/ws/main/tasks",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks",
         "params": {
             "separate_subtasks": True,
             "project": "proj-1",
@@ -55,7 +55,7 @@ def test_tasks_list_accepts_limit_and_page_aliases(fake_setup: dict[str, Any]) -
     assert result["ok"] is True
     assert last_request(fake_setup) == {
         "method": "GET",
-        "path": "/api/v1/ws/main/tasks",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks",
         "params": {"page": 2, "per_page": 5},
     }
 
@@ -66,7 +66,7 @@ def test_tasks_compact_list_accepts_limit_and_page_aliases(fake_setup: dict[str,
     assert result["ok"] is True
     assert last_request(fake_setup) == {
         "method": "GET",
-        "path": "/api/v1/ws/main/tasks",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks",
         "params": {"page": 2, "per_page": 5},
     }
 
@@ -95,7 +95,7 @@ def test_tasks_compact_list_extracts_nested_tasks_and_preserves_cyrillic(fake_se
     result = server.otask_tasks_compact_list(performer=10117, date_from="2026-05-20", date_to="2026-05-20", per_page=25)
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/tasks"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks"
     assert result["params"] == {"per_page": 25, "performer": 10117, "end_at_from": "2026-05-20", "end_at_to": "2026-05-20"}
     assert result["data"]["count"] == 1
     assert result["data"]["items"] == [
@@ -120,7 +120,7 @@ def test_tasks_compact_list_extracts_nested_tasks_and_preserves_cyrillic(fake_se
     assert "raw" not in result["data"]
     assert last_request(fake_setup) == {
         "method": "GET",
-        "path": "/api/v1/ws/main/tasks",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks",
         "params": {"per_page": 25, "performer": 10117, "end_at_from": "2026-05-20", "end_at_to": "2026-05-20"},
     }
 
@@ -208,8 +208,8 @@ def test_tasks_for_member_resolves_string_performer_and_returns_compact_items(mo
     assert result["member_resolution"]["email"] == "alice@example.com"
     assert result["data"]["count"] == 1
     assert result["data"]["aggregates"] == {"by_project": {"Argument": 1}, "by_column": {"In progress": 1}}
-    assert created[0].calls[0]["path"] == "/api/v1/ws/main/members"
-    assert created[0].calls[1]["path"] == "/api/v1/ws/main/tasks"
+    assert created[0].calls[0]["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/members"
+    assert created[0].calls[1]["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks"
     assert created[0].calls[1]["params"]["status_id"] == "active"
     server._reset_shared_client()
 
@@ -245,7 +245,7 @@ def test_tasks_for_member_prefers_project_board_scoping(fake_setup: dict[str, An
     result = tasks_for_member(performer=42, project="proj-1", board="kanban", include_subtasks=True, open_only=True)
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards/kanban"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards/kanban"
     assert last_request(fake_setup)["params"] == {"performer": 42, "separate_subtasks": True, "status_id": "active"}
 
 
@@ -425,7 +425,7 @@ def test_tasks_digest_sections_present_and_bounded(fake_setup: dict[str, Any]) -
     result = getattr(server, "otask_tasks_digest")(limit_per_section=2)
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/tasks"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks"
     assert result["data"]["limit_per_section"] == 2
     for section_name in ("overdue", "no_performer", "in_review", "stale"):
         assert section_name in result["data"]
@@ -489,7 +489,7 @@ def test_workspace_overview_shape_counts_and_samples(monkeypatch: pytest.MonkeyP
         def close(self) -> None:
             return None
 
-    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="main")
+    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
     monkeypatch.setattr(server, "_config_factory", lambda: config)
     created: list[SequenceClient] = []
 

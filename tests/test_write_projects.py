@@ -27,10 +27,10 @@ def test_project_create_posts_required_and_optional_fields_omitting_none(fake_se
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/projects/create"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/create"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/projects/create",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/create",
         "params": None,
         "json": {
             "name": "New Project",
@@ -68,7 +68,7 @@ def test_project_create_normalizes_optional_ids_and_filters_blank_members(fake_s
 
 
 def test_project_create_retries_without_optional_fields_on_500(monkeypatch: pytest.MonkeyPatch) -> None:
-    state: dict[str, Any] = {"config": OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="main")}
+    state: dict[str, Any] = {"config": OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")}
 
     class RetryClient:
         def __init__(self) -> None:
@@ -121,16 +121,16 @@ def test_project_create_validates_name_is_required(fake_setup: dict[str, Any], k
 
     assert result["ok"] is False
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/projects/create"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/create"
     assert result["missing_fields"] == ["name"]
     assert "Missing required" in result["error"]
     assert fake_setup["clients"] == []
 
 
 def test_project_create_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_create(name="Project", ws_slug="other")
+    result = server.otask_project_create(name="Project", ws_slug="00000000-0000-0000-0000-000000000002")
 
-    assert result["endpoint"] == "/api/v1/ws/other/projects/create"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000002/projects/create"
 
 
 def test_project_update_posts_body_omitting_none(fake_setup: dict[str, Any]) -> None:
@@ -138,19 +138,19 @@ def test_project_update_posts_body_omitting_none(fake_setup: dict[str, Any]) -> 
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/update-description"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/update-description"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/projects/proj-1/update-description",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/update-description",
         "params": None,
         "json": {"name": "Updated name", "description": "Updated desc"},
     }
 
 
 def test_project_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_update("proj-1", ws_slug="team-ws", name="New name")
+    result = server.otask_project_update("proj-1", ws_slug="00000000-0000-0000-0000-000000000015", name="New name")
 
-    assert result["endpoint"] == "/api/v1/ws/team-ws/projects/proj-1/update-description"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/projects/proj-1/update-description"
 
 
 @pytest.mark.parametrize("body_kwargs", [{}, {"name": None, "description": None}])
@@ -160,7 +160,7 @@ def test_project_update_rejects_empty_body(fake_setup: dict[str, Any], body_kwar
     assert result["ok"] is False
     assert result["error"] == "Project update body must not be empty"
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/update-description"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/update-description"
     assert fake_setup["clients"] == []
 
 
@@ -169,19 +169,19 @@ def test_project_close_posts_to_expected_endpoint(fake_setup: dict[str, Any]) ->
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/close"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/close"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/projects/proj-1/close",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/close",
         "params": None,
         "json": {},
     }
 
 
 def test_project_close_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_close("proj-1", ws_slug="team-ws")
+    result = server.otask_project_close("proj-1", ws_slug="00000000-0000-0000-0000-000000000015")
 
-    assert result["endpoint"] == "/api/v1/ws/team-ws/projects/proj-1/close"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/projects/proj-1/close"
 
 
 def test_project_delete_posts_to_expected_endpoint(fake_setup: dict[str, Any]) -> None:
@@ -189,19 +189,19 @@ def test_project_delete_posts_to_expected_endpoint(fake_setup: dict[str, Any]) -
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/destroy"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/destroy"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/projects/proj-1/destroy",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/destroy",
         "params": None,
         "json": {},
     }
 
 
 def test_project_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_delete("proj-1", ws_slug="team-ws")
+    result = server.otask_project_delete("proj-1", ws_slug="00000000-0000-0000-0000-000000000015")
 
-    assert result["endpoint"] == "/api/v1/ws/team-ws/projects/proj-1/destroy"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/projects/proj-1/destroy"
 
 
 def test_project_update_tags_posts_tag_ids(fake_setup: dict[str, Any]) -> None:
@@ -209,19 +209,19 @@ def test_project_update_tags_posts_tag_ids(fake_setup: dict[str, Any]) -> None:
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/update-tags"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/update-tags"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/projects/proj-1/update-tags",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/update-tags",
         "params": None,
         "json": {"tag_ids": [1, 2, 3]},
     }
 
 
 def test_project_update_tags_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_update_tags("proj-1", ws_slug="team-ws", tag_ids=[5])
+    result = server.otask_project_update_tags("proj-1", ws_slug="00000000-0000-0000-0000-000000000015", tag_ids=[5])
 
-    assert result["endpoint"] == "/api/v1/ws/team-ws/projects/proj-1/update-tags"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/projects/proj-1/update-tags"
 
 
 def test_project_update_tags_omits_none_tag_ids(fake_setup: dict[str, Any]) -> None:
@@ -236,19 +236,19 @@ def test_board_create_posts_name(fake_setup: dict[str, Any]) -> None:
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/projects/proj-1/boards",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards",
         "params": None,
         "json": {"name": "Kanban Board"},
     }
 
 
 def test_board_create_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_board_create("proj-1", name="Board", ws_slug="team-ws")
+    result = server.otask_board_create("proj-1", name="Board", ws_slug="00000000-0000-0000-0000-000000000015")
 
-    assert result["endpoint"] == "/api/v1/ws/team-ws/projects/proj-1/boards"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/projects/proj-1/boards"
 
 
 @pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
@@ -257,7 +257,7 @@ def test_board_create_validates_name_is_required(fake_setup: dict[str, Any], kwa
 
     assert result["ok"] is False
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards"
     assert result["missing_fields"] == ["name"]
     assert "Missing required" in result["error"]
     assert fake_setup["clients"] == []
@@ -268,19 +268,19 @@ def test_board_update_patches_name(fake_setup: dict[str, Any]) -> None:
 
     assert result["ok"] is True
     assert result["method"] == "PATCH"
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards/board-1"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards/board-1"
     assert last_request(fake_setup) == {
         "method": "PATCH",
-        "path": "/api/v1/ws/main/projects/proj-1/boards/board-1",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards/board-1",
         "params": None,
         "json": {"name": "Renamed Board"},
     }
 
 
 def test_board_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_board_update("proj-1", "board-1", ws_slug="team-ws", name="New")
+    result = server.otask_board_update("proj-1", "board-1", ws_slug="00000000-0000-0000-0000-000000000015", name="New")
 
-    assert result["endpoint"] == "/api/v1/ws/team-ws/projects/proj-1/boards/board-1"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/projects/proj-1/boards/board-1"
 
 
 @pytest.mark.parametrize("body_kwargs", [{}, {"name": None}])
@@ -290,7 +290,7 @@ def test_board_update_rejects_empty_body(fake_setup: dict[str, Any], body_kwargs
     assert result["ok"] is False
     assert result["error"] == "Board update body must not be empty"
     assert result["method"] == "PATCH"
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards/board-1"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards/board-1"
     assert fake_setup["clients"] == []
 
 
@@ -299,18 +299,18 @@ def test_board_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
-    assert result["endpoint"] == "/api/v1/ws/main/projects/proj-1/boards/board-1"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards/board-1"
     assert last_request(fake_setup) == {
         "method": "DELETE",
-        "path": "/api/v1/ws/main/projects/proj-1/boards/board-1",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards/board-1",
         "params": None,
     }
 
 
 def test_board_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_board_delete("proj-1", "board-1", ws_slug="team-ws")
+    result = server.otask_board_delete("proj-1", "board-1", ws_slug="00000000-0000-0000-0000-000000000015")
 
-    assert result["endpoint"] == "/api/v1/ws/team-ws/projects/proj-1/boards/board-1"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/projects/proj-1/boards/board-1"
 
 
 def test_project_and_board_write_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:

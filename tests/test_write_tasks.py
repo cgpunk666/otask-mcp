@@ -22,10 +22,10 @@ def test_task_create_with_only_name_and_project_id(fake_setup: dict[str, Any]) -
 
     assert result["ok"] is True
     assert result["task_slug"] == "new-task-42"
-    assert result["task_url"] == "https://api.test/main/tasks/new-task-42"
+    assert result["task_url"] == "https://api.test/00000000-0000-0000-0000-000000000001/tasks/new-task-42"
     req = last_request(fake_setup)
     assert req["method"] == "POST"
-    assert req["path"] == "/api/v1/ws/main/tasks/create"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/create"
     # board_id and board_column_id must NOT appear in the payload
     json_body = req["json"]
     assert "board_id" not in json_body
@@ -50,7 +50,7 @@ def test_task_create_with_project_id_as_uuid_string(monkeypatch: pytest.MonkeyPa
             return create_response
 
     clients: list[RoutingClient] = []
-    cfg = OtaskConfig(user="u", password="p", base_url="https://api.test", default_ws_slug="main")
+    cfg = OtaskConfig(user="u", password="p", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
     monkeypatch.setattr(server, "_config_factory", lambda: cfg)
     monkeypatch.setattr(
         server,
@@ -88,10 +88,10 @@ def test_task_create_posts_required_and_optional_fields_omitting_none(fake_setup
         custom_fields={"cf_1": "value"},
     )
 
-    assert result == {"ok": True, "method": "POST", "endpoint": "/api/v1/ws/main/tasks/create", "data": {"ok": True, "id": 1}}
+    assert result == {"ok": True, "method": "POST", "endpoint": "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/create", "data": {"ok": True, "id": 1}}
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/tasks/create",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/create",
         "params": None,
         "json": {
             "name": "Ship feature",
@@ -126,7 +126,7 @@ def test_task_create_validates_name_is_required(fake_setup: dict[str, Any], kwar
 
     assert result["ok"] is False
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/create"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/create"
     assert result["missing_fields"] == ["name"]
     assert "Missing required" in result["error"]
     assert fake_setup["clients"] == []
@@ -152,7 +152,7 @@ def test_task_create_augments_response_with_slug_and_url(fake_setup: dict[str, A
 
     assert result["ok"] is True
     assert result["task_slug"] == "my-task-99"
-    assert result["task_url"] == "https://api.test/main/tasks/my-task-99"
+    assert result["task_url"] == "https://api.test/00000000-0000-0000-0000-000000000001/tasks/my-task-99"
 
 
 def test_task_create_augments_response_with_nested_slug(fake_setup: dict[str, Any]) -> None:
@@ -279,13 +279,13 @@ def test_task_create_with_empty_performers(fake_setup: dict[str, Any]) -> None:
 
 
 def test_task_update_posts_generic_json_body_omitting_none(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_update("task-1", json_body={"name": "New name", "priority_id": None, "done": False}, ws_slug="custom")
+    result = server.otask_task_update("task-1", json_body={"name": "New name", "priority_id": None, "done": False}, ws_slug="00000000-0000-0000-0000-000000000003")
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/custom/tasks/task-1/update"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000003/tasks/task-1/update"
     req = last_request(fake_setup)
     assert req["method"] == "POST"
-    assert req["path"] == "/api/v1/ws/custom/tasks/task-1/update"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000003/tasks/task-1/update"
     assert req["params"] is None
     assert req["json"]["name"] == "New name"
     assert "priority_id" not in req["json"]
@@ -309,7 +309,7 @@ def test_task_update_partial_json_body_without_name_merges_existing_name(monkeyp
                 }
             return {"ok": True}
 
-    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="main")
+    config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
     client = TaskUpdateClient(config)
     monkeypatch.setattr(server, "_config_factory", lambda: config)
     monkeypatch.setattr(server, "_client_factory", lambda _cfg=None: client)
@@ -329,7 +329,7 @@ def test_task_update_rejects_empty_body_before_client(fake_setup: dict[str, Any]
     assert result["ok"] is False
     assert result["error"] == "Task update body must not be empty"
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/task-1/update"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/task-1/update"
     assert fake_setup["clients"] == []
 
 
@@ -342,10 +342,10 @@ def test_comments_list_posts_optional_body(fake_setup: dict[str, Any]) -> None:
     result = server.otask_comments_list("task-1", excepit_ids=[1, 2], comment_id=None)
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/task-1/comments/get"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/task-1/comments/get"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/tasks/task-1/comments/get",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/task-1/comments/get",
         "params": None,
         "json": {"excepit_ids": [1, 2]},
     }
@@ -362,10 +362,10 @@ def test_comment_add_posts_text_and_parent(fake_setup: dict[str, Any]) -> None:
     result = server.otask_comment_add("task-1", comment="Looks good", parent_id=7)
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/task-1/comments/store"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/task-1/comments/store"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/tasks/task-1/comments/store",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/task-1/comments/store",
         "params": None,
         "json": {"comment": "Looks good", "parent_id": 7},
     }
@@ -378,7 +378,7 @@ def test_comment_add_rejects_empty_comment_before_client(fake_setup: dict[str, A
     assert result["ok"] is False
     assert result["error"] == "comment must not be empty"
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/task-1/comments/store"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/task-1/comments/store"
     assert fake_setup["clients"] == []
 
 
@@ -411,7 +411,7 @@ def test_write_tools_return_safe_error_when_ws_missing(
 
 
 def test_api_error_is_returned_with_endpoint_metadata(fake_setup: dict[str, Any]) -> None:
-    fake_setup["error"] = OtaskAPIError(status_code=422, method="POST", path="/api/v1/ws/main/tasks/create", body={"message": "bad"})
+    fake_setup["error"] = OtaskAPIError(status_code=422, method="POST", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/create", body={"message": "bad"})
 
     result = server.otask_task_create(name="Task", board_column_id=1, board_id=2, end_at="2026-05-20")
 
@@ -419,9 +419,9 @@ def test_api_error_is_returned_with_endpoint_metadata(fake_setup: dict[str, Any]
     assert result["error"] == "oTask API request failed"
     assert result["status_code"] == 422
     assert result["method"] == "POST"
-    assert result["path"] == "/api/v1/ws/main/tasks/create"
+    assert result["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/create"
     assert result["body"] == {"message": "bad"}
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/create"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/create"
 
 
 # ---------------------------------------------------------------------------
@@ -440,10 +440,10 @@ def test_task_interval_add_uses_expected_endpoint(fake_setup: dict[str, Any]) ->
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/intervals"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/intervals"
     req = last_request(fake_setup)
     assert req["method"] == "POST"
-    assert req["path"] == "/api/v1/ws/main/tasks/abc-1/intervals"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/intervals"
     assert req["json"] == {
         "user_id": 10,
         "date": "2025-01-01",
@@ -453,9 +453,9 @@ def test_task_interval_add_uses_expected_endpoint(fake_setup: dict[str, Any]) ->
 
 
 def test_task_interval_add_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_interval_add(task_slug="abc-1", ws_slug="org-ws")
+    result = server.otask_task_interval_add(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000014")
 
-    assert result["endpoint"] == "/api/v1/ws/org-ws/tasks/abc-1/intervals"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/tasks/abc-1/intervals"
 
 
 def test_task_interval_add_omits_none_fields(fake_setup: dict[str, Any]) -> None:
@@ -493,10 +493,10 @@ def test_task_file_upload_uses_expected_endpoint(fake_setup: dict[str, Any], tmp
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/files/upload"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/files/upload"
     req = last_request(fake_setup)
     assert req["method"] == "POST"
-    assert req["path"] == "/api/v1/ws/main/tasks/abc-1/files/upload"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/files/upload"
     assert req["files"] is not None
 
 
@@ -513,9 +513,9 @@ def test_task_file_upload_uses_explicit_workspace(fake_setup: dict[str, Any], tm
     test_file = Path(tmp_path) / "report.csv"
     test_file.write_text("a,b")
 
-    result = server.otask_task_file_upload(task_slug="abc-1", file_path=str(test_file), ws_slug="org-ws")
+    result = server.otask_task_file_upload(task_slug="abc-1", file_path=str(test_file), ws_slug="00000000-0000-0000-0000-000000000014")
 
-    assert result["endpoint"] == "/api/v1/ws/org-ws/tasks/abc-1/files/upload"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/tasks/abc-1/files/upload"
 
 
 # ---------------------------------------------------------------------------
@@ -528,16 +528,16 @@ def test_task_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/destroy"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/destroy"
     req = last_request(fake_setup)
     assert req["method"] == "DELETE"
-    assert req["path"] == "/api/v1/ws/main/tasks/abc-1/destroy"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/destroy"
 
 
 def test_task_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_delete(task_slug="abc-1", ws_slug="org-ws")
+    result = server.otask_task_delete(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000014")
 
-    assert result["endpoint"] == "/api/v1/ws/org-ws/tasks/abc-1/destroy"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/tasks/abc-1/destroy"
 
 
 def test_task_delete_returns_error_on_api_failure(fake_setup: dict[str, Any]) -> None:
@@ -579,18 +579,18 @@ def test_task_move_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/move"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/move"
     req = last_request(fake_setup)
     assert req["method"] == "POST"
-    assert req["path"] == "/api/v1/ws/main/tasks/abc-1/move"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/move"
     assert req["json"] == {"board_column_id": 5}
 
 
 def test_task_move_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {"ok": True, "id": 1}
-    result = server.otask_task_move(task_slug="abc-1", board_column_id=3, ws_slug="other")
+    result = server.otask_task_move(task_slug="abc-1", board_column_id=3, ws_slug="00000000-0000-0000-0000-000000000002")
 
-    assert result["endpoint"] == "/api/v1/ws/other/tasks/abc-1/move"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000002/tasks/abc-1/move"
 
 
 def test_task_move_returns_error_on_api_failure(fake_setup: dict[str, Any]) -> None:
@@ -612,18 +612,18 @@ def test_task_set_parent_uses_expected_endpoint(fake_setup: dict[str, Any]) -> N
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/sub-1/parent"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/sub-1/parent"
     req = last_request(fake_setup)
     assert req["method"] == "POST"
-    assert req["path"] == "/api/v1/ws/main/tasks/sub-1/parent"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/sub-1/parent"
     assert req["json"] == {"parent_id": 1}
 
 
 def test_task_set_parent_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {"ok": True, "id": 1}
-    result = server.otask_task_set_parent(task_slug="sub-1", parent_slug="parent-1", ws_slug="other")
+    result = server.otask_task_set_parent(task_slug="sub-1", parent_slug="parent-1", ws_slug="00000000-0000-0000-0000-000000000002")
 
-    assert result["endpoint"] == "/api/v1/ws/other/tasks/sub-1/parent"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000002/tasks/sub-1/parent"
 
 
 # ---------------------------------------------------------------------------
@@ -637,18 +637,18 @@ def test_task_set_reminder_uses_expected_endpoint(fake_setup: dict[str, Any]) ->
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/abc-1/reminder"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/reminder"
     req = last_request(fake_setup)
     assert req["method"] == "POST"
-    assert req["path"] == "/api/v1/ws/main/tasks/abc-1/reminder"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/reminder"
     assert req["json"] == {"date": "2025-06-15", "time": "09:00"}
 
 
 def test_task_set_reminder_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {"ok": True, "id": 1}
-    result = server.otask_task_set_reminder(task_slug="abc-1", remind_at="2025-06-15T09:00:00Z", ws_slug="org-ws")
+    result = server.otask_task_set_reminder(task_slug="abc-1", remind_at="2025-06-15T09:00:00Z", ws_slug="00000000-0000-0000-0000-000000000014")
 
-    assert result["endpoint"] == "/api/v1/ws/org-ws/tasks/abc-1/reminder"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/tasks/abc-1/reminder"
 
 
 def test_task_set_reminder_returns_error_on_api_failure(fake_setup: dict[str, Any]) -> None:

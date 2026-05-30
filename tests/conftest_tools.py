@@ -71,7 +71,7 @@ def _default_response_for_module(module_name: str) -> dict[str, Any]:
 def fake_setup(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     default_response = _default_response_for_module(request.module.__name__)
     state: dict[str, Any] = {
-        "config": OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="main"),
+        "config": OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001"),
         "default_response": default_response,
     }
     clients: list[FakeClient] = []

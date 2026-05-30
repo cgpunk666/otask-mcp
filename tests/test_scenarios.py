@@ -68,7 +68,7 @@ def setup(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
             user="user",
             password="pw",
             base_url="https://api.test",
-            default_ws_slug="main",
+            default_ws_slug="00000000-0000-0000-0000-000000000001",
         ),
     }
     clients: list[FakeClient] = []
@@ -201,7 +201,7 @@ def test_task_resolve_returns_ranked_candidates(setup: dict[str, Any]) -> None:
 
     # Verify endpoint
     req = setup["clients"][-1].requests[-1]
-    assert req["path"] == "/api/v1/ws/main/tasks"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks"
     assert req["params"]["search"] == "login"
 
 
@@ -234,7 +234,7 @@ def test_task_resolve_scopes_by_project_and_performer(setup: dict[str, Any]) -> 
 
 def test_task_resolve_handles_api_error(setup: dict[str, Any]) -> None:
     setup["error"] = OtaskAPIError(
-        status_code=500, method="GET", path="/api/v1/ws/main/tasks", message="Server error"
+        status_code=500, method="GET", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks", message="Server error"
     )
 
     result = server.otask_task_resolve(query="test")
@@ -280,7 +280,7 @@ def test_project_health_rejects_missing_project(setup: dict[str, Any]) -> None:
 
 def test_project_health_handles_api_error(setup: dict[str, Any]) -> None:
     setup["error"] = OtaskAPIError(
-        status_code=404, method="GET", path="/api/v1/ws/main/tasks", message="Not found"
+        status_code=404, method="GET", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks", message="Not found"
     )
 
     result = server.otask_project_health(project="10")
@@ -406,7 +406,7 @@ def test_changes_since_scopes_by_project(setup: dict[str, Any]) -> None:
 
 def test_changes_since_handles_api_error(setup: dict[str, Any]) -> None:
     setup["error"] = OtaskAPIError(
-        status_code=502, method="GET", path="/api/v1/ws/main/tasks", message="Gateway error"
+        status_code=502, method="GET", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks", message="Gateway error"
     )
 
     result = server.otask_changes_since(since="1d")
@@ -447,7 +447,7 @@ def test_review_queue_scopes_by_project(setup: dict[str, Any]) -> None:
 
 def test_review_queue_handles_api_error(setup: dict[str, Any]) -> None:
     setup["error"] = OtaskAPIError(
-        status_code=503, method="GET", path="/api/v1/ws/main/tasks", message="Service unavailable"
+        status_code=503, method="GET", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks", message="Service unavailable"
     )
 
     result = server.otask_review_queue()

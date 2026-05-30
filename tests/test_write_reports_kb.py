@@ -24,19 +24,19 @@ def test_report_members_posts_body_omitting_none(fake_setup: dict[str, Any]) -> 
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/reports/members"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/reports/members"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/reports/members",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/reports/members",
         "params": None,
         "json": {"date_from": "2026-01-01", "date_to": "2026-05-20", "member_ids": [1, 2]},
     }
 
 
 def test_report_members_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_report_members(ws_slug="other-ws")
+    result = server.otask_report_members(ws_slug="00000000-0000-0000-0000-000000000004")
 
-    assert result["endpoint"] == "/api/v1/ws/other-ws/reports/members"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000004/reports/members"
     assert last_request(fake_setup)["json"] == {}
 
 
@@ -56,19 +56,19 @@ def test_report_projects_posts_body_omitting_none(fake_setup: dict[str, Any]) ->
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/reports/projects"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/reports/projects"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/reports/projects",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/reports/projects",
         "params": None,
         "json": {"date_from": "2026-01-01", "date_to": "2026-05-20", "project_ids": [5, 6]},
     }
 
 
 def test_report_projects_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_report_projects(ws_slug="other-ws")
+    result = server.otask_report_projects(ws_slug="00000000-0000-0000-0000-000000000004")
 
-    assert result["endpoint"] == "/api/v1/ws/other-ws/reports/projects"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000004/reports/projects"
 
 
 def test_report_tasks_posts_body_omitting_none(fake_setup: dict[str, Any]) -> None:
@@ -81,10 +81,10 @@ def test_report_tasks_posts_body_omitting_none(fake_setup: dict[str, Any]) -> No
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/reports/tasks"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/reports/tasks"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/reports/tasks",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/reports/tasks",
         "params": None,
         "json": {
             "date_from": "2026-01-01",
@@ -96,9 +96,9 @@ def test_report_tasks_posts_body_omitting_none(fake_setup: dict[str, Any]) -> No
 
 
 def test_report_tasks_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_report_tasks(ws_slug="other-ws")
+    result = server.otask_report_tasks(ws_slug="00000000-0000-0000-0000-000000000004")
 
-    assert result["endpoint"] == "/api/v1/ws/other-ws/reports/tasks"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000004/reports/tasks"
 
 
 def test_report_subtasks_posts_to_task_endpoint(fake_setup: dict[str, Any]) -> None:
@@ -106,19 +106,19 @@ def test_report_subtasks_posts_to_task_endpoint(fake_setup: dict[str, Any]) -> N
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/reports/tasks/task-42"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/reports/tasks/task-42"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/reports/tasks/task-42",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/reports/tasks/task-42",
         "params": None,
         "json": {},
     }
 
 
 def test_report_subtasks_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_report_subtasks("task-7", ws_slug="other-ws")
+    result = server.otask_report_subtasks("task-7", ws_slug="00000000-0000-0000-0000-000000000004")
 
-    assert result["endpoint"] == "/api/v1/ws/other-ws/reports/tasks/task-7"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000004/reports/tasks/task-7"
 
 
 # ---------------------------------------------------------------------------
@@ -135,10 +135,10 @@ def test_article_create_posts_required_and_optional_fields(fake_setup: dict[str,
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/articles"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/articles",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles",
         "params": None,
             "json": {
                 "title": "Getting Started",
@@ -161,7 +161,7 @@ def test_article_create_validates_name_is_required(fake_setup: dict[str, Any], k
 
     assert result["ok"] is False
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/articles"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles"
     assert result["missing_fields"] == ["name"]
     assert "Missing required" in result["error"]
     assert fake_setup["clients"] == []
@@ -176,19 +176,19 @@ def test_article_update_posts_body_omitting_none(fake_setup: dict[str, Any]) -> 
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/articles/art-42/update"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles/art-42/update"
     assert last_request(fake_setup) == {
         "method": "POST",
-        "path": "/api/v1/ws/main/articles/art-42/update",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles/art-42/update",
         "params": None,
         "json": {"title": "Updated Title", "content": "New content here"},
     }
 
 
 def test_article_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_article_update("art-1", ws_slug="kb-ws", name="New Name")
+    result = server.otask_article_update("art-1", ws_slug="00000000-0000-0000-0000-000000000013", name="New Name")
 
-    assert result["endpoint"] == "/api/v1/ws/kb-ws/articles/art-1/update"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000013/articles/art-1/update"
 
 
 def test_article_update_rejects_empty_body(fake_setup: dict[str, Any]) -> None:
@@ -197,7 +197,7 @@ def test_article_update_rejects_empty_body(fake_setup: dict[str, Any]) -> None:
     assert result["ok"] is False
     assert result["error"] == "Article update body must not be empty"
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/main/articles/art-1/update"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles/art-1/update"
     assert fake_setup["clients"] == []
 
 
@@ -206,25 +206,25 @@ def test_article_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> No
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
-    assert result["endpoint"] == "/api/v1/ws/main/articles/art-42"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles/art-42"
     requests = fake_setup["clients"][-1].requests
     assert requests[0] == {
         "method": "POST",
-        "path": "/api/v1/ws/main/articles/art-42/update",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles/art-42/update",
         "params": None,
         "json": {"is_archive": True},
     }
     assert requests[1] == {
         "method": "DELETE",
-        "path": "/api/v1/ws/main/articles/art-42",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles/art-42",
         "params": None,
     }
 
 
 def test_article_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_article_delete("art-7", ws_slug="kb-ws")
+    result = server.otask_article_delete("art-7", ws_slug="00000000-0000-0000-0000-000000000013")
 
-    assert result["endpoint"] == "/api/v1/ws/kb-ws/articles/art-7"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000013/articles/art-7"
 
 
 # ---------------------------------------------------------------------------
