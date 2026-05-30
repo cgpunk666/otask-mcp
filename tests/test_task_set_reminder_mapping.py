@@ -15,7 +15,7 @@ if str(SRC) not in sys.path:
 
 from otask_mcp import server
 from otask_mcp.config import OtaskConfig
-from test_tools_write import FakeClient, last_request
+from tests.conftest_tools import FakeClient, WRITE_DEFAULT_RESPONSE, last_request
 
 
 @pytest.fixture()
@@ -34,7 +34,11 @@ def fake_setup(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         return state["config"]
 
     def client_factory(config: OtaskConfig | None = None) -> FakeClient:
-        client = FakeClient(response=state.get("response"), error=state.get("error"))
+        client = FakeClient(
+            response=state.get("response"),
+            error=state.get("error"),
+            default_response=WRITE_DEFAULT_RESPONSE,
+        )
         clients.append(client)
         return client
 

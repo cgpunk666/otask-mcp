@@ -1,7 +1,7 @@
 """Shared runtime helpers for oTask MCP tool handlers.
 
 Extracted from ``server.py`` so tool modules can import explicitly instead of
-via explicit imports instead of a service-locator dict.
+using the helpers=globals() service-locator pattern.
 """
 
 from __future__ import annotations
@@ -538,6 +538,7 @@ def _post_json(endpoint: str, *, body: dict[str, Any] | None = None) -> dict[str
     if err is not None:
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
+
 
 def _compact_collection_response(
     *,

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "otask-mcp"
 version = "1.4.0"
-description = "MCP-сервер для oTask — задачи, CRM, проекты, доски, финансы, хранилище. Agent-first, compact-ответы, 174 инструментов, batch/cache/auto-expand."
+description = "oTask API MCP — MCP-обёртка над oTask REST API: задачи, CRM, проекты, финансы, хранилище. 189 tools (full profile), batch/cache, ~85% API coverage."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -34,6 +34,7 @@ otask_mcp = ["otask_endpoints.json"]
 [tool.pytest.ini_options]
 addopts = "-q"
 testpaths = ["tests"]
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100
