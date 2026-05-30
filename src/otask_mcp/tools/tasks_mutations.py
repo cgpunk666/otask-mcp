@@ -1,0 +1,891 @@
+"""Task create/update/delete MCP tools."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from mcp.server.fastmcp import FastMCP
+
+from ..client import OtaskAPIError
+from ..server_core import (
+    _compact_params,
+    _is_missing,
+    _missing_ws_error,
+    _normalize_error,
+    _normalize_success,
+    _resolve_ws_slug,
+    _validation_error,
+)
+from ._envelopes import (
+    extract_created_task_identity,
+    looks_like_task_uuid,
+    merge_task_patch_body,
+    merge_task_update_body,
+    resolve_priority_id,
+)
+from ._tasks_helpers import (
+    TaskToolsShared,
+    auto_discover_board_column_id,
+    collect_task_tool_exports,
+    extract_task_object,
+    fetch_board_columns_for_task,
+    fetch_task_subtasks,
+    find_board_column_for_status,
+    resolve_project_id,
+    resolve_task_identifier,
+)
+from ._tasks_helpers import (
+    ann as _ann,
+)
+
+
+def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -> dict[str, Any]:
+    """Register tools; ``shared`` holds ctx and registration-time caches."""
+
+    @mcp_server.tool(annotations=_ann())
+    def otask_task_create(
+        name: str,
+        board_column_id: int | str | None = None,
+        board_id: int | str | None = None,
+        end_at: str | None = None,
+        ws_slug: str | None = None,
+        comment: str | None = None,
+        description: str | None = None,
+        priority_id: int | str | None = None,
+        project_id: int | str | None = None,
+        project_slug: str | None = None,
+        custom_fields: dict[str, Any] | list[Any] | None = None,
+        performers: list[int] | list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Create an oTask task after validating required fields locally.
+
+        Only ``name`` is required. ``board_id``, ``board_column_id``, and
+        ``end_at`` are optional — many oTask projects use simple task lists
+        without kanban boards. When ``board_id`` is provided but
+        ``board_column_id`` is not, the first column of the board is used
+        automatically (fetched via the project boards endpoint).
+
+        ``project_id`` accepts an integer id or a UUID slug (resolved via
+        ``otask_projects_list``). Prefer ``project_slug`` for UUID slugs.
+        Use ``otask_projects_list(ws_slug)`` to get both ``id`` and ``slug``.
+        ``priority_id``: 1=low, 2=medium, 3=high, 4=critical.
+        ``performers``: array of user_id integers from ``otask_members_list``.
+        """
+
+        method = "POST"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/create"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        # --- Validate only 'name' as required ---
+        if _is_missing(name):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Missing required task create field(s): name",
+                missing_fields=["name"],
+            )
+
+        # --- Auto-discover board_column_id when board_id is given without one ---
+        resolved_board_column_id = board_column_id
+        if board_id is not None and board_column_id is None:
+            resolved_board_column_id = auto_discover_board_column_id(shared, config, resolved_ws, board_id)
+
+        client = shared.ctx.get_client(config)
+        normalized_project_id, project_err = resolve_project_id(
+            project_id,
+            project_slug,
+            client=client,
+            ws_slug=resolved_ws,
+            method=method,
+            endpoint=endpoint,
+        )
+        if project_err is not None:
+            return project_err
+
+        # Normalize: treat empty performers list as not provided
+        normalized_performers = performers if performers else None
+
+        body = _compact_params(
+            {
+                "name": name,
+                "board_column_id": resolved_board_column_id,
+                "board_id": board_id,
+                "end_at": end_at,
+                "comment": comment,
+                "description": description,
+                "priority_id": priority_id,
+                "project_id": normalized_project_id,
+                "custom_fields": custom_fields,
+                "performers": normalized_performers,
+            }
+        )
+
+        try:
+            data = client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        # --- Augment response with slug / URL when available ---
+        if isinstance(data, dict):
+            slug = data.get("slug") or data.get("data", {}).get("slug") if isinstance(data.get("data"), dict) else data.get("slug")
+            if slug:
+                result["task_slug"] = slug
+                result["task_url"] = f"{config.base_url}/{resolved_ws}/tasks/{slug}"
+
+        return result
+
+    @mcp_server.tool(annotations=_ann())
+    def otask_task_create_subtask(
+        name: str | None = None,
+        parent_slug: str | None = None,
+        board_column_id: int | str | None = None,
+        board_id: int | str | None = None,
+        end_at: str | None = None,
+        ws_slug: str | None = None,
+        comment: str | None = None,
+        description: str | None = None,
+        priority_id: int | str | None = None,
+        project_id: int | str | None = None,
+        project_slug: str | None = None,
+        custom_fields: dict[str, Any] | list[Any] | None = None,
+        performers: list[int] | list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Create a subtask and link it to a parent task in one call.
+
+        Combines task creation + parent linking. ``name`` and ``parent_slug`` are required.
+        The child task inherits the parent's project if ``project_id`` is not specified.
+        ``project_slug`` accepts a UUID slug and is resolved to integer ``project_id``.
+        """
+
+        method = "POST"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/create"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        # --- Validate required fields ---
+        if _is_missing(name):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Missing required field(s): name",
+                missing_fields=["name"],
+            )
+        if _is_missing(parent_slug):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Missing required field(s): parent_slug",
+                missing_fields=["parent_slug"],
+            )
+
+        client = shared.ctx.get_client(config)
+        project_inherited = False
+        effective_project_id = project_id
+        effective_project_slug = project_slug
+
+        if effective_project_id is None and effective_project_slug is None:
+            parent_lookup = f"/api/v1/ws/{resolved_ws}/tasks/{parent_slug}"
+            try:
+                parent_data = client.request("GET", parent_lookup)
+            except OtaskAPIError:
+                parent_data = None
+            if isinstance(parent_data, dict):
+                _pid = (
+                    parent_data.get("project_id")
+                    or (parent_data.get("project", {}).get("id") if isinstance(parent_data.get("project"), dict) else None)
+                    or (parent_data.get("data", {}).get("project_id") if isinstance(parent_data.get("data"), dict) else None)
+                    or (
+                        parent_data.get("data", {}).get("project", {}).get("id")
+                        if isinstance(parent_data.get("data"), dict) and isinstance(parent_data.get("data", {}).get("project"), dict)
+                        else None
+                    )
+                )
+                if _pid is not None:
+                    effective_project_id = _pid
+                    project_inherited = True
+
+        normalized_project_id, project_err = resolve_project_id(
+            effective_project_id,
+            effective_project_slug,
+            client=client,
+            ws_slug=resolved_ws,
+            method=method,
+            endpoint=endpoint,
+        )
+        if project_err is not None:
+            return project_err
+
+        # --- Auto-discover board_column_id when board_id is given without one ---
+        resolved_board_column_id = board_column_id
+        if board_id is not None and board_column_id is None:
+            resolved_board_column_id = auto_discover_board_column_id(shared, config, resolved_ws, board_id)
+
+        # Normalize: treat empty performers list as not provided
+        normalized_performers = performers if performers else None
+
+        body = _compact_params(
+            {
+                "name": name,
+                "board_column_id": resolved_board_column_id,
+                "board_id": board_id,
+                "end_at": end_at,
+                "comment": comment,
+                "description": description,
+                "priority_id": priority_id,
+                "project_id": normalized_project_id,
+                "custom_fields": custom_fields,
+                "performers": normalized_performers,
+            }
+        )
+
+        # --- Step 1: Create the task ---
+        try:
+            create_data = client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+
+        # Extract slug / id of created task
+        child_slug, child_id = extract_created_task_identity(create_data)
+
+        if not child_slug:
+            # Creation succeeded but no slug — return what we have
+            result = _normalize_success(method=method, endpoint=endpoint, data=create_data)
+            result["parent_linked"] = False
+            result["error"] = "could not link: no child slug returned from create"
+            return result
+
+        # --- Step 2: Resolve parent_slug → parent_id ---
+        assert parent_slug is not None  # validated above
+        resolved_parent_id: int | None = None
+        if parent_slug.isdigit():
+            resolved_parent_id = int(parent_slug)
+        else:
+            parent_lookup = f"/api/v1/ws/{resolved_ws}/tasks/{parent_slug}"
+            client2 = shared.ctx.get_client(config)
+            try:
+                task_data = client2.request("GET", parent_lookup)
+            except OtaskAPIError as exc:
+                # Partial success: created but cannot resolve parent
+                return {
+                    "ok": True,
+                    "child": {"slug": child_slug, "name": name, "id": child_id},
+                    "parent_linked": False,
+                    "error": f"could not link: parent lookup failed: {exc}",
+                    "_meta": {"project_inherited": project_inherited},
+                }
+            if isinstance(task_data, dict) and "id" in task_data:
+                resolved_parent_id = int(task_data["id"])
+            elif (
+                isinstance(task_data, dict)
+                and isinstance(task_data.get("data"), dict)
+                and "id" in task_data["data"]
+            ):
+                resolved_parent_id = int(task_data["data"]["id"])
+
+        if resolved_parent_id is None:
+            return {
+                "ok": True,
+                "child": {"slug": child_slug, "name": name, "id": child_id},
+                "parent_linked": False,
+                "error": f"could not link: could not resolve parent_slug '{parent_slug}' to id",
+                "_meta": {"project_inherited": project_inherited},
+            }
+
+        # --- Step 3: Link child → parent ---
+        link_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{child_slug}/parent"
+        link_body = _compact_params({"parent_id": resolved_parent_id})
+        client3 = shared.ctx.get_client(config)
+        try:
+            client3.request("POST", link_endpoint, json=link_body)
+        except OtaskAPIError as exc:
+            return {
+                "ok": True,
+                "child": {"slug": child_slug, "name": name, "id": child_id},
+                "parent_linked": False,
+                "error": f"could not link: {exc}",
+                "_meta": {"project_inherited": project_inherited},
+            }
+
+        return {
+            "ok": True,
+            "child": {"slug": child_slug, "name": name, "id": child_id},
+            "parent_linked": True,
+            "parent_slug": parent_slug,
+            "_meta": {"project_inherited": project_inherited},
+        }
+
+    @mcp_server.tool(annotations=_ann(idi=True))
+    def otask_task_patch(
+        task_slug: str | None = None,
+        task_id: int | str | None = None,
+        name: str | None = None,
+        description: str | None = None,
+        priority_id: int | str | None = None,
+        priority: str | int | None = None,
+        performers: list[int] | list[str] | None = None,
+        performer_ids: list[int] | list[str] | None = None,
+        end_at: str | None = None,
+        board_column_id: int | str | None = None,
+        status: str | None = None,
+        merge: bool = True,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Apply a partial update to an oTask task with automatic merge.
+
+        When ``merge=True`` (default), reads the current task state first,
+        then merges only the fields you provide, and sends the complete body
+        to the API. This prevents accidental resets of priority, deadline,
+        or performers.
+
+        When ``merge=False``, sends only the provided fields directly.
+
+        **priority_id**: 1=low, 2=medium, 3=high, 4=critical.
+        **priority**: shorthand for ``priority_id`` — ``low``, ``medium``,
+        ``normal``, ``high``, ``critical``, ``urgent``, or Russian labels
+        (``низкий``, ``средний``, ``высокий``, ``критический``).
+        **performers**: array of user_id integers from ``otask_members_list``.
+        **performer_ids**: alias for ``performers`` (same array of user_id integers).
+        **status**: shorthand for ``board_column_id`` — ``done``, ``in_progress``,
+        ``review``, or ``todo`` (resolved via the task board columns).
+        """
+
+        method = "POST"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+
+        if performers is None and performer_ids is not None:
+            performers = performer_ids
+
+        resolved_priority_id, priority_err = resolve_priority_id(
+            priority=priority,
+            priority_id=priority_id,
+        )
+        if priority_err is not None:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint_template.format(ws_slug=resolved_ws, task_slug="{task_slug}"),
+                error=priority_err["error"],
+                field=priority_err.get("field", "priority"),
+            )
+
+        has_updatable_input = any(
+            value is not None and not _is_missing(value)
+            for value in (name, description, resolved_priority_id, performers, end_at, board_column_id, status)
+        )
+        if not has_updatable_input:
+            placeholder_endpoint = endpoint_template.format(
+                ws_slug=resolved_ws,
+                task_slug=task_slug if not _is_missing(task_slug) else "{task_slug}",
+            )
+            return _validation_error(
+                method=method,
+                endpoint=placeholder_endpoint,
+                error="At least one field to patch must be provided (name, description, priority_id, priority, performers, end_at, board_column_id, or status)",
+            )
+
+        lookup_client = None
+        if _is_missing(task_slug) and task_id is not None and not _is_missing(task_id):
+            task_id_text = str(task_id)
+            if not looks_like_task_uuid(task_id_text):
+                lookup_client = shared.ctx.get_client(config)
+
+        resolved_task_ref, id_err = resolve_task_identifier(
+            task_slug,
+            task_id,
+            method=method,
+            endpoint=endpoint_template.format(ws_slug=resolved_ws, task_slug="{task_slug}"),
+            client=lookup_client,
+            ws_slug=resolved_ws,
+        )
+        if id_err is not None:
+            return id_err
+        assert resolved_task_ref is not None
+        task_slug = resolved_task_ref
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+
+        client = lookup_client or shared.ctx.get_client(config)
+
+        resolved_board_column_id = board_column_id
+        status_applied = False
+        if status is not None and board_column_id is None:
+            get_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
+            try:
+                status_task_data = client.request("GET", get_endpoint)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method="GET", endpoint=get_endpoint)
+
+            status_task_obj = extract_task_object(status_task_data)
+            columns = fetch_board_columns_for_task(
+                client,
+                config,
+                resolved_ws,
+                status_task_obj,
+            )
+            resolved_board_column_id = find_board_column_for_status(columns, status)
+            if resolved_board_column_id is None:
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint,
+                    error=f"Could not resolve status '{status}' to a board column",
+                    field="status",
+                )
+            status_applied = True
+
+        # Validate: at least one updatable field must be provided
+        provided_fields = _compact_params(
+            {
+                "name": name,
+                "description": description,
+                "priority_id": resolved_priority_id,
+                "performers": performers,
+                "end_at": end_at,
+                "board_column_id": resolved_board_column_id,
+            }
+        )
+        if not provided_fields:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="At least one field to patch must be provided (name, description, priority_id, priority, performers, end_at, board_column_id, or status)",
+            )
+
+        if merge:
+            # Step 1: GET current task state
+            get_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
+            try:
+                current_data = client.request("GET", get_endpoint)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method="GET", endpoint=get_endpoint)
+
+            # Step 2: Extract current values from response
+            task_obj = extract_task_object(current_data)
+
+            previous_values: dict[str, Any] = {}
+            if "name" in provided_fields:
+                previous_values["name"] = task_obj.get("name")
+            if "description" in provided_fields:
+                previous_values["description"] = task_obj.get("description")
+            if "priority_id" in provided_fields:
+                previous_values["priority_id"] = task_obj.get("priority_id") or (
+                    task_obj.get("priority", {}).get("id")
+                    if isinstance(task_obj.get("priority"), dict)
+                    else None
+                )
+            if "performers" in provided_fields:
+                previous_values["performers"] = task_obj.get("performers")
+            if "end_at" in provided_fields:
+                previous_values["end_at"] = task_obj.get("end_at")
+            if "board_column_id" in provided_fields:
+                previous_values["board_column_id"] = task_obj.get("board_column_id")
+
+            body = merge_task_patch_body(task_obj, provided_fields)
+            try:
+                data = client.request(method, endpoint, json=body)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+
+            changed_fields = list(provided_fields.keys())
+            if status_applied:
+                changed_fields.append("status")
+            result = _normalize_success(method=method, endpoint=endpoint, data=data)
+            result["_meta"] = {
+                "changed_fields": changed_fields,
+                "previous_values": previous_values,
+                "merge": True,
+            }
+            if status_applied:
+                result["_meta"]["status"] = status
+                result["_meta"]["resolved_board_column_id"] = resolved_board_column_id
+            return result
+
+        else:
+            # merge=False: send only provided fields directly
+            body = provided_fields
+            try:
+                data = client.request(method, endpoint, json=body)
+            except OtaskAPIError as exc:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+            changed_fields = list(provided_fields.keys())
+            if status_applied:
+                changed_fields.append("status")
+            result = _normalize_success(method=method, endpoint=endpoint, data=data)
+            result["_meta"] = {
+                "changed_fields": changed_fields,
+                "merge": False,
+            }
+            if status_applied:
+                result["_meta"]["status"] = status
+                result["_meta"]["resolved_board_column_id"] = resolved_board_column_id
+            return result
+
+    @mcp_server.tool(annotations=_ann(idi=True))
+    def otask_task_update(task_slug: str, json_body: dict[str, Any] | None = None, ws_slug: str | None = None) -> dict[str, Any]:
+        """Update an oTask task with a caller-provided JSON body; empty bodies are rejected."""
+
+        method = "POST"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+        body = _compact_params(json_body or {})
+        if not body:
+            return _validation_error(method=method, endpoint=endpoint, error="Task update body must not be empty")
+
+        get_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
+        client = shared.ctx.get_client(config)
+        try:
+            current_data = client.request("GET", get_endpoint)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method="GET", endpoint=get_endpoint)
+
+        task_obj = extract_task_object(current_data)
+        merged_body = merge_task_update_body(task_obj, body)
+        try:
+            data = client.request(method, endpoint, json=merged_body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        auto_merged = sorted(set(merged_body.keys()) - set(body.keys()))
+        if auto_merged:
+            result["_meta"] = {"merge": True, "auto_merged_fields": auto_merged}
+        return result
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    def otask_comments_list(
+        task_slug: str,
+        ws_slug: str | None = None,
+        excepit_ids: list[int] | list[str] | str | None = None,
+        comment_id: int | str | None = None,
+    ) -> dict[str, Any]:
+        """List comments for a task. The API field is spelled ``excepit_ids`` in oTask docs."""
+
+        method = "POST"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/get"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+        body = _compact_params({"excepit_ids": excepit_ids, "comment_id": comment_id})
+
+        client = shared.ctx.get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann())
+    def otask_comment_add(
+        task_slug: str,
+        comment: str | None = None,
+        text: str | None = None,
+        ws_slug: str | None = None,
+        parent_id: int | str | None = None,
+    ) -> dict[str, Any]:
+        """Add a text comment to a task. File upload is intentionally not implemented in v1.
+
+        **comment**: comment body text sent to the API.
+        **text**: alias for ``comment`` when agents pass ``text`` instead.
+        """
+
+        method = "POST"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/store"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+        if _is_missing(comment) and text is not None and not _is_missing(text):
+            comment = text
+        if _is_missing(comment):
+            return _validation_error(method=method, endpoint=endpoint, error="comment must not be empty")
+        body = _compact_params({"comment": comment, "parent_id": parent_id})
+
+        client = shared.ctx.get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
+    def otask_task_delete(task_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
+        """Delete an oTask task permanently."""
+
+        method = "DELETE"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/destroy"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+        client = shared.ctx.get_client(config)
+        try:
+            data = client.request(method, endpoint)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann())
+    def otask_task_duplicate(
+        task_slug: str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Duplicate an existing oTask task."""
+
+        method = "POST"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/duplicate"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+
+        client = shared.ctx.get_client(config)
+        try:
+            data = client.request(method, endpoint)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(idi=True))
+    def otask_task_move(
+        task_slug: str,
+        board_column_id: int | str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Move an oTask task to a different kanban column."""
+
+        method = "POST"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        update_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update"
+        move_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/move"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=move_template)
+        move_endpoint = move_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+        update_endpoint = update_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+        move_body = _compact_params({"board_column_id": board_column_id})
+
+        client = shared.ctx.get_client(config)
+        try:
+            data = client.request(method, move_endpoint, json=move_body)
+        except OtaskAPIError as exc:
+            if exc.status_code != 404:
+                return _normalize_error(exc, method=method, endpoint=move_endpoint)
+
+            get_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
+            try:
+                current_data = client.request("GET", get_endpoint)
+            except OtaskAPIError as get_exc:
+                return _normalize_error(get_exc, method="GET", endpoint=get_endpoint)
+
+            task_obj = extract_task_object(current_data)
+            merged_body = merge_task_patch_body(task_obj, {"board_column_id": board_column_id})
+            try:
+                data = client.request("POST", update_endpoint, json=merged_body)
+            except OtaskAPIError as update_exc:
+                err = _normalize_error(update_exc, method="POST", endpoint=update_endpoint)
+                err["hint"] = (
+                    "Kanban move endpoint unavailable; tried POST /tasks/{slug}/update with "
+                    "merged board_column_id. Verify column id via otask_project_boards_compact_list."
+                )
+                err["alternative_tool"] = "otask_project_boards_compact_list"
+                return err
+
+            result = _normalize_success(method="POST", endpoint=update_endpoint, data=data)
+            result["fallback"] = True
+            result["fallback_from"] = move_endpoint
+            return result
+
+        return _normalize_success(method=method, endpoint=move_endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(idi=True))
+    def otask_task_archive(
+        task_slug: str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Archive an oTask task."""
+
+        method = "POST"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/in-archive"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+
+        client = shared.ctx.get_client(config)
+        try:
+            data = client.request(method, endpoint)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(idi=True))
+    def otask_task_set_parent(
+        task_slug: str,
+        parent_slug: str | None = None,
+        parent_id: int | str | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Set the parent task for an oTask task (create subtask relationship).
+        Accept parent_slug or parent_id; resolves slug to id automatically."""
+
+        method = "POST"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/parent"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+
+        # Resolve parent identifier to an integer id
+        if parent_id is not None:
+            resolved_parent_id = int(parent_id)
+        elif parent_slug is not None:
+            # parent_slug might be a digit-string that is actually an id
+            if parent_slug.isdigit():
+                resolved_parent_id = int(parent_slug)
+            else:
+                # Fetch task by slug to extract its numeric id
+                lookup_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{parent_slug}"
+                client = shared.ctx.get_client(config)
+                try:
+                    task_data = client.request("GET", lookup_endpoint)
+                except OtaskAPIError as exc:
+                    return _normalize_error(exc, method="GET", endpoint=lookup_endpoint)
+                # API returns the task object — extract id
+                if isinstance(task_data, dict) and "id" in task_data:
+                    resolved_parent_id = int(task_data["id"])
+                elif isinstance(task_data, dict) and "data" in task_data and isinstance(task_data["data"], dict) and "id" in task_data["data"]:
+                    resolved_parent_id = int(task_data["data"]["id"])
+                else:
+                    return {"ok": False, "error": f"Could not resolve parent_slug '{parent_slug}' to a task id", "method": method, "endpoint": endpoint}
+        else:
+            return {"ok": False, "error": "Either parent_slug or parent_id is required", "method": method, "endpoint": endpoint}
+
+        body = _compact_params({"parent_id": resolved_parent_id})
+
+        client = shared.ctx.get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    def otask_task_list_get(
+        ws_slug: str | None = None,
+        page: int | None = None,
+        per_page: int | None = None,
+    ) -> dict[str, Any]:
+        """Get tasks via detailed POST list endpoint (advanced/raw payload).
+
+        Agent guidance:
+        - Prefer ``otask_tasks_compact_list`` for scenario-first workflows.
+        - Use this endpoint mainly for diagnostics/edge cases requiring full
+          backend response structure.
+        - Do not start with workspace-wide raw scans.
+        """
+
+        method = "POST"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/list/get"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        body = _compact_params({"page": page, "per_page": per_page})
+        client = shared.ctx.get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body or None)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    def otask_task_list_get_more(
+        ws_slug: str | None = None,
+        page: int | None = None,
+        per_page: int | None = None,
+    ) -> dict[str, Any]:
+        """Paginate further into the detailed raw task-list endpoint.
+
+        Advanced/debug helper for ``otask_task_list_get`` flows. For typical
+        agent work, prefer scoped ``otask_tasks_compact_list`` calls instead of
+        iterating broad raw pages.
+        """
+
+        method = "POST"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/list/get-more"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        body = _compact_params({"page": page, "per_page": per_page})
+        client = shared.ctx.get_client(config)
+        try:
+            data = client.request(method, endpoint, json=body or None)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    def otask_task_list_get_children(
+        ws_slug: str | None = None,
+        task_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Get child subtasks for the raw detailed list-view workflow.
+
+        Intended as a companion to ``otask_task_list_get`` when reconstructing
+        list-view trees. For normal retrieval, resolve candidates with
+        ``otask_tasks_compact_list`` and then use targeted ``otask_task_get``.
+        """
+
+        method = "GET"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        if _is_missing(task_slug):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint_template,
+                error="task_slug must not be empty",
+                field="task_slug",
+            )
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+        assert task_slug is not None
+
+        client = shared.ctx.get_client(config)
+        try:
+            subtasks, _task_obj = fetch_task_subtasks(client, resolved_ws, task_slug)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+
+        payload = {"count": len(subtasks), "items": subtasks}
+        result = _normalize_success(method=method, endpoint=endpoint, data=payload)
+        result["source"] = "task_get.subtasks"
+        return result
+
+    return collect_task_tool_exports(locals())
