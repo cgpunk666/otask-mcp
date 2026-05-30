@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- README: раздел «Покрытие oTask API» (~85%), onboarding через `git clone` (не zip Releases)
+- Ссылки на `docs/error-middleware.md`, `docs/mcp-roles-and-guardrails.md`, `docs/LICENSES.md`, `docs/ci-audit.md`, `docs/anti-patterns-helpers.md`
+
+### Changed
+
+- Позиционирование: единый термин **oTask API MCP** (обёртка над REST API, не параллельный backend)
+- README: единое число tools — **189** из `tool_inventory` (full profile)
+- Auth: документированы `OTASK_USER`/`OTASK_PASSWORD` **или** `OTASK_API_TOKEN`; `OTASK_DEFAULT_WS_SLUG` — UUID workspace
+- `pyproject.toml` description выровнен с README
+
 ## [1.4.0] - 2026-05-23
 
 ### Added

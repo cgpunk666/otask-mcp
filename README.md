@@ -1,6 +1,6 @@
-# oTask MCP
+# oTask API MCP
 
-`otask-mcp` — MCP stdio-сервер для oTask API.
+**oTask API MCP** (`otask-mcp`) — MCP stdio-обёртка над [oTask REST API](https://api.otask.ru). Это не отдельный backend, а typed tool-слой для существующего API.
 
 Он подключается к Cursor, Claude Desktop/Code, Codex CLI и другим MCP-клиентам и даёт инструменты для:
 - задач и подзадач
@@ -14,8 +14,8 @@
 
 - Версия: **1.4.0**
 - Python: **3.11+**
-- Инструментов: **189** (full profile; meta — 6 discovery tools, incl. `otask_call_batch`)
-- Тестов: **572**
+- Инструментов: **189** — единый источник: [`tool_inventory.py`](src/otask_mcp/tool_inventory.py) / [`docs/tool-inventory.md`](docs/tool-inventory.md) (full profile; meta — 6 discovery tools, incl. `otask_call_batch`)
+- Покрытие oTask API: **~85%** — основные домены wrapped; см. [Покрытие oTask API](#покрытие-otask-api)
 - Default профиль инструментов: **`meta`** (минимум tool-noise)
 - Ключевые фичи: batch-вызовы, response compaction (auto-strip метаданных), schema cache, search auto-expand (124-term RU→EN словарь / domain синонимы), bulk workspace cleanup
 - Режимы работы (профили):
@@ -49,6 +49,8 @@
 
 ## Быстрый старт
 
+> **Клонируйте репозиторий — не zip с GitHub Releases.** В архиве релиза нет `.git` и истории коммитов; на Windows zip может открываться как обычная папка без явной ошибки.
+
 ```bash
 git clone https://github.com/pafozz/otask-mcp.git
 cd otask-mcp
@@ -59,17 +61,23 @@ python -m pip install -e .
 cp .env.example .env
 ```
 
-Минимальный `.env`:
+Минимальный `.env` (логин/пароль):
 
 ```bash
 OTASK_USER=...
 OTASK_PASSWORD=...
 ```
 
+Альтернатива — готовый bearer-токен (без логина/пароля в MCP-процессе):
+
+```bash
+OTASK_API_TOKEN=...
+```
+
 Рекомендуемый `.env`:
 
 ```bash
-OTASK_DEFAULT_WS_SLUG=your-workspace-uuid-slug
+OTASK_DEFAULT_WS_SLUG=866076a5-0711-4045-8b42-00d5b1e6f70c   # UUID workspace, не имя
 OTASK_TOOL_PROFILE=core
 OTASK_SHORT_DESCRIPTIONS=1
 ```
@@ -86,10 +94,13 @@ python -m otask_mcp
 
 ## Базовые настройки
 
+- `OTASK_USER` / `OTASK_PASSWORD` — login/password auth (или вместо них `OTASK_API_TOKEN`)
+- `OTASK_API_TOKEN` — bearer-токен oTask; если задан, login/password не нужны
+- `OTASK_DEFAULT_WS_SLUG` — UUID workspace по умолчанию для tools без явного `ws_slug` (имя workspace → 404)
 - `OTASK_BASE_URL` (default: `https://api.otask.ru`)
 - `OTASK_TIMEOUT` (default: `30`)
 - `OTASK_MAX_RETRIES` (default: `3`)
-- `OTASK_ENABLE_RAW_REQUEST` (default: `0`)
+- `OTASK_ENABLE_RAW_REQUEST` (default: `0`) — см. раздел **`otask_raw_request`** ниже и [docs/cookbook.md](docs/cookbook.md)
 - `OTASK_TOOL_PROFILE` (default: `meta`)
 
 Если нужен полный список переменных и профилей — см. [docs/quickstart.md](docs/quickstart.md).
@@ -164,9 +175,9 @@ pip install -e .
 
 ### Гарантии качества
 
-- **650+ тестов** — unit-тесты, интеграционные тесты API, property-based и сценарные тесты
-- **CI** — `ruff` (линтер + форматтер) и `mypy` (строгая типизация) на каждом PR
-- **Contract smoke tests** — проверка сигнатур 183+ инструментов на соответствие заявленной JSON-схеме
+- **650+ тестов** — unit, integration, property-based и сценарные тесты
+- **CI** — `ruff`, `mypy`, `pytest` на PR (см. [docs/ci-audit.md](docs/ci-audit.md))
+- **Contract smoke tests** — проверка сигнатур **189** инструментов на соответствие JSON-схеме
 - **MCP protocol conformance** — валидация `tools/list`, `tools/call`, `prompts/list`, `resources/list` согласно спецификации MCP
 - **Schema cache** — JSON-схемы инструментов кешируются на время жизни сервера для предсказуемой производительности
 
@@ -183,7 +194,7 @@ pip install -e .
 
 **Rollback:** `git checkout v<prev> && pip install -e .` — environment variables are stable across PATCH/MINOR releases.
 
-**Quality:** All 183 tools have contract smoke tests. CI enforces ruff + mypy on every PR. If a tool's behavior deviates from its schema, it's a bug — check CHANGELOG.md for known issues and workarounds.
+**Quality:** All **189** tools (full profile) have contract smoke tests. CI enforces ruff + mypy + pytest on every PR. If a tool's behavior deviates from its schema, it's a bug — check CHANGELOG.md for known issues and workarounds.
 
 ---
 
@@ -194,6 +205,11 @@ pip install -e .
 - Troubleshooting: [docs/troubleshooting.md](docs/troubleshooting.md)
 - Cookbook: [docs/cookbook.md](docs/cookbook.md)
 - Полный каталог инструментов: [docs/tool-inventory.md](docs/tool-inventory.md)
+- Error middleware и коды ошибок: [docs/error-middleware.md](docs/error-middleware.md)
+- MCP roles, guardrails, опасные tools: [docs/mcp-roles-and-guardrails.md](docs/mcp-roles-and-guardrails.md)
+- Лицензии зависимостей: [docs/LICENSES.md](docs/LICENSES.md)
+- CI audit (workflows, gaps): [docs/ci-audit.md](docs/ci-audit.md)
+- Anti-pattern audit (`helpers=globals()`): [docs/anti-patterns-helpers.md](docs/anti-patterns-helpers.md)
 
 ---
 
@@ -218,9 +234,26 @@ Discovery-инструмент для поиска по полному ката�
 
 ---
 
+## Покрытие oTask API
+
+Оценка покрытия upstream REST API: **~85%** по основным доменам (tasks, projects, CRM, finance, storage, members, workspace, comments, tags, articles, reporting).
+
+**Что работает хорошо:** scenario-first discovery (`otask_help`, `otask_tool_search`), batch reads (`otask_call_batch`), compact-ответы, RU→EN search, workspace/member resolve, typed CRUD по перечисленным доменам.
+
+**Известные пробелы (~15%):**
+
+- Нет typed tool для части редких/legacy ручек — fallback `otask_raw_request` (только с `OTASK_ENABLE_RAW_REQUEST=1`)
+- Task watchers — upstream API не предоставляет управление наблюдателями
+- Backend-ограничения и баги — см. [Known limitations](#known-limitations) и [docs/troubleshooting.md](docs/troubleshooting.md)
+- Gaps по отдельным tools — см. issues и coverage reports в репозитории
+
+Число tools (**189**) — из [`tool_inventory`](src/otask_mcp/tool_inventory.py); не смешивать с устаревшими 155/174/183 в старых заметках.
+
+---
+
 ## For integrators
 
-**Workspace slug обязателен:** передавай `ws_slug` (UUID) в каждый workspace-scoped вызов или задай `OTASK_DEFAULT_WS_SLUG`. Имя workspace как строка даст 404.
+**Workspace slug обязателен:** `ws_slug` — **UUID** (например `866076a5-0711-4045-8b42-00d5b1e6f70c`), не человекочитаемое имя workspace. Передавай в каждый workspace-scoped вызов или задай `OTASK_DEFAULT_WS_SLUG`. Имя как строка → 404 от API или локальная ошибка `invalid_ws_slug` (см. [docs/error-middleware.md](docs/error-middleware.md)).
 
 Scenario-first routing:
 
