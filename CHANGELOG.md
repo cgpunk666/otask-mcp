@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-05-31
+
+Destructive confirmation for `otask_call` / `otask_call_batch` — meta-safe deletes with entity preview. **WP5 async httpx is not included.**
+
+### Added
+
+- **`confirm_destructive` flag** on `otask_call` and `otask_call_batch`: destructive tools, `action=delete`, and `destructiveHint=True` return `confirmation_required` until explicitly confirmed
+- **`_destructive_preview.py`**: read-only entity preview (delete→get, consolidated delete→get/list/browse) with `entities`, `impact`, and `retry` payload
+- **Meta-safe deletes**: hidden destructive tools callable via `_FULL_TOOL_REGISTRY` after confirmation (works in **meta** profile)
+- **Tests**: `tests/test_otask_call_destructive_confirm.py` — preview, confirm gate, batch, raw_request block (**684** tests total, excluding meta integration)
+- **Docs**: `docs/mcp-roles-and-guardrails.md` — two-step delete workflow for `otask_call` / batch
+
+### Changed
+
+- Версия: 1.5.0 → **1.5.1** (`pyproject.toml`, `__init__.py`)
+- README: meta deletes via two-step confirm; link to guardrails doc
+
+### Notes
+
+- **`otask_raw_request`**: permanently blocked — no `confirm_destructive` override
+- **Not in 1.5.1**: WP5 async `httpx` / event-loop migration
+
 ## [1.5.0] - 2026-05-30
 
 EXEC-0530 architecture and quality release (PR #77). **WP5 async httpx is not included** — deferred to a future release.

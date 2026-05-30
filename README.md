@@ -12,10 +12,10 @@
 
 ## Коротко о важном
 
-- Версия: **1.5.0**
+- Версия: **1.5.1**
 - Python: **3.11+**
 - Инструментов: **189** (full profile; meta — 6 discovery tools, incl. `otask_call_batch`)
-- Тестов: **679**
+- Тестов: **684**
 - Default профиль инструментов: **`meta`** (минимум tool-noise)
 - Ключевые фичи: batch-вызовы, response compaction (auto-strip метаданных), schema cache, search auto-expand (124-term RU→EN словарь / domain синонимы), bulk workspace cleanup
 - Режимы работы (профили):
@@ -24,6 +24,12 @@
   - `consolidated` — компактный универсальный набор для mixed-use.
   - `full` — полный каталог инструментов для edge-cases и глубокого админства.
   - scoped-профили — узкие доменные срезы (tasks/crm/projects/finance и т.д.).
+
+### Новое в v1.5.1
+
+- **Destructive confirm для `otask_call`:** двухшаговое удаление в **meta** — сначала preview (`entities`, `impact`, `retry`), затем `confirm_destructive=True`; см. [MCP roles & guardrails](docs/mcp-roles-and-guardrails.md#otask_call--otask_call_batch-destructive-confirmation-meta-safe-deletes)
+- **`_destructive_preview.py`:** read-only preview перед delete; `otask_raw_request` по-прежнему заблокирован
+- **Тесты:** `test_otask_call_destructive_confirm.py` — gate, batch, consolidated preview (**684** tests total)
 
 ### Новое в v1.5.0
 
@@ -66,7 +72,7 @@ git clone https://github.com/pafozz/otask-mcp.git
 cd otask-mcp
 ```
 
-Для воспроизводимой установки пиньте тег: `git checkout v1.5.0` (или актуальный из [CHANGELOG.md](CHANGELOG.md)).
+Для воспроизводимой установки пиньте тег: `git checkout v1.5.1` (или актуальный из [CHANGELOG.md](CHANGELOG.md)).
 
 > Старые release zip на GitHub лучше не раздавать клиентам — только clone или pin по тегу.
 
