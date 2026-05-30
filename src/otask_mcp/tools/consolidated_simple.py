@@ -411,7 +411,7 @@ def register_consolidated_simple_tools(
                 file_bytes=file_bytes,
             )
             client = ctx.get_client(config)
-            last_error: Exception | None = None
+            last_error: OtaskAPIError | None = None
             for files in file_variants:
                 try:
                     data = client.request(method, endpoint, files=files)
