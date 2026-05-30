@@ -198,7 +198,7 @@ def test_tasks_for_member_resolves_string_performer_and_returns_compact_items(mo
     monkeypatch.setattr(server, "OtaskClient", SequenceClient)
     monkeypatch.setattr(server, "_DEFAULT_CLIENT_FACTORY", client_factory)
     monkeypatch.setattr(server, "_client_factory", client_factory)
-    monkeypatch.setenv("OTASK_DEFAULT_WS_SLUG", "main")
+    monkeypatch.setenv("OTASK_DEFAULT_WS_SLUG", "00000000-0000-0000-0000-000000000001")
 
     tasks_for_member = getattr(server, "otask_tasks_for_member")
     result = tasks_for_member(performer="alice@example.com", open_only=True, max_items=5)
@@ -280,7 +280,7 @@ def test_tasks_compact_list_auto_paginates_with_max_pages(monkeypatch: pytest.Mo
             return None
 
     monkeypatch.setattr(server, "OtaskClient", PagingClient)
-    monkeypatch.setenv("OTASK_DEFAULT_WS_SLUG", "main")
+    monkeypatch.setenv("OTASK_DEFAULT_WS_SLUG", "00000000-0000-0000-0000-000000000001")
 
     result = server.otask_tasks_compact_list(page=1, per_page=2, max_pages=3)
 

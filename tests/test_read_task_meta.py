@@ -77,9 +77,9 @@ def test_task_intervals_uses_expected_endpoint(fake_setup: dict[str, Any]) -> No
 
 
 def test_task_intervals_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_intervals(task_slug="abc-1", ws_slug="team-x")
+    result = server.otask_task_intervals(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000018")
 
-    assert result["endpoint"] == "/api/v1/ws/team-x/tasks/abc-1/intervals/get"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000018/tasks/abc-1/intervals/get"
 
 
 # ---------------------------------------------------------------------------
@@ -270,9 +270,9 @@ def test_kanban_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
 
 
 def test_kanban_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_kanban_list(ws_slug="team-x")
+    result = server.otask_kanban_list(ws_slug="00000000-0000-0000-0000-000000000018")
 
-    assert result["endpoint"] == "/api/v1/ws/team-x/kanbans"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000018/kanbans"
 
 
 # ---------------------------------------------------------------------------

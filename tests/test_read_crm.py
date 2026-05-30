@@ -11,10 +11,10 @@ from otask_mcp.config import OtaskConfig
 from tests.conftest_tools import last_request
 
 def test_crm_funnels_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_funnels_list(ws_slug="sales")
+    result = server.otask_crm_funnels_list(ws_slug="00000000-0000-0000-0000-000000000012")
 
-    assert result["endpoint"] == "/api/v1/ws/sales/crm/funnels"
-    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/sales/crm/funnels", "params": None}
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000012/crm/funnels"
+    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/00000000-0000-0000-0000-000000000012/crm/funnels", "params": None}
 
 
 def test_crm_funnel_statuses_list_posts_compact_body(fake_setup: dict[str, Any]) -> None:
@@ -390,11 +390,11 @@ def test_api_error_is_returned_with_endpoint_metadata(fake_setup: dict[str, Any]
 
 
 def test_crm_deal_get_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_deal_get("deal-42", ws_slug="sales")
+    result = server.otask_crm_deal_get("deal-42", ws_slug="00000000-0000-0000-0000-000000000012")
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/sales/crm/deals/deal-42"
-    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/sales/crm/deals/deal-42", "params": None}
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000012/crm/deals/deal-42"
+    assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/00000000-0000-0000-0000-000000000012/crm/deals/deal-42", "params": None}
 
 
 def test_crm_deal_get_defaults_workspace(fake_setup: dict[str, Any]) -> None:

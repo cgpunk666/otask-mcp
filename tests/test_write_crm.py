@@ -78,9 +78,9 @@ def test_crm_contact_update_patches_body_omitting_none(fake_setup: dict[str, Any
 
 
 def test_crm_contact_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_contact_update("contact-1", ws_slug="sales", name="New Name")
+    result = server.otask_crm_contact_update("contact-1", ws_slug="00000000-0000-0000-0000-000000000012", name="New Name")
 
-    assert result["endpoint"] == "/api/v1/ws/sales/crm/contacts/contact-1"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000012/crm/contacts/contact-1"
 
 
 def test_crm_contact_update_rejects_empty_body(fake_setup: dict[str, Any]) -> None:
@@ -238,9 +238,9 @@ def test_crm_deal_update_patches_body_omitting_none(fake_setup: dict[str, Any]) 
 
 
 def test_crm_deal_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_deal_update("deal-1", ws_slug="sales", status_id=5)
+    result = server.otask_crm_deal_update("deal-1", ws_slug="00000000-0000-0000-0000-000000000012", status_id=5)
 
-    assert result["endpoint"] == "/api/v1/ws/sales/crm/deals/deal-1"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000012/crm/deals/deal-1"
 
 
 def test_crm_deal_update_rejects_empty_body(fake_setup: dict[str, Any]) -> None:
@@ -336,9 +336,9 @@ def test_crm_funnel_create_posts_name(fake_setup: dict[str, Any]) -> None:
 
 
 def test_crm_funnel_create_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_funnel_create(name="Funnel", ws_slug="sales-ws")
+    result = server.otask_crm_funnel_create(name="Funnel", ws_slug="00000000-0000-0000-0000-000000000016")
 
-    assert result["endpoint"] == "/api/v1/ws/sales-ws/crm/funnels"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000016/crm/funnels"
 
 
 @pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])

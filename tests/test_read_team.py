@@ -141,9 +141,9 @@ def test_workspace_statistics_uses_expected_endpoint(fake_setup: dict[str, Any])
 
 
 def test_workspace_statistics_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_workspace_statistics(ws_slug="analytics")
+    result = server.otask_workspace_statistics(ws_slug="00000000-0000-0000-0000-000000000017")
 
-    assert result["endpoint"] == "/api/v1/ws/analytics/statistics"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000017/statistics"
 
 
 def test_team_read_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
