@@ -7,16 +7,29 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
+from otask_mcp.tools._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 from otask_mcp.tools._storage_helpers import (
     build_storage_create_folder_body,
     build_storage_upload_file_variants,
     normalize_optional_storage_slug,
 )
-from otask_mcp.tools._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
+
+from ..client import OtaskAPIError
+from ..context import ToolContext
+from ..server_core import (
+    _compact_params,
+    _do_request,
+    _is_missing,
+    _missing_ws_error,
+    _normalize_error,
+    _normalize_success,
+    _resolve_ws_slug,
+    _validation_error,
+)
 
 
 def register_consolidated_simple_tools(
-    mcp_server: FastMCP, *, helpers: dict[str, Any]
+    mcp_server: FastMCP, *, ctx: ToolContext
 ) -> dict[str, Any]:
     """Register three consolidated action-dispatched tools.
 
@@ -28,37 +41,6 @@ def register_consolidated_simple_tools(
         return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
 
     # -- helper proxies ---------------------------------------------------
-    OtaskAPIError = helpers["OtaskAPIError"]
-
-    def _compact_params(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_compact_params"](*args, **kwargs)
-
-    def _config_factory(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_config_factory"](*args, **kwargs)
-
-    def _do_request(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_do_request"](*args, **kwargs)
-
-    def _get_client(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_get_client"](*args, **kwargs)
-
-    def _resolve_ws_slug(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_resolve_ws_slug"](*args, **kwargs)
-
-    def _normalize_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_normalize_error"](*args, **kwargs)
-
-    def _normalize_success(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_normalize_success"](*args, **kwargs)
-
-    def _missing_ws_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_missing_ws_error"](*args, **kwargs)
-
-    def _validation_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_validation_error"](*args, **kwargs)
-
-    def _is_missing(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_is_missing"](*args, **kwargs)
 
     # =========================================================================
     # Tool 1: otask_article  (replaces 5 individual tools)
@@ -76,28 +58,28 @@ def register_consolidated_simple_tools(
         per_page: int | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Consolidated KB article tool.
+        f"""Consolidated KB article tool.
 
         Actions: list, get, create, update, delete.
 
-        - list: optional pagination via ``limit``/``page`` ({pagination_doc})
+        - list: optional pagination via ``limit``/``page`` ({LIST_PAGINATION_DOC})
         - get: requires article_slug
         - create: requires name (content optional, auto update-step)
         - update: requires article_slug, at least one of name/content
         - delete: requires article_slug (archive-then-delete flow)
-        """.format(pagination_doc=LIST_PAGINATION_DOC)
+        """
 
         if action == "list":
             page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
             method = "GET"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/articles"
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             endpoint = endpoint_template.format(ws_slug=resolved_ws)
             params = _compact_params({"page": page, "per_page": per_page}) or None
-            client = _get_client(config)
+            client = ctx.get_client(config)
             data, err = _do_request(client, config, method, endpoint, params=params)
             if err is not None:
                 return err
@@ -114,7 +96,7 @@ def register_consolidated_simple_tools(
                     missing_fields=["article_slug"],
                 )
             method = "GET"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/articles/{article_slug}"
             if not resolved_ws:
@@ -122,7 +104,7 @@ def register_consolidated_simple_tools(
             endpoint = endpoint_template.format(
                 ws_slug=resolved_ws, article_slug=article_slug
             )
-            client = _get_client(config)
+            client = ctx.get_client(config)
             data, err = _do_request(client, config, method, endpoint)
             if err is not None:
                 return err
@@ -132,7 +114,7 @@ def register_consolidated_simple_tools(
 
         elif action == "create":
             method = "POST"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/articles"
             if not resolved_ws:
@@ -154,7 +136,7 @@ def register_consolidated_simple_tools(
                 }
             )
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -162,6 +144,7 @@ def register_consolidated_simple_tools(
 
             # The oTask API silently ignores ``content`` on the create endpoint.
             # If content was provided, push it via the update endpoint.
+            content_update_warning: str | None = None
             if content is not None and content.strip():
                 created_slug: str | None = None
                 if isinstance(data, dict):
@@ -178,11 +161,16 @@ def register_consolidated_simple_tools(
                         data = client.request(
                             "POST", update_endpoint, json={"content": content}
                         )
-                    except OtaskAPIError:
-                        pass
+                    except OtaskAPIError as exc:
+                        content_update_warning = (
+                            "Article created but content update failed: "
+                            f"{exc.message or exc.status_code}"
+                        )
 
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
             result.setdefault("_meta", {})["action"] = "create"
+            if content_update_warning:
+                result["_meta"]["content_update_warning"] = content_update_warning
             return result
 
         elif action == "update":
@@ -194,7 +182,7 @@ def register_consolidated_simple_tools(
                     missing_fields=["article_slug"],
                 )
             method = "POST"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/articles/{article_slug}/update"
             if not resolved_ws:
@@ -215,7 +203,7 @@ def register_consolidated_simple_tools(
                     error="Article update body must not be empty",
                 )
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -233,7 +221,7 @@ def register_consolidated_simple_tools(
                     missing_fields=["article_slug"],
                 )
             method = "DELETE"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/articles/{article_slug}"
             if not resolved_ws:
@@ -242,7 +230,7 @@ def register_consolidated_simple_tools(
                 ws_slug=resolved_ws, article_slug=article_slug
             )
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
 
             # Step 1: Archive the article via the update endpoint.
             archive_endpoint = (
@@ -307,7 +295,7 @@ def register_consolidated_simple_tools(
 
         if action == "browse":
             method = "GET"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             normalized_folder_slug = normalize_optional_storage_slug(folder_slug)
             if normalized_folder_slug:
@@ -327,7 +315,7 @@ def register_consolidated_simple_tools(
                     )
                 endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint)
                 result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -355,7 +343,7 @@ def register_consolidated_simple_tools(
 
         elif action == "create_folder":
             method = "POST"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/storages/media/create-folder"
             if not resolved_ws:
@@ -373,7 +361,7 @@ def register_consolidated_simple_tools(
             assert name is not None
             body = build_storage_create_folder_body(name=name, parent_slug=parent_slug)
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -384,7 +372,7 @@ def register_consolidated_simple_tools(
 
         elif action == "upload":
             method = "POST"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             normalized_folder_slug = normalize_optional_storage_slug(folder_slug)
             if normalized_folder_slug:
@@ -428,8 +416,8 @@ def register_consolidated_simple_tools(
                 filename=filename,
                 file_bytes=file_bytes,
             )
-            client = _get_client(config)
-            last_error: Exception | None = None
+            client = ctx.get_client(config)
+            last_error: OtaskAPIError | None = None
             for files in file_variants:
                 try:
                     data = client.request(method, endpoint, files=files)
@@ -446,7 +434,7 @@ def register_consolidated_simple_tools(
 
         elif action == "download":
             method = "GET"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/storages/media/{media_slug}/download"
             if not resolved_ws:
@@ -464,7 +452,7 @@ def register_consolidated_simple_tools(
                 ws_slug=resolved_ws, media_slug=media_slug
             )
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             data, err = _do_request(client, config, method, endpoint)
             if err is not None:
                 return err
@@ -474,7 +462,7 @@ def register_consolidated_simple_tools(
 
         elif action == "rename":
             method = "POST"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/storages/media/{media_slug}/editname"
             if not resolved_ws:
@@ -502,7 +490,7 @@ def register_consolidated_simple_tools(
             )
             body = {"name": new_name}
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -513,7 +501,7 @@ def register_consolidated_simple_tools(
 
         elif action == "delete":
             method = "DELETE"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/storages/media/destroy"
             if not resolved_ws:
@@ -527,7 +515,7 @@ def register_consolidated_simple_tools(
                     error="media_ids must not be empty",
                 )
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json={"ids": media_ids})
             except OtaskAPIError as exc:
@@ -570,7 +558,7 @@ def register_consolidated_simple_tools(
 
         if action == "create":
             method = "POST"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/tags/create"
             if not resolved_ws:
@@ -607,7 +595,7 @@ def register_consolidated_simple_tools(
             body = _compact_params(
                 {"name": name, "color": color, "model_type": resolved_model}
             )
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -625,7 +613,7 @@ def register_consolidated_simple_tools(
                     missing_fields=["tag_id"],
                 )
             method = "PUT"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/tags/{tag_id}/update"
             if not resolved_ws:
@@ -642,7 +630,7 @@ def register_consolidated_simple_tools(
                     error="Tag update body must not be empty",
                 )
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -660,7 +648,7 @@ def register_consolidated_simple_tools(
                     missing_fields=["tag_id"],
                 )
             method = "DELETE"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/tags/{tag_id}/destroy"
             if not resolved_ws:
@@ -669,7 +657,7 @@ def register_consolidated_simple_tools(
                 ws_slug=resolved_ws, tag_id=tag_id
             )
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             data, err = _do_request(client, config, method, endpoint)
             if err is not None:
                 return err
@@ -691,7 +679,7 @@ def register_consolidated_simple_tools(
                     missing_fields=missing_fields,
                 )
             method = "POST"
-            config = _config_factory()
+            config = ctx.config_factory()
             resolved_ws = _resolve_ws_slug(config, ws_slug)
             endpoint_template = "/api/v1/ws/{ws_slug}/tags/{tag_id}/change-position"
             if not resolved_ws:
@@ -701,7 +689,7 @@ def register_consolidated_simple_tools(
             )
 
             body = {"position": position}
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:

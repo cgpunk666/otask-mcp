@@ -23,7 +23,7 @@ class FakeClient:
         self.response = response if response is not None else {"data": {"id": 1, "slug": "item-1"}}
         self.requests: list[dict[str, Any]] = []
 
-    def __enter__(self) -> "FakeClient":
+    def __enter__(self) -> FakeClient:
         return self
 
     def __exit__(self, *exc_info: object) -> None:
@@ -65,7 +65,7 @@ def fake_setup(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
             user="user",
             password="pw",
             base_url="https://api.test",
-            default_ws_slug="main",
+            default_ws_slug="00000000-0000-0000-0000-000000000001",
         ),
         "response": {"data": {"id": 31609, "name": "Acme"}},
     }
@@ -87,19 +87,19 @@ def test_crm_company_get_accepts_company_id(fake_setup: dict[str, Any]) -> None:
     result = server.otask_crm_company_get(company_id=31609)
 
     assert result["ok"] is True
-    assert fake_setup["clients"][-1].requests[0]["path"] == "/api/v1/ws/main/crm/companies/31609"
+    assert fake_setup["clients"][-1].requests[0]["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/companies/31609"
 
 
 def test_crm_contact_get_accepts_contact_id(fake_setup: dict[str, Any]) -> None:
     result = server.otask_crm_contact_get(contact_id=58789)
 
     assert result["ok"] is True
-    assert fake_setup["clients"][-1].requests[0]["path"] == "/api/v1/ws/main/crm/contacts/58789"
+    assert fake_setup["clients"][-1].requests[0]["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/contacts/58789"
 
 
 def test_lookup_payment_slug_by_id() -> None:
     client = PaymentListClient()
-    slug = lookup_payment_slug_by_id(client, "main", 209433)
+    slug = lookup_payment_slug_by_id(client, "00000000-0000-0000-0000-000000000001", 209433)
     assert slug == "082cf925-eda3-4a5d-a062-59d035c5f18b"
 
 

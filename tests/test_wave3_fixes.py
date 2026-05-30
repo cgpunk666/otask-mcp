@@ -24,7 +24,7 @@ class FakeClient:
         self.response = response if response is not None else {"data": {"id": 1, "slug": "item-1"}}
         self.requests: list[dict[str, Any]] = []
 
-    def __enter__(self) -> "FakeClient":
+    def __enter__(self) -> FakeClient:
         return self
 
     def __exit__(self, *exc_info: object) -> None:
@@ -45,7 +45,7 @@ def fake_setup(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
             user="user",
             password="pw",
             base_url="https://api.test",
-            default_ws_slug="main",
+            default_ws_slug="00000000-0000-0000-0000-000000000001",
         ),
         "response": {"data": {"id": 42, "slug": "item-42"}},
     }
@@ -83,7 +83,7 @@ def test_crm_company_update_uses_company_id(fake_setup: dict[str, Any]) -> None:
     result = server.otask_crm_company_update(company_id=31570, website="romashka.ru")
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/crm/companies/31570"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/companies/31570"
     assert fake_setup["clients"][-1].requests[-1]["json"] == {"url": "romashka.ru"}
 
 
@@ -91,14 +91,14 @@ def test_crm_deal_get_accepts_deal_id(fake_setup: dict[str, Any]) -> None:
     result = server.otask_crm_deal_get(deal_id=65243)
 
     assert result["ok"] is True
-    assert fake_setup["clients"][-1].requests[0]["path"] == "/api/v1/ws/main/crm/deals/65243"
+    assert fake_setup["clients"][-1].requests[0]["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/deals/65243"
 
 
 def test_crm_deal_update_accepts_deal_id(fake_setup: dict[str, Any]) -> None:
     result = server.otask_crm_deal_update(deal_id=65243, name="Updated")
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/crm/deals/65243"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/deals/65243"
 
 
 def test_article_update_accepts_parent_fields(fake_setup: dict[str, Any]) -> None:
@@ -123,7 +123,7 @@ def test_storage_create_folder_resolves_root_parent(fake_setup: dict[str, Any]) 
 
     assert result["ok"] is True
     all_requests = [req for client in fake_setup["clients"] for req in client.requests]
-    browse_req = next(req for req in all_requests if req["path"] == "/api/v1/ws/main/storages")
+    browse_req = next(req for req in all_requests if req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages")
     create_req = next(req for req in all_requests if req["path"].endswith("/create-folder"))
     assert browse_req["method"] == "GET"
     assert create_req["json"] == {
@@ -151,7 +151,7 @@ def test_workspace_cleanup_dry_run(monkeypatch: pytest.MonkeyPatch, fake_setup: 
     }
 
     result = server.otask_workspace_cleanup(
-        ws_slug="main",
+        ws_slug="00000000-0000-0000-0000-000000000001",
         prefix="TEST-",
         entity_types=["tasks"],
         confirm=False,

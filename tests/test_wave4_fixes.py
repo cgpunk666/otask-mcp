@@ -41,7 +41,7 @@ def fake_setup(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
             user="user",
             password="pw",
             base_url="https://api.test",
-            default_ws_slug="main",
+            default_ws_slug="00000000-0000-0000-0000-000000000001",
         ),
         "responses": [{"days": []}],
         "error": None,
@@ -76,7 +76,7 @@ def test_task_calendar_falls_back_to_month_calendar(monkeypatch: pytest.MonkeyPa
     calendar_error = OtaskAPIError(
         status_code=404,
         method="GET",
-        path="/api/v1/ws/main/tasks/calendar",
+        path="/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/calendar",
         message="not found",
     )
     month_response = {"days": [{"date": "2026-05-01"}]}
@@ -91,7 +91,7 @@ def test_task_calendar_falls_back_to_month_calendar(monkeypatch: pytest.MonkeyPa
             return {}
 
     clients: list[CalendarClient] = []
-    cfg = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="main")
+    cfg = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
     monkeypatch.setattr(server, "_config_factory", lambda: cfg)
     monkeypatch.setattr(
         server,
@@ -102,12 +102,12 @@ def test_task_calendar_falls_back_to_month_calendar(monkeypatch: pytest.MonkeyPa
     result = server.otask_task_calendar(date_from="2026-05-19", date_to="2026-05-25")
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/main/tasks/month-calendar"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/month-calendar"
     assert result["_meta"]["fallback"] == "month_calendar"
     assert result["_meta"]["month"] == "2026-05"
     requests = clients[-1].requests
-    assert requests[0]["path"] == "/api/v1/ws/main/tasks/calendar"
-    assert requests[1]["path"] == "/api/v1/ws/main/tasks/month-calendar"
+    assert requests[0]["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/calendar"
+    assert requests[1]["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/month-calendar"
     assert requests[1]["params"] == {"month": "2026-05"}
 
 
@@ -156,7 +156,7 @@ def test_task_patch_status_done_uses_project_board_when_workspace_board_empty(
             return responses["task"]
 
     clients: list[RoutingClient] = []
-    cfg = OtaskConfig(user="u", password="p", base_url="https://api.test", default_ws_slug="main")
+    cfg = OtaskConfig(user="u", password="p", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
     monkeypatch.setattr(server, "_config_factory", lambda: cfg)
     monkeypatch.setattr(
         server,
@@ -205,7 +205,7 @@ def test_task_patch_status_done_prefers_completed_column_type(
             return responses["task"]
 
     clients: list[RoutingClient] = []
-    cfg = OtaskConfig(user="u", password="p", base_url="https://api.test", default_ws_slug="main")
+    cfg = OtaskConfig(user="u", password="p", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
     monkeypatch.setattr(server, "_config_factory", lambda: cfg)
     monkeypatch.setattr(
         server,
@@ -270,7 +270,7 @@ def test_task_patch_status_done_uses_calendar_status_fallback(
             return responses["task"]
 
     clients: list[RoutingClient] = []
-    cfg = OtaskConfig(user="u", password="p", base_url="https://api.test", default_ws_slug="main")
+    cfg = OtaskConfig(user="u", password="p", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
     monkeypatch.setattr(server, "_config_factory", lambda: cfg)
     monkeypatch.setattr(
         server,

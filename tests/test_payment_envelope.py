@@ -3,7 +3,6 @@
 from otask_mcp.tools._envelopes import extract_payment_items, unwrap_list
 from otask_mcp.tools._pagination import paginate_all
 
-
 NESTED_PAYMENTS_RESPONSE = {
     "success": True,
     "data": {

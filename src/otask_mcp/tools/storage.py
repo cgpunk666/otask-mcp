@@ -14,42 +14,26 @@ from otask_mcp.tools._storage_helpers import (
     normalize_optional_storage_slug,
 )
 
+from ..client import OtaskAPIError
+from ..context import ToolContext
+from ..server_core import (
+    _do_request,
+    _is_missing,
+    _missing_ws_error,
+    _normalize_error,
+    _normalize_success,
+    _resolve_ws_slug,
+    _validation_error,
+)
 
-def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
+
+def register_storage_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
     """Register storage tools on the provided FastMCP instance."""
 
     def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
         return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
 
 
-    OtaskAPIError = helpers["OtaskAPIError"]
-
-    def _config_factory(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_config_factory"](*args, **kwargs)
-
-    def _do_request(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_do_request"](*args, **kwargs)
-
-    def _get_client(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_get_client"](*args, **kwargs)
-
-    def _is_missing(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_is_missing"](*args, **kwargs)
-
-    def _missing_ws_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_missing_ws_error"](*args, **kwargs)
-
-    def _normalize_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_normalize_error"](*args, **kwargs)
-
-    def _normalize_success(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_normalize_success"](*args, **kwargs)
-
-    def _resolve_ws_slug(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_resolve_ws_slug"](*args, **kwargs)
-
-    def _validation_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_validation_error"](*args, **kwargs)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_storage_browse(
@@ -60,7 +44,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
 
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         normalized_folder_slug = normalize_optional_storage_slug(folder_slug)
         if normalized_folder_slug:
@@ -74,7 +58,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
             return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -102,7 +86,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/storages/media/create-folder"
         if not resolved_ws:
@@ -121,7 +105,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         resolved_parent_slug = normalize_optional_storage_slug(parent_slug)
         if resolved_parent_slug is None:
             browse_endpoint = f"/api/v1/ws/{resolved_ws}/storages"
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 browse_data = client.request("GET", browse_endpoint)
             except OtaskAPIError as exc:
@@ -148,7 +132,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
 
         body = build_storage_create_folder_body(name=name, parent_slug=resolved_parent_slug)
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -164,7 +148,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """Upload a file to storage from a local path."""
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         normalized_folder_slug = normalize_optional_storage_slug(folder_slug)
         if normalized_folder_slug:
@@ -203,8 +187,8 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             file_bytes = fobj.read()
 
         file_variants = build_storage_upload_file_variants(filename=filename, file_bytes=file_bytes)
-        client = _get_client(config)
-        last_error: Exception | None = None
+        client = ctx.get_client(config)
+        last_error: OtaskAPIError | None = None
         for files in file_variants:
             try:
                 data = client.request(method, endpoint, files=files)
@@ -226,7 +210,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """Download a file from storage (returns download URL or file data)."""
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/storages/media/{media_slug}/download"
         if not resolved_ws:
@@ -240,7 +224,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             )
         endpoint = endpoint_template.format(ws_slug=resolved_ws, media_slug=media_slug)
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -255,7 +239,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """Rename a file or folder in storage."""
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/storages/media/{media_slug}/editname"
         if not resolved_ws:
@@ -279,7 +263,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         endpoint = endpoint_template.format(ws_slug=resolved_ws, media_slug=media_slug)
         body = {"newName": new_name}
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -294,7 +278,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """Delete files/folders from storage (batch)."""
 
         method = "DELETE"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/storages/media/destroy"
         if not resolved_ws:
@@ -304,7 +288,7 @@ def register_storage_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         if not media_ids:
             return _validation_error(method=method, endpoint=endpoint, error="media_ids must not be empty")
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json={"lists": media_ids})
         except OtaskAPIError as exc:

@@ -22,7 +22,7 @@ class FakeClient:
         self.response = response if response is not None else {"data": {"id": 1, "slug": "task-1"}}
         self.requests: list[dict[str, Any]] = []
 
-    def __enter__(self) -> "FakeClient":
+    def __enter__(self) -> FakeClient:
         return self
 
     def __exit__(self, *exc_info: object) -> None:
@@ -43,7 +43,7 @@ def fake_setup(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
             user="user",
             password="pw",
             base_url="https://api.test",
-            default_ws_slug="main",
+            default_ws_slug="00000000-0000-0000-0000-000000000001",
         ),
         "response": {"data": {"id": 42, "slug": "task-42", "name": "Task"}},
     }
@@ -100,7 +100,7 @@ def test_task_tree_accepts_task_id(monkeypatch: pytest.MonkeyPatch) -> None:
             return root_response
 
     clients: list[RoutingClient] = []
-    cfg = OtaskConfig(user="u", password="p", base_url="https://api.test", default_ws_slug="main")
+    cfg = OtaskConfig(user="u", password="p", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
     monkeypatch.setattr(server, "_config_factory", lambda: cfg)
     monkeypatch.setattr(
         server,
@@ -111,8 +111,8 @@ def test_task_tree_accepts_task_id(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert result["ok"] is True
     paths = [req["path"] for req in clients[-1].requests]
-    assert "/api/v1/ws/main/tasks/resolved-slug" in paths
-    assert "/api/v1/ws/main/tasks/99" not in paths
+    assert "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/resolved-slug" in paths
+    assert "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/99" not in paths
 
 
 def test_task_patch_accepts_task_id(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -135,7 +135,7 @@ def test_task_patch_accepts_task_id(monkeypatch: pytest.MonkeyPatch) -> None:
             return task_response
 
     clients: list[RoutingClient] = []
-    cfg = OtaskConfig(user="u", password="p", base_url="https://api.test", default_ws_slug="main")
+    cfg = OtaskConfig(user="u", password="p", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
     monkeypatch.setattr(server, "_config_factory", lambda: cfg)
     monkeypatch.setattr(
         server,
@@ -146,9 +146,9 @@ def test_task_patch_accepts_task_id(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert result["ok"] is True
     paths = [req["path"] for req in clients[-1].requests]
-    assert "/api/v1/ws/main/tasks/task-5" in paths
-    assert "/api/v1/ws/main/tasks/5" not in paths
-    assert "/api/v1/ws/main/tasks/task-5/update" in paths
+    assert "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/task-5" in paths
+    assert "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/5" not in paths
+    assert "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/task-5/update" in paths
 
 
 def test_task_patch_status_done_resolves_board_column(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -182,7 +182,7 @@ def test_task_patch_status_done_resolves_board_column(monkeypatch: pytest.Monkey
             return responses["task"]
 
     clients: list[RoutingClient] = []
-    cfg = OtaskConfig(user="u", password="p", base_url="https://api.test", default_ws_slug="main")
+    cfg = OtaskConfig(user="u", password="p", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
     monkeypatch.setattr(server, "_config_factory", lambda: cfg)
     monkeypatch.setattr(
         server,

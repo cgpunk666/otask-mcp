@@ -10,6 +10,16 @@ from mcp.types import ToolAnnotations as _TA
 from otask_mcp.tools._envelopes import extract_project_items, unwrap_list
 from otask_mcp.tools._pagination import paginate_all
 
+from ..client import OtaskAPIError
+from ..context import ToolContext
+from ..server_core import (
+    _do_request,
+    _extract_ws_slug_from_endpoint,
+    _missing_ws_error,
+    _resolve_ws_slug,
+    _validation_error,
+)
+
 _DEFAULT_ENTITY_TYPES = (
     "tasks",
     "projects",
@@ -84,34 +94,11 @@ def _match_entities(items: list[dict[str, Any]], prefix: str) -> list[dict[str, 
     return matched
 
 
-def register_workspace_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
+def register_workspace_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
     """Register workspace maintenance tools on the provided FastMCP instance."""
 
     def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
         return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
-
-    OtaskAPIError = helpers["OtaskAPIError"]
-
-    def _config_factory(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_config_factory"](*args, **kwargs)
-
-    def _do_request(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_do_request"](*args, **kwargs)
-
-    def _extract_ws_slug_from_endpoint(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_extract_ws_slug_from_endpoint"](*args, **kwargs)
-
-    def _get_client(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_get_client"](*args, **kwargs)
-
-    def _missing_ws_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_missing_ws_error"](*args, **kwargs)
-
-    def _resolve_ws_slug(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_resolve_ws_slug"](*args, **kwargs)
-
-    def _validation_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_validation_error"](*args, **kwargs)
 
     def _collect_crm_deals_by_prefix(
         client: Any,
@@ -300,12 +287,12 @@ def register_workspace_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) ->
             if key not in normalized_types:
                 normalized_types.append(key)
 
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         if not resolved_ws:
             return _missing_ws_error(method="LOCAL", endpoint="otask_workspace_cleanup")
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         found: dict[str, list[dict[str, Any]]] = {key: [] for key in normalized_types}
         errors: list[str] = []
         deleted: dict[str, int] = {key: 0 for key in normalized_types}

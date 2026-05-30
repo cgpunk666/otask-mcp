@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 import random
 import time
+from typing import Any
 
 import httpx
 
@@ -91,9 +90,20 @@ def _response_body(response: httpx.Response) -> Any:
 class OtaskClient:
     """Small synchronous oTask API client.
 
-    The bearer token is cached in memory only. If a request receives 401, the
-    token is cleared, the client logs in again once, and the original request is
-    retried.
+    Authentication modes:
+
+    * **API token** — when ``OTASK_API_TOKEN`` is set, the client sends
+      ``Authorization: Bearer <token>`` and never calls ``/api/v1/auth/login``
+      unless a 401 retry falls back to login credentials (see below).
+    * **Login** — when only ``OTASK_USER`` / ``OTASK_PASSWORD`` are set, the
+      bearer token is obtained via login and cached in memory.
+
+    **401 handling:** on an authenticated request that returns HTTP 401, the
+    in-memory token is cleared and the original request is retried once. If
+    ``OTASK_USER`` and ``OTASK_PASSWORD`` are configured, the client attempts
+    a fresh login before retrying. If only ``OTASK_API_TOKEN`` is configured
+    (no login credentials), the client raises ``OtaskAPIError`` with a clear
+    message instead of retrying — the static token must be refreshed manually.
     """
 
     def __init__(
@@ -104,7 +114,7 @@ class OtaskClient:
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self.config = config or OtaskConfig.from_env()
-        self._token: str | None = None
+        self._token: str | None = self.config.api_token
         self._refresh_token: str | None = None
         self._owns_client = http_client is None
         self._client = http_client or httpx.Client(
@@ -125,7 +135,7 @@ class OtaskClient:
         if self._owns_client:
             self._client.close()
 
-    def __enter__(self) -> "OtaskClient":
+    def __enter__(self) -> OtaskClient:
         return self
 
     def __exit__(self, *exc_info: object) -> None:
@@ -139,7 +149,7 @@ class OtaskClient:
                 status_code=None,
                 method="POST",
                 path="/api/v1/auth/login",
-                message="OTASK_USER and OTASK_PASSWORD are required for authenticated requests",
+                message="OTASK_API_TOKEN or OTASK_USER and OTASK_PASSWORD are required for authenticated requests",
             )
 
         path = "/api/v1/auth/login"
@@ -230,7 +240,10 @@ class OtaskClient:
         headers: dict[str, str] = {}
         if auth:
             if not self._token:
-                self.login()
+                if self.config.api_token:
+                    self._token = self.config.api_token
+                else:
+                    self.login()
             headers["Authorization"] = f"Bearer {self._token}"
 
         try:
@@ -315,17 +328,28 @@ class OtaskClient:
 
         if auth and response.status_code == 401 and not retried:
             self._token = None
-            self.login()
-            return self._request(
-                method_upper,
-                path,
-                params=params,
-                json=json,
-                data=data,
-                files=files,
-                auth=auth,
-                retried=True,
-                _transient_retries=_transient_retries,
+            if self.config.user and self.config.password:
+                self.login()
+                return self._request(
+                    method_upper,
+                    path,
+                    params=params,
+                    json=json,
+                    data=data,
+                    files=files,
+                    auth=auth,
+                    retried=True,
+                    _transient_retries=_transient_retries,
+                )
+            raise OtaskAPIError(
+                status_code=401,
+                method=method_upper,
+                path=path,
+                body=body,
+                message=(
+                    "OTASK_API_TOKEN was rejected (401); update the token or set "
+                    "OTASK_USER and OTASK_PASSWORD for automatic re-login"
+                ),
             )
 
         if response.status_code >= 400:

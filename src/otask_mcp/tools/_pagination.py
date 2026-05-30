@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from ._envelopes import DEFAULT_LIST_KEYS, extract_response_meta, unwrap_list
 

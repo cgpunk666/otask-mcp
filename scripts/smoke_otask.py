@@ -21,9 +21,8 @@ SRC_DIR = REPO_ROOT / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from otask_mcp.client import OtaskAPIError, OtaskClient  # noqa: E402
-from otask_mcp.config import OtaskConfig  # noqa: E402
-
+from otask_mcp.client import OtaskAPIError, OtaskClient
+from otask_mcp.config import OtaskConfig
 
 REQUIRED_ENV = ("OTASK_USER", "OTASK_PASSWORD")
 OPTIONAL_ENV = (
