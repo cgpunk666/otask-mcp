@@ -19,6 +19,7 @@ from otask_mcp.config import OtaskConfig
 
 WRITE_DEFAULT_RESPONSE: dict[str, Any] = {"ok": True, "id": 1}
 READ_DEFAULT_RESPONSE: dict[str, Any] = {"data": [{"id": 1}]}
+TEST_WS_SLUG = "00000000-0000-0000-0000-000000000001"
 
 
 class FakeClient:
@@ -62,7 +63,8 @@ class FakeClient:
 
 
 def _default_response_for_module(module_name: str) -> dict[str, Any]:
-    if module_name.startswith("test_write_"):
+    base = module_name.rsplit(".", 1)[-1]
+    if base.startswith("test_write_"):
         return WRITE_DEFAULT_RESPONSE
     return READ_DEFAULT_RESPONSE
 

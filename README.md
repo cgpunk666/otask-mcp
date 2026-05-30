@@ -89,7 +89,7 @@ python -m otask_mcp
 - `OTASK_BASE_URL` (default: `https://api.otask.ru`)
 - `OTASK_TIMEOUT` (default: `30`)
 - `OTASK_MAX_RETRIES` (default: `3`)
-- `OTASK_ENABLE_RAW_REQUEST` (default: `0`)
+- `OTASK_ENABLE_RAW_REQUEST` (default: `0`) — см. раздел **`otask_raw_request`** ниже и [docs/cookbook.md](docs/cookbook.md)
 - `OTASK_TOOL_PROFILE` (default: `meta`)
 
 Если нужен полный список переменных и профилей — см. [docs/quickstart.md](docs/quickstart.md).
@@ -118,11 +118,23 @@ mcp_servers:
 
 ---
 
+---
+
+## `otask_raw_request` (escape hatch)
+
+Generic HTTP к `/api/v1/` для эндпоинтов без typed tool. **Выключен по умолчанию.**
+
+| | |
+|---|---|
+| **Когда** | Нет подходящего typed tool; отладка upstream; проверка payload (см. [docs/cookbook.md](docs/cookbook.md#otask_raw_request--escape-hatch-осторожно)) |
+| **Включить** | `OTASK_ENABLE_RAW_REQUEST=1` + profile `core` или `full` (в meta не exposed; через `otask_call` — заблокирован) |
+| **Guardrails** | Allowlist методов и `/api/v1/` paths · [docs/mcp-roles-and-guardrails.md](docs/mcp-roles-and-guardrails.md) · [SECURITY.md](SECURITY.md) |
+
 ## Безопасность
 
 - Не храните креды в репозитории.
 - Передавайте секреты только через env vars.
-- `otask_raw_request` выключен по умолчанию.
+- `otask_raw_request` выключен по умолчанию — не включайте в production/demo без явной необходимости.
 
 Подробнее: [SECURITY.md](SECURITY.md)
 
