@@ -1,5 +1,7 @@
 # Enterprise-prod roadmap
 
+> **Note (2026-05-30):** Shipped milestones are tracked in [CHANGELOG.md](../CHANGELOG.md) (see **v1.5.0** for EXEC-0530). This roadmap remains a forward-looking plan.
+
 Цель: довести `otask-mcp` до уровня enterprise-prod с предсказуемой надежностью, управляемыми релизами, наблюдаемостью и безопасностью без регрессий для текущих интеграций.
 
 ## Scope и принципы
@@ -11,9 +13,9 @@
   - *Evidence-driven quality*: каждое требование подтверждается тестами/метриками.
   - *Backward compatibility first*: несовместимые изменения только через контролируемый процесс.
 
-## Current status: v1.0.0 ✅ RELEASED
+## Current status: v1.5.0 ✅ RELEASED
 
-- **169 tools** (full profile), **115 tools** (consolidated profile)
+- **189 tools** (full profile; see [tool-inventory.md](tool-inventory.md)), consolidated profile matches full catalog size in current inventory
 - **16 source files** under `tools/` (10 domain + 3 consolidated + 3 helpers)
 - CI: `ruff check`, `mypy`, `pip wheel`, import verification (`quality.yml`)
 - Automatic retry with exponential backoff for 5xx/network errors

@@ -12,10 +12,10 @@
 
 ## Коротко о важном
 
-- Версия: **1.4.0**
+- Версия: **1.5.0**
 - Python: **3.11+**
 - Инструментов: **189** (full profile; meta — 6 discovery tools, incl. `otask_call_batch`)
-- Тестов: **572**
+- Тестов: **679**
 - Default профиль инструментов: **`meta`** (минимум tool-noise)
 - Ключевые фичи: batch-вызовы, response compaction (auto-strip метаданных), schema cache, search auto-expand (124-term RU→EN словарь / domain синонимы), bulk workspace cleanup
 - Режимы работы (профили):
@@ -24,6 +24,13 @@
   - `consolidated` — компактный универсальный набор для mixed-use.
   - `full` — полный каталог инструментов для edge-cases и глубокого админства.
   - scoped-профили — узкие доменные срезы (tasks/crm/projects/finance и т.д.).
+
+### Новое в v1.5.0
+
+- **Архитектура EXEC-0530:** `server_core.py`, `ToolContext`, domain-split `tasks_*` modules (без WP5 async)
+- **Auth:** `OTASK_API_TOKEN` bearer mode; UUID validation для `ws_slug`
+- **Качество:** pytest в CI, **679** тестов, ужесточённые ruff/mypy, coverage gaps (WP8)
+- **Документация:** guardrails, error middleware, anti-patterns, licenses, CI audit — см. [Документация](#документация)
 
 ### Новое в v1.4.0
 
@@ -59,7 +66,7 @@ git clone https://github.com/pafozz/otask-mcp.git
 cd otask-mcp
 ```
 
-Для воспроизводимой установки пиньте тег: `git checkout v1.4.0` (или актуальный из [CHANGELOG.md](CHANGELOG.md)).
+Для воспроизводимой установки пиньте тег: `git checkout v1.5.0` (или актуальный из [CHANGELOG.md](CHANGELOG.md)).
 
 > Старые release zip на GitHub лучше не раздавать клиентам — только clone или pin по тегу.
 
@@ -204,7 +211,7 @@ pip install -e .
 
 - **650+ тестов** — unit-тесты, интеграционные тесты API, property-based и сценарные тесты
 - **CI** — `ruff` (линтер + форматтер) и `mypy` (строгая типизация) на каждом PR
-- **Contract smoke tests** — проверка сигнатур 183+ инструментов на соответствие заявленной JSON-схеме
+- **Contract smoke tests** — проверка сигнатур 189 инструментов на соответствие заявленной JSON-схеме
 - **MCP protocol conformance** — валидация `tools/list`, `tools/call`, `prompts/list`, `resources/list` согласно спецификации MCP
 - **Schema cache** — JSON-схемы инструментов кешируются на время жизни сервера для предсказуемой производительности
 
@@ -221,7 +228,7 @@ pip install -e .
 
 **Rollback:** `git checkout v<prev> && pip install -e .` — environment variables are stable across PATCH/MINOR releases.
 
-**Quality:** All 183 tools have contract smoke tests. CI enforces ruff + mypy on every PR. If a tool's behavior deviates from its schema, it's a bug — check CHANGELOG.md for known issues and workarounds.
+**Quality:** All 189 tools have contract smoke tests. CI enforces ruff + mypy + pytest on every PR. If a tool's behavior deviates from its schema, it's a bug — check CHANGELOG.md for known issues and workarounds.
 
 ---
 
@@ -230,8 +237,13 @@ pip install -e .
 - Быстрый старт и env: [docs/quickstart.md](docs/quickstart.md)
 - Конфиги клиентов MCP: [docs/client-config-examples.md](docs/client-config-examples.md)
 - Troubleshooting: [docs/troubleshooting.md](docs/troubleshooting.md)
-- Cookbook: [docs/cookbook.md](docs/cookbook.md)
+- Cookbook: [docs/cookbook.md](docs/cookbook.md) (в т.ч. `otask_raw_request`)
 - Полный каталог инструментов: [docs/tool-inventory.md](docs/tool-inventory.md)
+- MCP roles & guardrails: [docs/mcp-roles-and-guardrails.md](docs/mcp-roles-and-guardrails.md)
+- Error middleware: [docs/error-middleware.md](docs/error-middleware.md)
+- Helpers anti-patterns: [docs/anti-patterns-helpers.md](docs/anti-patterns-helpers.md)
+- Third-party licenses: [docs/LICENSES.md](docs/LICENSES.md)
+- CI audit: [docs/ci-audit.md](docs/ci-audit.md)
 
 ---
 

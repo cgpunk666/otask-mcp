@@ -37,7 +37,7 @@ python -m pip wheel . --no-deps
 
 ### Individual tools
 
-Individual tools регистрируются в доменных модулях `src/otask_mcp/tools/*.py` (tasks, crm, projects, clients, members, finance, storage, articles, misc).
+Individual tools регистрируются в доменных модулях `src/otask_mcp/tools/*.py` (tasks, crm, projects, clients, members, finance, storage, articles, misc). Регистрация принимает **`ToolContext`** (`src/otask_mcp/context.py`) — не передавайте `helpers=globals()`; общие хелперы импортируйте из `server_core.py`.
 
 ### Consolidated tools (action-based pattern)
 

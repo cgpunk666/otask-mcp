@@ -4,28 +4,28 @@
 
 ## Summary
 
-- Total tools (full profile): 183
-- Total tools (consolidated profile): 183
+- Total tools (full profile): 189
+- Total tools (consolidated profile): 189
 - Domain buckets: 22
 - Consolidated action-tools: 9 (replacing 52 individual CRUD tools)
 
 ## Profile counts
 
-- consolidated: 183 *(CI budget: ≤120 tools)*
+- consolidated: 189 *(CI budget: ≤120 tools)*
 - core: 30 *(CI budget: ≤30 tools)*
-- crm-only: 24
-- full: 183
-- meta: 6
-- ops: 105
-- projects-only: 37
-- tasks-only: 56
+- crm-only: 26
+- full: 189
+- meta: 5
+- ops: 109
+- projects-only: 38
+- tasks-only: 59
 
 ## Domain counts
 
 - auth: 1
 - clients: 4
 - comments: 2
-- crm: 24
+- crm: 26
 - custom-fields: 5
 - discovery: 4
 - escape-hatch: 1
@@ -33,15 +33,15 @@
 - knowledge-base: 5
 - members: 12
 - metadata: 1
-- projects: 33
+- projects: 34
 - reporting: 4
 - roles: 2
 - search: 1
 - storage: 6
-- system: 3
+- system: 2
 - tags: 4
-- tasks: 45
-- uncategorized: 9
+- tasks: 48
+- uncategorized: 10
 - users: 3
 - workspace: 5
 
@@ -94,9 +94,11 @@ These tools use an `action` parameter for dispatch. Available in both `full` and
 - `otask_crm_companies_list` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_company` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_company_create` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_company_get` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_company_update` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_contact` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_contact_create` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_contact_get` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_contact_update` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_contacts_list` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_deal` — domain: `crm`; profiles: `consolidated, crm-only, full`
@@ -123,7 +125,6 @@ These tools use an `action` parameter for dispatch. Available in both `full` and
 - `otask_endpoint_search` — domain: `metadata`; profiles: `consolidated, full`
 - `otask_global_search` — domain: `search`; profiles: `consolidated, core, full`
 - `otask_health` — domain: `system`; profiles: `consolidated, full`
-- `otask_help` — domain: `system`; profiles: `consolidated, full, meta`
 - `otask_help` — domain: `system`; profiles: `consolidated, full, meta`
 - `otask_kanban_list` — domain: `tasks`; profiles: `consolidated, full, ops, tasks-only`
 - `otask_kanban_tags` — domain: `tasks`; profiles: `consolidated, full, ops, tasks-only`
@@ -152,6 +153,7 @@ These tools use an `action` parameter for dispatch. Available in both `full` and
 - `otask_payments_list` — domain: `finance`; profiles: `consolidated, full`
 - `otask_payments_summary` — domain: `finance`; profiles: `consolidated, full`
 - `otask_project_applications` — domain: `projects`; profiles: `consolidated, full, ops, projects-only`
+- `otask_project_board_columns_list` — domain: `projects`; profiles: `consolidated, full, ops, projects-only`
 - `otask_project_board_tasks_list` — domain: `projects`; profiles: `consolidated, full, ops, projects-only`
 - `otask_project_boards_compact_list` — domain: `projects`; profiles: `consolidated, full, ops, projects-only`
 - `otask_project_boards_list` — domain: `projects`; profiles: `consolidated, full, ops, projects-only`
@@ -200,6 +202,7 @@ These tools use an `action` parameter for dispatch. Available in both `full` and
 - `otask_tag_create` — domain: `tags`; profiles: `consolidated, core, full, ops, tasks-only`
 - `otask_tag_delete` — domain: `tags`; profiles: `consolidated, full, ops, tasks-only`
 - `otask_tag_update` — domain: `tags`; profiles: `consolidated, core, full, ops, tasks-only`
+- `otask_tags_list` — domain: `uncategorized`; profiles: `consolidated, full`
 - `otask_task_archive` — domain: `tasks`; profiles: `consolidated, full, ops, tasks-only`
 - `otask_task_calendar` — domain: `tasks`; profiles: `consolidated, core, full, ops, tasks-only`
 - `otask_task_checklist_change_status` — domain: `tasks`; profiles: `consolidated, full, ops, tasks-only`
@@ -230,6 +233,9 @@ These tools use an `action` parameter for dispatch. Available in both `full` and
 - `otask_task_search_within` — domain: `tasks`; profiles: `consolidated, full, ops, tasks-only`
 - `otask_task_set_parent` — domain: `tasks`; profiles: `consolidated, core, full, ops, tasks-only`
 - `otask_task_set_reminder` — domain: `tasks`; profiles: `consolidated, full, ops, tasks-only`
+- `otask_task_tag_add` — domain: `tasks`; profiles: `consolidated, full, ops, tasks-only`
+- `otask_task_tag_remove` — domain: `tasks`; profiles: `consolidated, full, ops, tasks-only`
+- `otask_task_tags_list` — domain: `tasks`; profiles: `consolidated, full, ops, tasks-only`
 - `otask_task_timer_start` — domain: `tasks`; profiles: `consolidated, core, full, ops, tasks-only`
 - `otask_task_timer_stop` — domain: `tasks`; profiles: `consolidated, core, full, ops, tasks-only`
 - `otask_task_tree` — domain: `tasks`; profiles: `consolidated, core, full, ops, tasks-only`
@@ -260,7 +266,7 @@ Token budgets are enforced by `tests/test_budget.py`. The test fails if any prof
 
 - **core+short**: 30 tools
   - Core profile with OTASK_SHORT_DESCRIPTIONS=1. Max 30 tools.
-- **consolidated+short**: 183 tools
+- **consolidated+short**: 189 tools
   - Consolidated profile with OTASK_SHORT_DESCRIPTIONS=1. Max 115 tools.
 
 ## Context Optimization Options

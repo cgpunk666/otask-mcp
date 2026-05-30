@@ -7,17 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-05-30
+
+EXEC-0530 architecture and quality release (PR #77). **WP5 async httpx is not included** — deferred to a future release.
+
 ### Added
 
-- README: раздел «Покрытие oTask API» (~85%), onboarding через `git clone` (не zip Releases)
-- Ссылки на `docs/error-middleware.md`, `docs/mcp-roles-and-guardrails.md`, `docs/LICENSES.md`, `docs/ci-audit.md`, `docs/anti-patterns-helpers.md`
+- **`server_core.py`**: shared HTTP/error/pagination helpers extracted from `server.py`
+- **`ToolContext`**: typed runtime context for tool registration (replaces `helpers=globals()` pattern)
+- **`OTASK_API_TOKEN`**: bearer auth without login round-trip (WP9)
+- **UUID `ws_slug` validation** before workspace-scoped HTTP calls (WP4/ws-slug)
+- **Docs**: `docs/anti-patterns-helpers.md`, `docs/error-middleware.md`, `docs/mcp-roles-and-guardrails.md`, `docs/LICENSES.md`, `docs/ci-audit.md`; cookbook `raw_request` section; CONTRIBUTING notes for ToolContext
+- **CI**: `pytest` in quality pipeline; `docs/ci-audit.md` import checks
+- **Tests (WP3)**: domain-split `test_tools_*` / `test_write_*` modules; **679** tests (excluding meta integration)
+- **Tasks domain split (WP4)**: `tasks.py` → `tasks_list`, `tasks_mutations`, `tasks_kanban`, `tasks_columns`, `tasks_timers_files`, `tasks_workspace`, `_tasks_helpers`
+- **Coverage (WP8)**: additional mocks and `raw_request` documentation tests
 
 ### Changed
 
-- Позиционирование: единый термин **oTask API MCP** (обёртка над REST API, не параллельный backend)
-- README: единое число tools — **189** из `tool_inventory` (full profile)
-- Auth: документированы `OTASK_USER`/`OTASK_PASSWORD` **или** `OTASK_API_TOKEN`; `OTASK_DEFAULT_WS_SLUG` — UUID workspace
-- `pyproject.toml` description выровнен с README
+- Версия: 1.4.0 → **1.5.0** (`pyproject.toml`, `__init__.py`)
+- README: **189** tools (regenerated `docs/tool-inventory.md` / `.json`), **679** tests, EXEC-0530 highlights
+- Позиционирование: единый термин **oTask API MCP**; onboarding через `git clone` (не zip Releases)
+- Auth: `OTASK_USER`/`OTASK_PASSWORD` **или** `OTASK_API_TOKEN`; `OTASK_DEFAULT_WS_SLUG` documented as workspace UUID
+- Consolidated and domain tools migrated to `ToolContext` registrations
+- Ruff/mypy config tightened (WP6); silent-fail audit on server paths
+
+### Fixed
+
+- Stale version drift (`__init__.py` was 1.3.1 while package was 1.4.0)
+- Import and `server_core` wiring after modularization; remaining UUID slug test migrations (WP3)
+
+### Notes
+
+- **Not in 1.5.0**: WP5 async `httpx` / event-loop migration
+- Tool count single source of truth: `python scripts/generate_tool_inventory.py` → **189** (full profile)
 
 ## [1.4.0] - 2026-05-23
 
