@@ -10,6 +10,7 @@ from mcp.types import ToolAnnotations as _TA
 from otask_mcp.tools._envelopes import extract_project_items, unwrap_list
 from otask_mcp.tools._pagination import paginate_all
 
+from ..client import OtaskAPIError
 from ..context import ToolContext
 from ..server_core import (
     _do_request,
@@ -18,7 +19,6 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
-from ..client import OtaskAPIError
 
 _DEFAULT_ENTITY_TYPES = (
     "tasks",

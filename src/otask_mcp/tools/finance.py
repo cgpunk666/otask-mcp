@@ -8,26 +8,7 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
-from ._envelopes import (
-    build_category_create_body,
-    build_payment_create_body,
-    build_payments_query_params,
-    category_name_for_payment,
-    extract_category_list,
-    extract_payment_items,
-    extract_payment_object,
-    filter_payments_by_member,
-    flatten_category_tree,
-    lookup_payment_slug_by_id,
-    merge_payment_update_body,
-    normalize_export_format,
-    payment_type_id,
-    resolve_type_id,
-    looks_like_uuid,
-)
-from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
-
-
+from ..client import OtaskAPIError
 from ..context import ToolContext
 from ..server_core import (
     _compact_params,
@@ -40,8 +21,26 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
-from ..client import OtaskAPIError
+from ._envelopes import (
+    build_category_create_body,
+    build_payment_create_body,
+    build_payments_query_params,
+    category_name_for_payment,
+    extract_category_list,
+    extract_payment_items,
+    extract_payment_object,
+    filter_payments_by_member,
+    flatten_category_tree,
+    looks_like_uuid,
+    lookup_payment_slug_by_id,
+    merge_payment_update_body,
+    normalize_export_format,
+    payment_type_id,
+    resolve_type_id,
+)
+from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 from ._pagination import paginate_all as _paginate_all
+
 
 def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
     """Register finance tools on the provided FastMCP instance."""
@@ -60,13 +59,14 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         """Load current payment state for merge-before-update flows."""
 
         get_endpoint = f"/api/v1/ws/{resolved_ws}/payments/{payment_slug}"
+        payment_obj: dict[str, Any] | None = None
         try:
             current_data = client.request("GET", get_endpoint)
             payment_obj = extract_payment_object(current_data)
-            if payment_obj:
-                return payment_obj, None
         except OtaskAPIError:
-            pass
+            payment_obj = None
+        if payment_obj:
+            return payment_obj, None
 
         list_endpoint = f"/api/v1/ws/{resolved_ws}/payments"
         list_data, list_err = _do_request(
@@ -140,15 +140,15 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         max_items: int | None = None,
         auto_paginate: bool = False,
     ) -> dict[str, Any]:
-        """List payments with optional filters (date range, project, member, category).
+        f"""List payments with optional filters (date range, project, member, category).
 
-        {pagination_doc}
+        {LIST_PAGINATION_DOC}
 
         When ``include_category_name`` is True the tool makes an extra call to
         the categories endpoint and enriches every payment with a
         ``category_name`` field.  ``max_items`` caps the number of returned
         items after pagination.
-        """.format(pagination_doc=LIST_PAGINATION_DOC)
+        """
 
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "GET"
@@ -663,7 +663,7 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
                 days = max((d_to - d_from).days, 1)
                 burn_rate = round(total_expense / days, 2)
             except (ValueError, TypeError):
-                pass
+                burn_rate = None
 
         return {
             "ok": True,

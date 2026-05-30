@@ -14,19 +14,18 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
+from ..context import ToolContext
 from ..endpoints import search_endpoints
+from ..server_core import (
+    _make_error,
+    _validation_error,
+)
 from ..tool_inventory import (
     classify_domain,
     classify_operation,
     domain_tag,
 )
 from .compact_output import compact_api_response
-
-from ..context import ToolContext
-from ..server_core import (
-    _make_error,
-    _validation_error,
-)
 
 # ── Schema cache (in-memory, survives across calls within same process) ──────
 _SCHEMA_CACHE: dict[str, dict[str, Any]] = {}
@@ -963,7 +962,7 @@ def register_discovery_tools(
             results: list[dict[str, Any]] = []
 
             try:
-                from ..server import _FULL_TOOL_REGISTRY  # noqa: F811
+                from ..server import _FULL_TOOL_REGISTRY
             except ImportError:
                 _FULL_TOOL_REGISTRY = {}
 

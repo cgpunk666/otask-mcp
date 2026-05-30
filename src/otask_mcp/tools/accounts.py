@@ -7,6 +7,7 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
+from ..client import OtaskAPIError
 from ..context import ToolContext
 from ..server_core import (
     _compact_params,
@@ -18,7 +19,6 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
-from ..client import OtaskAPIError
 
 
 def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:

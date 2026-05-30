@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import os
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,7 +23,7 @@ class OtaskConfig:
     enable_raw_request: bool = False
 
     @classmethod
-    def from_env(cls) -> "OtaskConfig":
+    def from_env(cls) -> OtaskConfig:
         """Create config from OTASK_* environment variables.
 
         This method only reads values. It does not print, log, validate by

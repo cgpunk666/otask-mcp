@@ -6,36 +6,10 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
-
-from ..config import OtaskConfig
 from mcp.types import ToolAnnotations as _TA
-from ._envelopes import (
-    DEFAULT_TAG_COLOR,
-    build_interval_add_body,
-    build_task_reminder_body,
-    build_task_tags_update_body,
-    build_tasks_list_params,
-    clamp_tasks_list_payload,
-    extract_boards_from_payload,
-    extract_created_task_identity,
-    extract_status_columns_from_calendar,
-    extract_subtasks_from_task,
-    extract_tag_ids_from_task,
-    extract_tags_from_list_payload,
-    lookup_project_id_by_slug,
-    lookup_task_slug_by_id,
-    looks_like_task_uuid,
-    looks_like_uuid,
-    merge_task_patch_body,
-    merge_task_update_body,
-    post_filter_tasks,
-    resolve_priority_id,
-    resolve_tag_ids_by_name,
-    strip_task_search_params,
-)
-from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 
-
+from ..client import OtaskAPIError
+from ..config import OtaskConfig
 from ..context import ToolContext
 from ..server_core import (
     _compact_params,
@@ -53,9 +27,34 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
-from ..client import OtaskAPIError
-from .compact_output import apply_compact_output as _apply_compact_output
+from ._envelopes import (
+    DEFAULT_TAG_COLOR,
+    build_interval_add_body,
+    build_task_reminder_body,
+    build_task_tags_update_body,
+    build_tasks_list_params,
+    clamp_tasks_list_payload,
+    extract_boards_from_payload,
+    extract_created_task_identity,
+    extract_status_columns_from_calendar,
+    extract_subtasks_from_task,
+    extract_tag_ids_from_task,
+    extract_tags_from_list_payload,
+    looks_like_task_uuid,
+    looks_like_uuid,
+    lookup_project_id_by_slug,
+    lookup_task_slug_by_id,
+    merge_task_patch_body,
+    merge_task_update_body,
+    post_filter_tasks,
+    resolve_priority_id,
+    resolve_tag_ids_by_name,
+    strip_task_search_params,
+)
+from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 from ._pagination import paginate_all as _paginate_all
+from .compact_output import apply_compact_output as _apply_compact_output
+
 
 def register_task_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
     """Register task-domain tools on the provided FastMCP instance."""
@@ -490,10 +489,10 @@ def register_task_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
                     candidate_keys=("boards", "items", "records", "data"),
                 )
                 columns = _extract_columns_from_boards(boards, board_id)
-                if columns:
-                    return columns
             except OtaskAPIError:
-                pass
+                columns = []
+            if columns:
+                return columns
 
         project_ref = task_obj.get("project")
         project_slug: str | int | None = None
@@ -553,12 +552,12 @@ def register_task_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
         created_at_from: str | None = None,
         created_at_to: str | None = None,
     ) -> dict[str, Any]:
-        """List tasks in a workspace with optional filters (raw API payload).
+        f"""List tasks in a workspace with optional filters (raw API payload).
 
         For token-efficient listing use ``otask_tasks_compact_list``. This tool
         returns full task objects (typically ~89% larger payloads).
 
-        {pagination_doc}
+        {LIST_PAGINATION_DOC}
 
         Agent guidance:
         - Prefer ``otask_tasks_compact_list`` for routine triage and browsing.
@@ -566,7 +565,7 @@ def register_task_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
           payload shape is required.
         - Avoid workspace-wide unfiltered scans; scope by project/performer/date.
         - ``search`` maps to the API ``query`` parameter for title/text search.
-        """.format(pagination_doc=LIST_PAGINATION_DOC)
+        """
     
         requested_page_size = limit if limit is not None else per_page
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
@@ -648,9 +647,9 @@ def register_task_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
         fields: list[str] | None = None,
         max_items: int | None = None,
     ) -> dict[str, Any]:
-        """List tasks with server-side filters and return lightweight task records.
+        f"""List tasks with server-side filters and return lightweight task records.
 
-        {pagination_doc}
+        {LIST_PAGINATION_DOC}
 
         ``date_from`` and ``date_to`` map to oTask deadline filters.
         ``search`` filters by task title (server param + client-side fallback).
@@ -661,7 +660,7 @@ def register_task_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
         - ``format``: output format — "json" (default), "compact", or "summary".
         - ``fields``: optional list of field names for projection (e.g. ["slug", "title", "status"]).
         - ``max_items``: cap number of returned items after pagination.
-        """.format(pagination_doc=LIST_PAGINATION_DOC)
+        """
 
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "GET"
@@ -1719,7 +1718,7 @@ def register_task_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
         return result
 
     # ------------------------------------------------------------------
-    # otask_task_create_subtask  –  one-shot create + link parent
+    # otask_task_create_subtask - one-shot create + link parent
     # ------------------------------------------------------------------
 
     @mcp_server.tool(annotations=_ann())
@@ -1775,9 +1774,7 @@ def register_task_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
         effective_project_slug = project_slug
 
         if effective_project_id is None and effective_project_slug is None:
-            parent_lookup = "/api/v1/ws/{ws_slug}/tasks/{slug}".format(
-                ws_slug=resolved_ws, slug=parent_slug
-            )
+            parent_lookup = f"/api/v1/ws/{resolved_ws}/tasks/{parent_slug}"
             try:
                 parent_data = client.request("GET", parent_lookup)
             except OtaskAPIError:
@@ -1855,9 +1852,7 @@ def register_task_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
         if parent_slug.isdigit():
             resolved_parent_id = int(parent_slug)
         else:
-            parent_lookup = "/api/v1/ws/{ws_slug}/tasks/{slug}".format(
-                ws_slug=resolved_ws, slug=parent_slug
-            )
+            parent_lookup = f"/api/v1/ws/{resolved_ws}/tasks/{parent_slug}"
             client2 = ctx.get_client(config)
             try:
                 task_data = client2.request("GET", parent_lookup)
@@ -1889,9 +1884,7 @@ def register_task_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
             }
 
         # --- Step 3: Link child → parent ---
-        link_endpoint = "/api/v1/ws/{ws_slug}/tasks/{child_slug}/parent".format(
-            ws_slug=resolved_ws, child_slug=child_slug
-        )
+        link_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{child_slug}/parent"
         link_body = _compact_params({"parent_id": resolved_parent_id})
         client3 = ctx.get_client(config)
         try:
@@ -3158,9 +3151,7 @@ def register_task_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
                 resolved_parent_id = int(parent_slug)
             else:
                 # Fetch task by slug to extract its numeric id
-                lookup_endpoint = "/api/v1/ws/{ws_slug}/tasks/{parent_slug}".format(
-                    ws_slug=resolved_ws, parent_slug=parent_slug
-                )
+                lookup_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{parent_slug}"
                 client = ctx.get_client(config)
                 try:
                     task_data = client.request("GET", lookup_endpoint)

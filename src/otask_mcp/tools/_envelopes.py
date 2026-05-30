@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any, Callable
+from typing import Any
+
+from ..client import OtaskAPIError
 
 DEFAULT_LIST_KEYS: tuple[str, ...] = (
     "data",
@@ -864,7 +867,7 @@ def lookup_project_id_by_slug(
     for page in range(1, 6):
         try:
             data = client.request("GET", endpoint, params={"page": page, "per_page": 100})
-        except Exception:
+        except OtaskAPIError:
             return None
 
         for project in extract(data):
@@ -911,7 +914,7 @@ def lookup_task_slug_by_id(
     for page in range(1, 6):
         try:
             data = client.request("GET", endpoint, params={"page": page, "per_page": 100})
-        except Exception:
+        except OtaskAPIError:
             return None
 
         for task in extract_task_items(data):
@@ -945,7 +948,7 @@ def lookup_payment_slug_by_id(
     for page in range(1, 6):
         try:
             data = client.request("GET", endpoint, params={"page": page, "per_page": 100})
-        except Exception:
+        except OtaskAPIError:
             return None
 
         for payment in extract_payment_items(data):

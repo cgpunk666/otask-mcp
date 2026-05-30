@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 import random
 import time
+from typing import Any
 
 import httpx
 
@@ -125,7 +124,7 @@ class OtaskClient:
         if self._owns_client:
             self._client.close()
 
-    def __enter__(self) -> "OtaskClient":
+    def __enter__(self) -> OtaskClient:
         return self
 
     def __exit__(self, *exc_info: object) -> None:

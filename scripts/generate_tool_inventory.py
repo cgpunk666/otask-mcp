@@ -26,7 +26,6 @@ from otask_mcp.tool_inventory import (
     build_inventory_from_server_path,
 )
 
-
 SERVER_PATH = ROOT / "src" / "otask_mcp" / "server.py"
 REPORT_JSON_PATH = ROOT / "docs" / "tool-inventory.json"
 REPORT_MD_PATH = ROOT / "docs" / "tool-inventory.md"

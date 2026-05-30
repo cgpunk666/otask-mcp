@@ -7,10 +7,7 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
-from ._envelopes import extract_boards_from_payload
-from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
-
-
+from ..client import OtaskAPIError
 from ..context import ToolContext
 from ..server_core import (
     _compact_collection_response,
@@ -27,9 +24,11 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
-from ..client import OtaskAPIError
-from .compact_output import apply_compact_output as _apply_compact_output
+from ._envelopes import extract_boards_from_payload
+from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 from ._pagination import paginate_all as _paginate_all
+from .compact_output import apply_compact_output as _apply_compact_output
+
 
 def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
     """Register project/board/report-domain tools on the provided FastMCP instance."""
@@ -93,18 +92,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         if boards:
             return boards, False
 
-        summary_endpoint = "/api/v1/ws/{ws_slug}/projects/{project_slug}/summary".format(
-            ws_slug=ws_slug, project_slug=project_slug
-        )
+        summary_endpoint = f"/api/v1/ws/{ws_slug}/projects/{project_slug}/summary"
         summary_data, summary_err = _do_request(client, config, "GET", summary_endpoint)
         if summary_err is None:
             boards = extract_boards_from_payload(summary_data)
             if boards:
                 return boards, True
 
-        tasks_endpoint = "/api/v1/ws/{ws_slug}/projects/{project_slug}/tasks".format(
-            ws_slug=ws_slug, project_slug=project_slug
-        )
+        tasks_endpoint = f"/api/v1/ws/{ws_slug}/projects/{project_slug}/tasks"
         tasks_data, tasks_err = _do_request(client, config, "GET", tasks_endpoint)
         if tasks_err is None:
             boards = extract_boards_from_payload(tasks_data)
@@ -164,9 +159,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         max_pages: int | None = None,
         auto_paginate: bool = False,
     ) -> dict[str, Any]:
-        """List projects in a workspace with optional filters.
+        f"""List projects in a workspace with optional filters.
 
-        {pagination_doc}
+        {LIST_PAGINATION_DOC}
 
         Optional optimizations:
         - ``format``: output format — "json" (default), "compact", or "summary".
@@ -174,7 +169,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         - ``max_items``: cap number of returned items.
         - ``auto_paginate``: fetch multiple pages automatically.
         - ``max_pages``: max pages when auto_paginate is used.
-        """.format(pagination_doc=LIST_PAGINATION_DOC)
+        """
 
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "GET"
