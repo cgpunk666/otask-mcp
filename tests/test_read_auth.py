@@ -5,10 +5,9 @@ from typing import Any
 import pytest
 
 from otask_mcp import server
-from otask_mcp.client import OtaskAPIError
 from otask_mcp.config import OtaskConfig
-
 from tests.conftest_tools import last_request
+
 
 def test_auth_status_reports_config_and_redacts_login_tokens(fake_setup: dict[str, Any]) -> None:
     fake_setup["login_response"] = {"token": "do-not-return", "refresh_token": "do-not-return", "status_join_team": True}

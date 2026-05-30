@@ -416,7 +416,7 @@ def register_task_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
                     return col_id
         return None
 
-    def _reminder_date_validation_error(exc):  # type: ignore[valid-type]
+    def _reminder_date_validation_error(exc):
         """Return True if exc is a 422 with 'date' validation failure."""
         if exc.status_code != 422:
             return False

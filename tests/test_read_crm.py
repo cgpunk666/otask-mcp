@@ -7,8 +7,8 @@ import pytest
 from otask_mcp import server
 from otask_mcp.client import OtaskAPIError
 from otask_mcp.config import OtaskConfig
-
 from tests.conftest_tools import last_request
+
 
 def test_crm_funnels_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
     result = server.otask_crm_funnels_list(ws_slug="00000000-0000-0000-0000-000000000012")

@@ -4,10 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-import pytest
-
 from otask_mcp import server
-
 from tests.conftest_tools import last_request
 
 

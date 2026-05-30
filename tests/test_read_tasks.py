@@ -5,10 +5,9 @@ from typing import Any
 import pytest
 
 from otask_mcp import server
-from otask_mcp.client import OtaskAPIError
 from otask_mcp.config import OtaskConfig
-
 from tests.conftest_tools import last_request
+
 
 def test_tasks_list_uses_expected_filters(fake_setup: dict[str, Any]) -> None:
     result = server.otask_tasks_list(

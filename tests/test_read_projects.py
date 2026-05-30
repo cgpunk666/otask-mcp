@@ -7,8 +7,8 @@ import pytest
 from otask_mcp import server
 from otask_mcp.client import OtaskAPIError
 from otask_mcp.config import OtaskConfig
-
 from tests.conftest_tools import last_request
+
 
 def test_projects_list_defaults_workspace_and_omits_none_params(fake_setup: dict[str, Any]) -> None:
     result = server.otask_projects_list(query="roadmap", page=2, per_page=None, tag_ids=[1, 2], is_regular=False)

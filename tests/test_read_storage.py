@@ -5,9 +5,7 @@ from typing import Any
 import pytest
 
 from otask_mcp import server
-from otask_mcp.client import OtaskAPIError
 from otask_mcp.config import OtaskConfig
-
 from tests.conftest_tools import last_request
 
 # ---------------------------------------------------------------------------

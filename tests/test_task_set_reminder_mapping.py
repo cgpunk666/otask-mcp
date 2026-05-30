@@ -15,7 +15,7 @@ if str(SRC) not in sys.path:
 
 from otask_mcp import server
 from otask_mcp.config import OtaskConfig
-from tests.conftest_tools import FakeClient, WRITE_DEFAULT_RESPONSE, last_request
+from tests.conftest_tools import WRITE_DEFAULT_RESPONSE, FakeClient, last_request
 
 
 @pytest.fixture()
