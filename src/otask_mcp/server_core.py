@@ -519,6 +519,26 @@ def _do_request(
     )
     return data, None
 
+def _post_json(endpoint: str, *, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Perform a POST request with a JSON body and return a normalized tool result."""
+
+    from otask_mcp import server as _runtime
+
+    method = "POST"
+    config = _runtime._config_factory()
+    client = _runtime._get_client(config)
+    data, err = _do_request(
+        client,
+        config,
+        method,
+        endpoint,
+        json=body or {},
+        ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+    )
+    if err is not None:
+        return err
+    return _normalize_success(method=method, endpoint=endpoint, data=data)
+
 def _compact_collection_response(
     *,
     method: str,

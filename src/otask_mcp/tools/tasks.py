@@ -36,68 +36,33 @@ from ._envelopes import (
 from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 
 
-def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
+from ..context import ToolContext
+from ..server_core import (
+    _compact_params,
+    _compact_task,
+    _do_request,
+    _extract_compact_pagination,
+    _extract_items,
+    _extract_response_meta,
+    _extract_task_items,
+    _extract_ws_slug_from_endpoint,
+    _is_missing,
+    _missing_ws_error,
+    _normalize_error,
+    _normalize_success,
+    _resolve_ws_slug,
+    _validation_error,
+)
+from ..client import OtaskAPIError
+from .compact_output import apply_compact_output as _apply_compact_output
+from ._pagination import paginate_all as _paginate_all
+
+def register_task_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
     """Register task-domain tools on the provided FastMCP instance."""
 
     def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
         return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
 
-
-    OtaskAPIError = helpers["OtaskAPIError"]
-
-    def _compact_params(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_compact_params"](*args, **kwargs)
-
-    def _compact_task(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_compact_task"](*args, **kwargs)
-
-    def _config_factory(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_config_factory"](*args, **kwargs)
-
-    def _do_request(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_do_request"](*args, **kwargs)
-
-    def _extract_items(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_extract_items"](*args, **kwargs)
-
-    def _extract_response_meta(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_extract_response_meta"](*args, **kwargs)
-
-    def _extract_compact_pagination(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_extract_compact_pagination"](*args, **kwargs)
-
-    def _extract_task_items(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_extract_task_items"](*args, **kwargs)
-
-    def _extract_ws_slug_from_endpoint(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_extract_ws_slug_from_endpoint"](*args, **kwargs)
-
-    def _get_client(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_get_client"](*args, **kwargs)
-
-    def _is_missing(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_is_missing"](*args, **kwargs)
-
-    def _missing_ws_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_missing_ws_error"](*args, **kwargs)
-
-    def _normalize_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_normalize_error"](*args, **kwargs)
-
-    def _normalize_success(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_normalize_success"](*args, **kwargs)
-
-    def _paginate_all(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_paginate_all"](*args, **kwargs)
-
-    def _apply_compact_output(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_apply_compact_output"](*args, **kwargs)
-
-    def _resolve_ws_slug(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_resolve_ws_slug"](*args, **kwargs)
-
-    def _validation_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_validation_error"](*args, **kwargs)
 
     def _extract_task_object(payload: Any) -> dict[str, Any]:
         """Best-effort extraction of a task-like object from nested API payloads."""
@@ -606,7 +571,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         requested_page_size = limit if limit is not None else per_page
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks"
         if not resolved_ws:
@@ -631,7 +596,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             search=search,
         )
         params = _compact_params({**params, "page": page})
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err, filter_meta = _list_tasks_with_search_fallback(
             client,
             config,
@@ -700,7 +665,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
 
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks"
         if not resolved_ws:
@@ -739,7 +704,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         )
         filter_meta: dict[str, Any] = {}
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
 
         # --- auto_paginate path: delegate to paginate_all helper ---
         if auto_paginate:
@@ -980,7 +945,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Scenario-first task lookup for a member with optional project/board scoping."""
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks"
         if not resolved_ws:
@@ -1046,7 +1011,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                     "status_id": status_filter,
                 }
             )
-            client = _get_client(config)
+            client = ctx.get_client(config)
             data, err = _do_request(
                 client,
                 config,
@@ -1184,13 +1149,13 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Fetch an oTask task by slug."""
     
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
@@ -1213,7 +1178,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             return board_column_cache[cache_key]
 
         try:
-            client = _get_client(config)
+            client = ctx.get_client(config)
             # Fetch all boards for the workspace; find the one matching board_id
             data = client.request("GET", f"/api/v1/ws/{ws_slug}/boards")
             boards = _extract_items(data, candidate_keys=("boards", "items", "records", "data"))
@@ -1365,7 +1330,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Return bounded digest slices for overdue/unassigned/review/stale tasks."""
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks"
         if not resolved_ws:
@@ -1382,7 +1347,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         limit_per_section = min(limit_per_section, 100)
 
         params = _compact_params({"project": project, "performer": performer, "per_page": 100, "separate_subtasks": True})
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(
             client,
             config,
@@ -1428,7 +1393,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}"
         if not resolved_ws:
@@ -1444,7 +1409,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             )
         sample_limit = min(sample_limit, 50)
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         members_endpoint = f"/api/v1/ws/{resolved_ws}/members"
         projects_endpoint = f"/api/v1/ws/{resolved_ws}/panel/projects"
         tasks_endpoint = f"/api/v1/ws/{resolved_ws}/tasks"
@@ -1546,7 +1511,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Build a bounded task/subtask tree with compact deterministic output."""
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/list/get-children"
         if not resolved_ws:
@@ -1558,7 +1523,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             task_id,
             method=method,
             endpoint=endpoint,
-            client=_get_client(config),
+            client=ctx.get_client(config),
             ws_slug=resolved_ws,
         )
         if id_err is not None:
@@ -1582,7 +1547,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 field="depth",
             )
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         root_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
         try:
             root_data = client.request("GET", root_endpoint)
@@ -1684,7 +1649,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/create"
         if not resolved_ws:
@@ -1707,7 +1672,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 config, resolved_ws, board_id
             )
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         normalized_project_id, project_err = _resolve_project_id(
             project_id,
             project_slug,
@@ -1781,7 +1746,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/create"
         if not resolved_ws:
@@ -1804,7 +1769,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 missing_fields=["parent_slug"],
             )
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         project_inherited = False
         effective_project_id = project_id
         effective_project_slug = project_slug
@@ -1893,7 +1858,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             parent_lookup = "/api/v1/ws/{ws_slug}/tasks/{slug}".format(
                 ws_slug=resolved_ws, slug=parent_slug
             )
-            client2 = _get_client(config)
+            client2 = ctx.get_client(config)
             try:
                 task_data = client2.request("GET", parent_lookup)
             except OtaskAPIError as exc:
@@ -1928,7 +1893,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             ws_slug=resolved_ws, child_slug=child_slug
         )
         link_body = _compact_params({"parent_id": resolved_parent_id})
-        client3 = _get_client(config)
+        client3 = ctx.get_client(config)
         try:
             client3.request("POST", link_endpoint, json=link_body)
         except OtaskAPIError as exc:
@@ -1984,7 +1949,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update"
         if not resolved_ws:
@@ -2024,7 +1989,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         if _is_missing(task_slug) and task_id is not None and not _is_missing(task_id):
             task_id_text = str(task_id)
             if not looks_like_task_uuid(task_id_text):
-                lookup_client = _get_client(config)
+                lookup_client = ctx.get_client(config)
 
         resolved_task_ref, id_err = _resolve_task_identifier(
             task_slug,
@@ -2040,7 +2005,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         task_slug = resolved_task_ref
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
 
-        client = lookup_client or _get_client(config)
+        client = lookup_client or ctx.get_client(config)
 
         resolved_board_column_id = board_column_id
         status_applied = False
@@ -2160,7 +2125,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Update an oTask task with a caller-provided JSON body; empty bodies are rejected."""
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update"
         if not resolved_ws:
@@ -2171,7 +2136,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             return _validation_error(method=method, endpoint=endpoint, error="Task update body must not be empty")
 
         get_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             current_data = client.request("GET", get_endpoint)
         except OtaskAPIError as exc:
@@ -2199,7 +2164,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """List comments for a task. The API field is spelled ``excepit_ids`` in oTask docs."""
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/get"
         if not resolved_ws:
@@ -2207,7 +2172,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
         body = _compact_params({"excepit_ids": excepit_ids, "comment_id": comment_id})
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -2229,7 +2194,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/store"
         if not resolved_ws:
@@ -2241,7 +2206,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             return _validation_error(method=method, endpoint=endpoint, error="comment must not be empty")
         body = _compact_params({"comment": comment, "parent_id": parent_id})
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -2253,13 +2218,13 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Start the timer on an oTask task."""
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/start-timer"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
@@ -2271,13 +2236,13 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Stop the timer on an oTask task."""
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/stop-timer"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
@@ -2289,13 +2254,13 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Get time tracking intervals for an oTask task."""
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals/get"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
@@ -2321,7 +2286,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals"
         if not resolved_ws:
@@ -2331,7 +2296,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         resolved_user_id = user_id
         if resolved_user_id is None:
             get_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 current_data = client.request("GET", get_endpoint)
             except OtaskAPIError as exc:
@@ -2363,7 +2328,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 error="user_id is required (pass explicitly or ensure task has performers)",
                 missing_fields=["user_id"],
             )
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -2375,13 +2340,13 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """List files attached to an oTask task."""
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/files/get"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
@@ -2400,7 +2365,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         from pathlib import Path as _Path
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/files/upload"
         if not resolved_ws:
@@ -2419,7 +2384,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
         file_bytes = local.read_bytes()
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(
                 method,
@@ -2445,14 +2410,14 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """
     
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/calendar"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         params = _compact_params({"date_from": date_from, "date_to": date_to}) or None
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, params=params)
         except OtaskAPIError as exc:
@@ -2493,13 +2458,13 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Delete an oTask task permanently."""
     
         method = "DELETE"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/destroy"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
@@ -2520,7 +2485,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/custom-fields"
         if not resolved_ws:
@@ -2555,7 +2520,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             body["show_in_cards"] = show_in_cards
         if always_show_in_task is not None:
             body["always_show_in_task"] = always_show_in_task
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -2571,7 +2536,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Update a task custom field's name."""
     
         method = "PUT"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/custom-fields/{field_id}"
         if not resolved_ws:
@@ -2586,7 +2551,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 error="Custom field update body must not be empty",
             )
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -2601,14 +2566,14 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Delete a task custom field permanently."""
     
         method = "DELETE"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/custom-fields/{field_id}"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, field_id=field_id)
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -2624,7 +2589,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Create a new option for a select/multiselect custom field."""
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/custom-fields/{field_id}/options"
         if not resolved_ws:
@@ -2640,7 +2605,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             )
     
         body = _compact_params({"value": value, "color": color})
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -2656,7 +2621,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Delete an option from a select/multiselect custom field."""
     
         method = "DELETE"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/custom-fields/{field_id}/options/{option_id}"
         if not resolved_ws:
@@ -2665,7 +2630,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             ws_slug=resolved_ws, field_id=field_id, option_id=option_id
         )
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -2784,14 +2749,14 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/kanbans/tags"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -2827,7 +2792,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """List tags currently attached to a task."""
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}"
         if not resolved_ws:
@@ -2841,7 +2806,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             )
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         task_obj, _, task_err = _load_task_for_tags(client, resolved_ws, task_slug)
         if task_err is not None:
             return task_err
@@ -2870,7 +2835,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         Pass ``tag_ids`` and/or ``tag_names`` (resolved through ``otask_tags_list``).
         """
 
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update"
         if not resolved_ws:
@@ -2884,7 +2849,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             )
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         requested_ids, resolve_err = _resolve_requested_tag_ids(
             client,
             resolved_ws,
@@ -2920,7 +2885,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         ``POST /tasks/{slug}/update``.
         """
 
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update"
         if not resolved_ws:
@@ -2934,7 +2899,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             )
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         requested_ids, resolve_err = _resolve_requested_tag_ids(
             client,
             resolved_ws,
@@ -2970,7 +2935,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tags/create"
         if not resolved_ws:
@@ -3010,7 +2975,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 "model_type": resolved_model,
             }
         )
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -3027,7 +2992,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Update a tag's name and/or color."""
     
         method = "PUT"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tags/{tag_id}/update"
         if not resolved_ws:
@@ -3042,7 +3007,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 error="Tag update body must not be empty",
             )
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -3057,14 +3022,14 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Delete a tag permanently."""
     
         method = "DELETE"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tags/{tag_id}/destroy"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, tag_id=tag_id)
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -3078,14 +3043,14 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Duplicate an existing oTask task."""
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/duplicate"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
@@ -3101,7 +3066,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Move an oTask task to a different kanban column."""
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         update_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update"
         move_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/move"
@@ -3111,7 +3076,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         update_endpoint = update_template.format(ws_slug=resolved_ws, task_slug=task_slug)
         move_body = _compact_params({"board_column_id": board_column_id})
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, move_endpoint, json=move_body)
         except OtaskAPIError as exc:
@@ -3152,14 +3117,14 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Archive an oTask task."""
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/in-archive"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
@@ -3177,7 +3142,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         Accept parent_slug or parent_id; resolves slug to id automatically."""
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/parent"
         if not resolved_ws:
@@ -3196,7 +3161,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 lookup_endpoint = "/api/v1/ws/{ws_slug}/tasks/{parent_slug}".format(
                     ws_slug=resolved_ws, parent_slug=parent_slug
                 )
-                client = _get_client(config)
+                client = ctx.get_client(config)
                 try:
                     task_data = client.request("GET", lookup_endpoint)
                 except OtaskAPIError as exc:
@@ -3213,7 +3178,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
     
         body = _compact_params({"parent_id": resolved_parent_id})
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -3233,7 +3198,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/reminder"
         if not resolved_ws:
@@ -3241,7 +3206,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
         body = build_task_reminder_body(remind_at)
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -3262,14 +3227,14 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Remove a reminder from an oTask task."""
     
         method = "DELETE"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/reminder"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
@@ -3284,7 +3249,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Get monthly task calendar for an oTask workspace (format: YYYY-MM)."""
     
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/month-calendar"
         if not resolved_ws:
@@ -3292,7 +3257,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         params = _compact_params({"month": month})
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, params=params or None)
         except OtaskAPIError as exc:
@@ -3306,14 +3271,14 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """List kanban columns/stages for an oTask workspace."""
     
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/kanbans"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -3324,14 +3289,14 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """List tags available on kanban boards in a workspace."""
     
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/kanbans/tags"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -3346,7 +3311,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Fetch tasks for kanban board view. Requires paid plan (kanbans module)."""
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/kanbans/tasks"
         if not resolved_ws:
@@ -3354,7 +3319,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
     
         body = _compact_params({"project_slug": project_slug, "board_slug": board_slug})
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
@@ -3370,7 +3335,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Change the position/order of a tag in lists."""
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tags/{tag_id}/change-position"
         if not resolved_ws:
@@ -3378,7 +3343,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         endpoint = endpoint_template.format(ws_slug=resolved_ws, tag_id=tag_id)
     
         body = {"position": position}
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -3394,7 +3359,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Export tasks from a workspace."""
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/export"
         if not resolved_ws:
@@ -3402,7 +3367,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
     
         body = _compact_params({"project_slug": project_slug, "format": format})
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
@@ -3414,14 +3379,14 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Download an example CSV for task import."""
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/example-import"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
@@ -3442,7 +3407,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         - ``read``: return a single column by id (requires ``task_column_id``).
         """
     
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         base_template = "/api/v1/ws/{ws_slug}/tasks/columns"
         if not resolved_ws:
@@ -3459,7 +3424,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
                 )
             method = "GET"
             endpoint = f"/api/v1/ws/{resolved_ws}/tasks/columns/{task_column_id}"
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint)
             except OtaskAPIError as exc:
@@ -3469,7 +3434,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         # Default: list all columns via POST (oTask filter-style endpoint)
         method = "POST"
         endpoint = base_template.format(ws_slug=resolved_ws)
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
@@ -3486,7 +3451,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Create a task board column."""
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/columns"
         if not resolved_ws:
@@ -3497,7 +3462,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
             return _validation_error(method=method, endpoint=endpoint, error="Missing required field: name", missing_fields=["name"])
     
         body = _compact_params({"name": name, "color": color, "board_id": board_id})
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -3514,7 +3479,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Update a task board column."""
     
         method = "PUT"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/columns/{task_column_id}"
         if not resolved_ws:
@@ -3525,7 +3490,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         if not body:
             return _validation_error(method=method, endpoint=endpoint, error="Update body must not be empty")
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -3540,14 +3505,14 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Delete a task board column."""
     
         method = "DELETE"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/columns/{task_column_id}"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_column_id=task_column_id)
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
@@ -3563,14 +3528,14 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Toggle a task checklist item status."""
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/check/{checklist_item_id}/change-status"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug, checklist_item_id=checklist_item_id)
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
@@ -3595,7 +3560,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update-recurring"
         if not resolved_ws:
@@ -3605,7 +3570,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         body = _compact_params(recurring) if recurring else {}
         if not body:
             return _validation_error(method=method, endpoint=endpoint, error="recurring body must not be empty")
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
@@ -3620,14 +3585,14 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Disable recurring for a task."""
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/disable-recurring"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
@@ -3642,7 +3607,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Search subtasks/items within a specific task."""
     
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}"
         if not resolved_ws:
@@ -3652,7 +3617,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         if _is_missing(task_slug):
             return _validation_error(method=method, endpoint=endpoint, error="task_slug must not be empty")
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             subtasks, _task_obj = _fetch_task_subtasks(client, resolved_ws, task_slug)
         except OtaskAPIError as exc:
@@ -3672,14 +3637,14 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Get download info for a media attachment on a task."""
     
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/media/{media_slug}/download"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug, media_slug=media_slug)
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -3698,7 +3663,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         from pathlib import Path as _Path
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update-picture"
         if not resolved_ws:
@@ -3717,7 +3682,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
         file_bytes = local.read_bytes()
     
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(
                 method,
@@ -3745,7 +3710,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/list/get"
         if not resolved_ws:
@@ -3753,7 +3718,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
     
         body = _compact_params({"page": page, "per_page": per_page})
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
@@ -3774,7 +3739,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """
     
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/list/get-more"
         if not resolved_ws:
@@ -3782,7 +3747,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
     
         body = _compact_params({"page": page, "per_page": per_page})
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
@@ -3802,7 +3767,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """
     
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}"
         if not resolved_ws:
@@ -3817,7 +3782,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
         assert task_slug is not None
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             subtasks, _task_obj = _fetch_task_subtasks(client, resolved_ws, task_slug)
         except OtaskAPIError as exc:
@@ -3837,7 +3802,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         """Move a task to a different date on the calendar."""
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/move-calendar"
         if not resolved_ws:
@@ -3845,7 +3810,7 @@ def register_task_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
 
         body = _compact_params({"date": date})
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:

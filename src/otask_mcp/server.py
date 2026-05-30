@@ -55,6 +55,7 @@ from .server_core import (
     _normalize_error,
     _normalize_success,
     _pick_name,
+    _post_json,
     _resolve_ws_slug,
     _timeout_error,
     _validation_error,
@@ -372,44 +373,6 @@ def _get_json(method: str, endpoint: str, *, params: dict[str, Any] | None = Non
         return err
     return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-def _post_json(endpoint: str, *, body: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Perform a POST request with a JSON body and return a normalized tool result."""
-
-    method = "POST"
-    config = _config_factory()
-    client = _get_client(config)
-    data, err = _do_request(
-        client,
-        config,
-        method,
-        endpoint,
-        json=body or {},
-        ws_slug=_extract_ws_slug_from_endpoint(endpoint),
-    )
-    if err is not None:
-        return err
-    return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-def _compact_collection_response(
-    *,
-    method: str,
-    endpoint: str,
-    data: Any,
-    items: list[dict[str, Any]],
-    include_raw: bool,
-) -> dict[str, Any]:
-    """Return a normalized compact collection response with optional raw payload."""
-
-    compact_data: dict[str, Any] = {
-        "count": len(items),
-        "items": items,
-        "meta": _extract_response_meta(data),
-    }
-    if include_raw:
-        compact_data["raw"] = data
-    return _normalize_success(method=method, endpoint=endpoint, data=compact_data)
-
-
 
 # ---------------------------------------------------------------------------
 # Finance tools
@@ -447,16 +410,16 @@ def _compact_collection_response(
 # Users & Members
 # ---------------------------------------------------------------------------
 
-_TASK_TOOL_EXPORTS = register_task_tools(mcp, helpers=globals())
+_TASK_TOOL_EXPORTS = register_task_tools(mcp, ctx=_TOOL_CTX)
 globals().update(_TASK_TOOL_EXPORTS)
 
 _MISC_TOOL_EXPORTS = register_misc_tools(mcp, ctx=_TOOL_CTX)
 globals().update(_MISC_TOOL_EXPORTS)
 
-_CRM_TOOL_EXPORTS = register_crm_tools(mcp, helpers=globals())
+_CRM_TOOL_EXPORTS = register_crm_tools(mcp, ctx=_TOOL_CTX)
 globals().update(_CRM_TOOL_EXPORTS)
 
-_PROJECTS_TOOL_EXPORTS = register_projects_tools(mcp, helpers=globals())
+_PROJECTS_TOOL_EXPORTS = register_projects_tools(mcp, ctx=_TOOL_CTX)
 globals().update(_PROJECTS_TOOL_EXPORTS)
 _ARTICLES_TOOL_EXPORTS = register_articles_tools(mcp, ctx=_TOOL_CTX)
 globals().update(_ARTICLES_TOOL_EXPORTS)
