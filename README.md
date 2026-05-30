@@ -1,6 +1,6 @@
-# oTask MCP
+# oTask API MCP
 
-`otask-mcp` — MCP stdio-сервер для oTask API.
+**oTask API MCP** (`otask-mcp`) — MCP stdio-сервер-обёртка над oTask API.
 
 Он подключается к Cursor, Claude Desktop/Code, Codex CLI и другим MCP-клиентам и даёт инструменты для:
 - задач и подзадач
@@ -44,6 +44,24 @@
 - `otask_workspace_cleanup` — массовая очистка сущностей по префиксу имени (`dry_run` + `confirm`)
 - `otask_crm_company_update` — обновление полей CRM-компании
 - Wave 4 fixes: reminder body, calendar fallback, status resolution, schema discovery для hidden tools
+
+---
+
+## Как получить код
+
+Используйте **`git clone`**, а не zip-архив с [GitHub Releases](https://github.com/pafozz/otask-mcp/releases):
+
+- В zip **нет** каталога `.git/` — не видна история коммитов, сложнее откаты и сравнение версий.
+- На Windows 11 проводник может открыть zip как обычную папку — кажется, что репозиторий уже на месте, хотя это не git checkout.
+
+```bash
+git clone https://github.com/pafozz/otask-mcp.git
+cd otask-mcp
+```
+
+Для воспроизводимой установки пиньте тег: `git checkout v1.4.0` (или актуальный из [CHANGELOG.md](CHANGELOG.md)).
+
+> Старые release zip на GitHub лучше не раздавать клиентам — только clone или pin по тегу.
 
 ---
 

@@ -1,5 +1,4 @@
 ﻿# CI audit (WP1 → input for WP6)
-
 Audit date: 2026-05-30 · branch `wp1/repo-hygiene` · repo `pafozz/otask-mcp`.
 
 ## Workflows
