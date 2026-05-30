@@ -9,7 +9,6 @@ from otask_mcp.tools._member_resolver import (
     score_candidate,
 )
 
-
 MEMBERS_PAYLOAD = {
     "success": True,
     "data": {

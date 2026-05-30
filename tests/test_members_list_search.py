@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from otask_mcp.tools._member_resolver import apply_members_list_search, extract_member_items
 
-
 MEMBERS_PAYLOAD = {
     "success": True,
     "data": {

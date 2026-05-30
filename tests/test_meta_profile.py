@@ -21,7 +21,6 @@ from otask_mcp import server
 from otask_mcp.client import OtaskAPIError
 from otask_mcp.config import OtaskConfig
 
-
 # ── FakeClient (mirrors test_tools_read.py pattern) ──────────────────────────
 
 
