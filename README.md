@@ -59,11 +59,17 @@ python -m pip install -e .
 cp .env.example .env
 ```
 
-Минимальный `.env`:
+Минимальный `.env` (логин/пароль):
 
 ```bash
 OTASK_USER=...
 OTASK_PASSWORD=...
+```
+
+Минимальный `.env` (API-токен, без login):
+
+```bash
+OTASK_API_TOKEN=...
 ```
 
 Рекомендуемый `.env`:
@@ -85,6 +91,8 @@ python -m otask_mcp
 ---
 
 ## Базовые настройки
+
+**Аутентификация:** `OTASK_API_TOKEN` **или** пара `OTASK_USER` + `OTASK_PASSWORD`. При 401 с одним только токеном клиент вернёт понятную ошибку; с парой логин/пароль — одна повторная попытка через login.
 
 - `OTASK_BASE_URL` (default: `https://api.otask.ru`)
 - `OTASK_TIMEOUT` (default: `30`)

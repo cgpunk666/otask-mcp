@@ -39,21 +39,27 @@ def register_misc_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
         """Report oTask auth/configuration status without exposing secrets."""
 
         config = ctx.config_factory()
-        endpoint = "/api/v1/auth/login"
-        method = "POST"
+        auth_mode = "api_token" if config.uses_api_token else "login"
+        endpoint = "OTASK_API_TOKEN" if config.uses_api_token else "/api/v1/auth/login"
+        method = "CONFIG" if config.uses_api_token else "POST"
         status: dict[str, Any] = {
             "credentials_configured": config.has_credentials,
+            "auth_mode": auth_mode,
             "default_ws_slug_configured": bool(config.default_ws_slug),
             "base_url_configured": bool(config.base_url),
         }
         if not config.has_credentials:
             return _make_error(
-                "OTASK_USER and OTASK_PASSWORD are required for authenticated requests",
+                "OTASK_API_TOKEN or OTASK_USER and OTASK_PASSWORD are required for authenticated requests",
                 detail={"method": method, "endpoint": endpoint, "data": status},
                 method=method,
                 endpoint=endpoint,
                 data=status,
             )
+
+        if config.uses_api_token:
+            status.update({"authenticated": True, "api_token_configured": True})
+            return _normalize_success(method=method, endpoint=endpoint, data=status)
 
         client = ctx.get_client(config)
         if getattr(client, "token", None):
