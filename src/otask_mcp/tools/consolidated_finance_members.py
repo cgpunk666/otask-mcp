@@ -11,6 +11,19 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
+from ..client import OtaskAPIError
+from ..context import ToolContext
+from ..server_core import (
+    _compact_params,
+    _do_request,
+    _extract_ws_slug_from_endpoint,
+    _is_missing,
+    _missing_ws_error,
+    _normalize_error,
+    _normalize_success,
+    _resolve_ws_slug,
+    _validation_error,
+)
 from ._envelopes import (
     build_category_create_body,
     build_payment_create_body,
@@ -27,20 +40,6 @@ from ._envelopes import (
     resolve_type_id,
 )
 
-
-from ..context import ToolContext
-from ..server_core import (
-    _compact_params,
-    _do_request,
-    _extract_ws_slug_from_endpoint,
-    _is_missing,
-    _missing_ws_error,
-    _normalize_error,
-    _normalize_success,
-    _resolve_ws_slug,
-    _validation_error,
-)
-from ..client import OtaskAPIError
 
 def register_consolidated_finance_members_tools(
     mcp_server: FastMCP, *, ctx: ToolContext
@@ -63,13 +62,14 @@ def register_consolidated_finance_members_tools(
         """Load current payment state for merge-before-update flows."""
 
         get_endpoint = f"/api/v1/ws/{resolved_ws}/payments/{payment_slug}"
+        payment_obj: dict[str, Any] | None = None
         try:
             current_data = client.request("GET", get_endpoint)
             payment_obj = extract_payment_object(current_data)
-            if payment_obj:
-                return payment_obj, None
         except OtaskAPIError:
-            pass
+            payment_obj = None
+        if payment_obj:
+            return payment_obj, None
 
         list_endpoint = f"/api/v1/ws/{resolved_ws}/payments"
         list_data, list_err = _do_request(
@@ -434,7 +434,7 @@ def register_consolidated_finance_members_tools(
                     days = max((d_to - d_from).days, 1)
                     burn_rate = round(total_expense / days, 2)
                 except (ValueError, TypeError):
-                    pass
+                    burn_rate = None
 
             summary_result: dict[str, Any] = {
                 "ok": True,

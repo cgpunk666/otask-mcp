@@ -17,7 +17,7 @@ from otask_mcp.tools._crm_helpers import (
 )
 from otask_mcp.tools._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 
-
+from ..client import OtaskAPIError
 from ..context import ToolContext
 from ..server_core import (
     _compact_collection_response,
@@ -32,12 +32,12 @@ from ..server_core import (
     _normalize_error,
     _normalize_success,
     _pick_name,
+    _post_json,
     _resolve_ws_slug,
     _validation_error,
 )
-from ..client import OtaskAPIError
 from ._pagination import paginate_all as _paginate_all
-from ..server_core import _post_json
+
 
 def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> None:
     """Register 4 consolidated CRM tools that replace the original 18."""
@@ -114,12 +114,12 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
         include_raw: bool = False,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Manage CRM companies. Actions: ``list``, ``create``, ``update``.
+        f"""Manage CRM companies. Actions: ``list``, ``create``, ``update``.
 
-        ``list``: Search/list companies with pagination ({pagination_doc}).
+        ``list``: Search/list companies with pagination ({LIST_PAGINATION_DOC}).
         ``create``: Create a new company (``name`` is required).
         ``update``: Update a company by ``company_slug`` or ``company_id``.
-        """.format(pagination_doc=LIST_PAGINATION_DOC)
+        """
 
         action = action.strip().lower()
         config = ctx.config_factory()
@@ -248,12 +248,12 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
         include_raw: bool = False,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Manage CRM contacts. Actions: ``list``, ``create``, ``update``.
+        f"""Manage CRM contacts. Actions: ``list``, ``create``, ``update``.
 
-        ``list``: Search/list contacts with pagination ({pagination_doc}).
+        ``list``: Search/list contacts with pagination ({LIST_PAGINATION_DOC}).
         ``create``: Create a contact (``name`` is required).
         ``update``: Update a contact by ``contact_slug``.
-        """.format(pagination_doc=LIST_PAGINATION_DOC)
+        """
 
         action = action.strip().lower()
         config = ctx.config_factory()
@@ -373,14 +373,14 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
         auto_paginate: bool = False,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Manage CRM deals. Actions: ``list``, ``list_compact``, ``get``, ``create``, ``update``.
+        f"""Manage CRM deals. Actions: ``list``, ``list_compact``, ``get``, ``create``, ``update``.
 
-        ``list``: Raw deal list for a funnel (``funnel`` id required; {pagination_doc}).
+        ``list``: Raw deal list for a funnel (``funnel`` id required; {LIST_PAGINATION_DOC}).
         ``list_compact``: Compact deal list with projection (``funnel`` id required).
         ``get``: Fetch a single deal by ``deal_slug``.
         ``create``: Create a deal (``name`` is required; ``funnel_id``/``status_id`` auto-resolve when omitted).
         ``update``: Update a deal by ``deal_slug``.
-        """.format(pagination_doc=LIST_PAGINATION_DOC)
+        """
 
         action = action.strip().lower()
         config = ctx.config_factory()

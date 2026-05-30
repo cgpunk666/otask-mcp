@@ -15,6 +15,7 @@ from .client import OtaskAPIError, OtaskClient
 from .config import OtaskConfig
 from .structured_logging import ensure_correlation_id, log_tool_event
 
+
 def _compact_params(params: dict[str, Any]) -> dict[str, Any]:
     """Drop query parameters that were not provided by the caller."""
 

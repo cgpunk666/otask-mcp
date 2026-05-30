@@ -7,14 +7,14 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
+from otask_mcp.tools._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 from otask_mcp.tools._storage_helpers import (
     build_storage_create_folder_body,
     build_storage_upload_file_variants,
     normalize_optional_storage_slug,
 )
-from otask_mcp.tools._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 
-
+from ..client import OtaskAPIError
 from ..context import ToolContext
 from ..server_core import (
     _compact_params,
@@ -26,7 +26,7 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
-from ..client import OtaskAPIError
+
 
 def register_consolidated_simple_tools(
     mcp_server: FastMCP, *, ctx: ToolContext
@@ -58,16 +58,16 @@ def register_consolidated_simple_tools(
         per_page: int | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Consolidated KB article tool.
+        f"""Consolidated KB article tool.
 
         Actions: list, get, create, update, delete.
 
-        - list: optional pagination via ``limit``/``page`` ({pagination_doc})
+        - list: optional pagination via ``limit``/``page`` ({LIST_PAGINATION_DOC})
         - get: requires article_slug
         - create: requires name (content optional, auto update-step)
         - update: requires article_slug, at least one of name/content
         - delete: requires article_slug (archive-then-delete flow)
-        """.format(pagination_doc=LIST_PAGINATION_DOC)
+        """
 
         if action == "list":
             page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
@@ -144,6 +144,7 @@ def register_consolidated_simple_tools(
 
             # The oTask API silently ignores ``content`` on the create endpoint.
             # If content was provided, push it via the update endpoint.
+            content_update_warning: str | None = None
             if content is not None and content.strip():
                 created_slug: str | None = None
                 if isinstance(data, dict):
@@ -160,11 +161,16 @@ def register_consolidated_simple_tools(
                         data = client.request(
                             "POST", update_endpoint, json={"content": content}
                         )
-                    except OtaskAPIError:
-                        pass
+                    except OtaskAPIError as exc:
+                        content_update_warning = (
+                            "Article created but content update failed: "
+                            f"{exc.message or exc.status_code}"
+                        )
 
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
             result.setdefault("_meta", {})["action"] = "create"
+            if content_update_warning:
+                result["_meta"]["content_update_warning"] = content_update_warning
             return result
 
         elif action == "update":

@@ -35,10 +35,10 @@ def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         limit: int | None = None,
         per_page: int | None = None,
     ) -> dict[str, Any]:
-        """List knowledge base articles in a workspace.
+        f"""List knowledge base articles in a workspace.
 
-        {pagination_doc}
-        """.format(pagination_doc=LIST_PAGINATION_DOC)
+        {LIST_PAGINATION_DOC}
+        """
 
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "GET"
@@ -120,6 +120,7 @@ def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         # The oTask API silently ignores ``content`` on the create endpoint.
         # If content was provided, push it via the update endpoint.
+        content_update_warning: str | None = None
         if content is not None and content.strip():
             created_slug: str | None = None
             if isinstance(data, dict):
@@ -132,12 +133,16 @@ def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
                 update_endpoint = f"/api/v1/ws/{resolved_ws}/articles/{created_slug}/update"
                 try:
                     data = client.request("POST", update_endpoint, json={"content": content})
-                except OtaskAPIError:
-                    # Creation succeeded but content update failed – return
-                    # create data anyway with a note.
-                    pass
+                except OtaskAPIError as exc:
+                    content_update_warning = (
+                        "Article created but content update failed: "
+                        f"{exc.message or exc.status_code}"
+                    )
 
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        if content_update_warning:
+            result.setdefault("_meta", {})["content_update_warning"] = content_update_warning
+        return result
 
     @mcp_server.tool(annotations=_ann(idi=True))
     def otask_article_update(

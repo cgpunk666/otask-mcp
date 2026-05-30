@@ -7,9 +7,7 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
-from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
-
-
+from ..client import OtaskAPIError
 from ..context import ToolContext
 from ..server_core import (
     _compact_params,
@@ -21,9 +19,10 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
-from ..client import OtaskAPIError
-from .compact_output import apply_compact_output as _apply_compact_output
+from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 from ._pagination import paginate_all as _paginate_all
+from .compact_output import apply_compact_output as _apply_compact_output
+
 
 def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
     """Register members tools on the provided FastMCP instance."""
@@ -46,9 +45,9 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         max_pages: int | None = None,
         auto_paginate: bool = False,
     ) -> dict[str, Any]:
-        """List workspace members (paginated).
+        f"""List workspace members (paginated).
 
-        {pagination_doc}
+        {LIST_PAGINATION_DOC}
 
         Optional optimizations:
         - ``format``: output format — "json" (default), "compact", or "summary".
@@ -56,7 +55,7 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         - ``max_items``: cap number of returned items.
         - ``auto_paginate``: fetch multiple pages automatically.
         - ``max_pages``: max pages when auto_paginate is used.
-        """.format(pagination_doc=LIST_PAGINATION_DOC)
+        """
 
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "GET"

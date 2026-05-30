@@ -7,9 +7,7 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
-from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
-
-
+from ..client import OtaskAPIError
 from ..context import ToolContext
 from ..server_core import (
     _compact_params,
@@ -22,7 +20,8 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
-from ..client import OtaskAPIError
+from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
+
 
 def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
     """Register clients tools on the provided FastMCP instance."""
@@ -40,10 +39,10 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         per_page: int | None = None,
         search: str | None = None,
     ) -> dict[str, Any]:
-        """List clients with optional pagination and search filters.
+        f"""List clients with optional pagination and search filters.
 
-        {pagination_doc}
-        """.format(pagination_doc=LIST_PAGINATION_DOC)
+        {LIST_PAGINATION_DOC}
+        """
 
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "GET"

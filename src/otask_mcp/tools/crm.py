@@ -17,7 +17,7 @@ from otask_mcp.tools._crm_helpers import (
 )
 from otask_mcp.tools._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 
-
+from ..client import OtaskAPIError
 from ..context import ToolContext
 from ..server_core import (
     _compact_collection_response,
@@ -36,8 +36,8 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
-from ..client import OtaskAPIError
 from ._pagination import paginate_all as _paginate_all
+
 
 def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
     """Register CRM-domain tools on the provided FastMCP instance."""
@@ -219,10 +219,10 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         query: str | None = None,
         status_id: int | str | None = None,
     ) -> dict[str, Any]:
-        """List raw CRM deals for a funnel with optional server-side filters.
+        f"""List raw CRM deals for a funnel with optional server-side filters.
 
-        {pagination_doc}
-        """.format(pagination_doc=LIST_PAGINATION_DOC)
+        {LIST_PAGINATION_DOC}
+        """
 
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "POST"
@@ -251,10 +251,10 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         include_raw: bool = False,
         auto_paginate: bool = False,
     ) -> dict[str, Any]:
-        """List CRM deals for a funnel and return lightweight deal records.
+        f"""List CRM deals for a funnel and return lightweight deal records.
 
-        {pagination_doc}
-        """.format(pagination_doc=LIST_PAGINATION_DOC)
+        {LIST_PAGINATION_DOC}
+        """
 
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "POST"
@@ -334,10 +334,10 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         query: str | None = None,
         include_raw: bool = False,
     ) -> dict[str, Any]:
-        """List CRM contacts with pagination/search and return compact records.
+        f"""List CRM contacts with pagination/search and return compact records.
 
-        {pagination_doc}
-        """.format(pagination_doc=LIST_PAGINATION_DOC)
+        {LIST_PAGINATION_DOC}
+        """
 
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "POST"
@@ -369,10 +369,10 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         query: str | None = None,
         include_raw: bool = False,
     ) -> dict[str, Any]:
-        """List CRM companies with pagination/search and return compact records.
+        f"""List CRM companies with pagination/search and return compact records.
 
-        {pagination_doc}
-        """.format(pagination_doc=LIST_PAGINATION_DOC)
+        {LIST_PAGINATION_DOC}
+        """
 
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "POST"

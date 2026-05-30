@@ -74,7 +74,7 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
         config: Any, ws_slug: str | None, method: str, endpoint_template: str
     ) -> tuple[str | None, dict[str, Any] | None]:
         """Resolve workspace slug and return (slug, error) tuple."""
-        from ..server import _resolve_ws_slug, _missing_ws_error
+        from ..server_core import _missing_ws_error, _resolve_ws_slug
 
         resolved = _resolve_ws_slug(config, ws_slug)
         if not resolved:
@@ -97,14 +97,13 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
         a shortlist of candidate tasks the agent can act on directly.
         Returns 3-10 ranked matches with compact task fields.
         """
-        from ..server import (
+        from ..server import _config_factory, _get_client
+        from ..server_core import (
             _compact_params,
             _compact_task,
-            _config_factory,
             _do_request,
             _extract_compact_pagination,
             _extract_task_items,
-            _get_client,
             _normalize_success,
             _validation_error,
         )
@@ -143,7 +142,11 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
         if err is not None:
             return err
 
-        from ..tools._envelopes import post_filter_tasks, strip_task_search_params, _soft_text_contains
+        from ..tools._envelopes import (
+            _soft_text_contains,
+            post_filter_tasks,
+            strip_task_search_params,
+        )
 
         tasks = _extract_task_items(data)
         if not tasks:
@@ -254,13 +257,12 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
         budget vs expenses indicator, and member load overview.
         Produces a structured summary — not raw API payload.
         """
-        from ..server import (
+        from ..server import _config_factory, _get_client
+        from ..server_core import (
             _compact_params,
             _compact_task,
-            _config_factory,
             _do_request,
             _extract_task_items,
-            _get_client,
             _normalize_success,
             _validation_error,
         )
@@ -471,13 +473,12 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
         Returns active task count, overdue count, timers running indicators,
         and recent activity summary. Accepts a member name, email, or ID.
         """
-        from ..server import (
+        from ..server import _config_factory, _get_client
+        from ..server_core import (
             _compact_params,
             _compact_task,
-            _config_factory,
             _do_request,
             _extract_task_items,
-            _get_client,
             _make_error,
             _normalize_success,
         )
@@ -552,7 +553,7 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
                 overdue_count += 1
             # Active = not done and recent activity
             col_name = (t.get("column_name") or t.get("status_name") or "").casefold()
-            if not col_name or "done" not in col_name and "заверш" not in col_name:
+            if not col_name or ("done" not in col_name and "заверш" not in col_name):
                 active_count += 1
 
         # Per-project breakdown
@@ -623,13 +624,12 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
         ``since`` accepts ISO-8601 strings or human phrases like '2h', '1d', '3d',
         '1w'. Returns a compact changelog grouped by change type.
         """
-        from ..server import (
+        from ..server import _config_factory, _get_client
+        from ..server_core import (
             _compact_params,
             _compact_task,
-            _config_factory,
             _do_request,
             _extract_task_items,
-            _get_client,
             _normalize_success,
             _validation_error,
         )
@@ -721,13 +721,12 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
 
         Returns grouped summary so agents can triage work immediately.
         """
-        from ..server import (
+        from ..server import _config_factory, _get_client
+        from ..server_core import (
             _compact_params,
             _compact_task,
-            _config_factory,
             _do_request,
             _extract_task_items,
-            _get_client,
             _normalize_success,
         )
 
@@ -833,20 +832,26 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
 # ── standalone helper ────────────────────────────────────────────────────
 
 
+def _parse_iso_since(text: str) -> datetime | None:
+    """Parse ISO-8601 timestamp; return None when the string is not ISO."""
+    try:
+        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
+
+
 def _parse_human_since(raw: str) -> datetime | None:
     """Parse since as ISO-8601 or shorthand like '2h', '1d', '7d', '2w'."""
     if not raw or not raw.strip():
         return None
 
     text = raw.strip()
-    # ISO-8601
-    try:
-        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=UTC)
-        return dt.astimezone(UTC)
-    except ValueError:
-        pass
+    iso_dt = _parse_iso_since(text)
+    if iso_dt is not None:
+        return iso_dt
 
     # Shorthand
     suffixes = {

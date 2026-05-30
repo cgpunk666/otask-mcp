@@ -11,32 +11,33 @@ from mcp.server.fastmcp import FastMCP
 from .client import OtaskClient
 from .config import OtaskConfig
 from .context import ToolContext, build_tool_context
-from .tool_inventory import classify_domain, expand_domains
-from .tool_inventory import domain_tag as _domain_tag
-from .tools.clients import register_clients_tools
-from .tools.crm import register_crm_tools
-from .tools.articles import register_articles_tools
-from .tools.accounts import register_accounts_tools
-from .tools.members import register_members_tools
-from .tools.finance import register_finance_tools
-from .tools.storage import register_storage_tools
-from .tools.projects import register_projects_tools
-from .tools.tasks import register_task_tools
-from .tools.misc import register_misc_tools
-from .tools._pagination import paginate_all as _paginate_all  # noqa: F401 — accessed via globals()
-from .tools.compact_output import apply_compact_output as _apply_compact_output  # noqa: F401 — accessed via globals()
-from .tools.consolidated_crm import register_consolidated_crm_tools
-from .tools.consolidated_simple import register_consolidated_simple_tools
-from .tools.consolidated_finance_members import register_consolidated_finance_members_tools
-from .tools.discovery import register_discovery_tools
-from .tools.scenarios import register_scenarios_tools
-from .tools.workspace_tools import register_workspace_tools
 from .server_core import (
     _do_request,
     _extract_ws_slug_from_endpoint,
     _normalize_success,
 )
-
+from .tool_inventory import classify_domain, expand_domains
+from .tool_inventory import domain_tag as _domain_tag
+from .tools._pagination import paginate_all as _paginate_all  # noqa: F401 — accessed via globals()
+from .tools.accounts import register_accounts_tools
+from .tools.articles import register_articles_tools
+from .tools.clients import register_clients_tools
+from .tools.compact_output import (
+    apply_compact_output as _apply_compact_output,  # noqa: F401 — accessed via globals()
+)
+from .tools.consolidated_crm import register_consolidated_crm_tools
+from .tools.consolidated_finance_members import register_consolidated_finance_members_tools
+from .tools.consolidated_simple import register_consolidated_simple_tools
+from .tools.crm import register_crm_tools
+from .tools.discovery import register_discovery_tools
+from .tools.finance import register_finance_tools
+from .tools.members import register_members_tools
+from .tools.misc import register_misc_tools
+from .tools.projects import register_projects_tools
+from .tools.scenarios import register_scenarios_tools
+from .tools.storage import register_storage_tools
+from .tools.tasks import register_task_tools
+from .tools.workspace_tools import register_workspace_tools
 
 mcp = FastMCP("otask")
 _TOOL_CTX: ToolContext = build_tool_context(runtime_module=sys.modules[__name__])
