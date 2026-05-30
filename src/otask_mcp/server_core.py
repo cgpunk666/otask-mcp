@@ -1,7 +1,7 @@
 """Shared runtime helpers for oTask MCP tool handlers.
 
 Extracted from ``server.py`` so tool modules can import explicitly instead of
-using the helpers=globals() service-locator pattern.
+via explicit imports instead of a service-locator dict.
 """
 
 from __future__ import annotations

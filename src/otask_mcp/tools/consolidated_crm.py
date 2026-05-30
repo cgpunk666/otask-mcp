@@ -18,67 +18,32 @@ from otask_mcp.tools._crm_helpers import (
 from otask_mcp.tools._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 
 
-def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> None:
+from ..context import ToolContext
+from ..server_core import (
+    _compact_collection_response,
+    _compact_params,
+    _compact_people,
+    _do_request,
+    _extract_items,
+    _extract_ws_slug_from_endpoint,
+    _first_present,
+    _is_missing,
+    _missing_ws_error,
+    _normalize_error,
+    _normalize_success,
+    _pick_name,
+    _resolve_ws_slug,
+    _validation_error,
+)
+from ..client import OtaskAPIError
+from ._pagination import paginate_all as _paginate_all
+from ..server_core import _post_json
+
+def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> None:
     """Register 4 consolidated CRM tools that replace the original 18."""
 
     def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
         return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
-
-    OtaskAPIError = helpers["OtaskAPIError"]
-
-    def _compact_params(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_compact_params"](*args, **kwargs)
-
-    def _compact_collection_response(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_compact_collection_response"](*args, **kwargs)
-
-    def _config_factory(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_config_factory"](*args, **kwargs)
-
-    def _do_request(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_do_request"](*args, **kwargs)
-
-    def _extract_items(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_extract_items"](*args, **kwargs)
-
-    def _extract_ws_slug_from_endpoint(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_extract_ws_slug_from_endpoint"](*args, **kwargs)
-
-    def _first_present(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_first_present"](*args, **kwargs)
-
-    def _get_client(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_get_client"](*args, **kwargs)
-
-    def _is_missing(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_is_missing"](*args, **kwargs)
-
-    def _missing_ws_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_missing_ws_error"](*args, **kwargs)
-
-    def _normalize_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_normalize_error"](*args, **kwargs)
-
-    def _normalize_success(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_normalize_success"](*args, **kwargs)
-
-    def _pick_name(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_pick_name"](*args, **kwargs)
-
-    def _compact_people(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_compact_people"](*args, **kwargs)
-
-    def _post_json(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_post_json"](*args, **kwargs)
-
-    def _resolve_ws_slug(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_resolve_ws_slug"](*args, **kwargs)
-
-    def _validation_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_validation_error"](*args, **kwargs)
-
-    def _paginate_all(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_paginate_all"](*args, **kwargs)
 
     # ------------------------------------------------------------------
     # Compact projection helpers
@@ -157,7 +122,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
         """.format(pagination_doc=LIST_PAGINATION_DOC)
 
         action = action.strip().lower()
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
 
         # --- list ---
@@ -170,7 +135,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
             endpoint = endpoint_template.format(ws_slug=resolved_ws)
             body = _compact_params({"page": page, "per_page": per_page, "query": query})
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -207,7 +172,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
                 description=description,
             )
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -250,7 +215,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
                     error="CRM company update body must not be empty",
                 )
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -291,7 +256,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
         """.format(pagination_doc=LIST_PAGINATION_DOC)
 
         action = action.strip().lower()
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
 
         # --- list ---
@@ -304,7 +269,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
             endpoint = endpoint_template.format(ws_slug=resolved_ws)
             body = _compact_params({"page": page, "per_page": per_page, "query": query})
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -339,7 +304,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
                 position=position,
             )
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -371,7 +336,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
             if not body:
                 return _validation_error(method=method, endpoint=endpoint, error="CRM contact update body must not be empty")
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -418,7 +383,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
         """.format(pagination_doc=LIST_PAGINATION_DOC)
 
         action = action.strip().lower()
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
 
         # --- list (raw) ---
@@ -450,7 +415,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
             endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
             body = _compact_params({"page": page, "per_page": per_page, "query": query, "status_id": status_id})
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
 
             # --- auto_paginate path ---
             if auto_paginate:
@@ -519,7 +484,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
                 return _validation_error(method=method, endpoint=endpoint_template, error="deal_slug is required for get action", missing_fields=["deal_slug"])
             endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=deal_slug)
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             data, err = _do_request(client, config, method, endpoint)
             if err is not None:
                 return err
@@ -541,7 +506,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
                     missing_fields=["name"],
                 )
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 resolved_funnel_id, resolved_status_id, resolve_error = resolve_deal_funnel_and_status(
                     client,
@@ -605,7 +570,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
             if not body:
                 return _validation_error(method=method, endpoint=endpoint, error="CRM deal update body must not be empty")
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -647,7 +612,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
         """
 
         action = action.strip().lower()
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
 
         # --- list funnels ---
@@ -657,7 +622,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             endpoint = endpoint_template.format(ws_slug=resolved_ws)
-            client = _get_client(config)
+            client = ctx.get_client(config)
             data, err = _do_request(client, config, method, endpoint)
             if err is not None:
                 return err
@@ -680,7 +645,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
                 )
 
             body = {"name": name}
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -701,7 +666,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
             if not body:
                 return _validation_error(method=method, endpoint=endpoint, error="CRM funnel update body must not be empty")
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -718,7 +683,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
                 return _validation_error(method=method, endpoint=endpoint_template, error="funnel id is required for delete action", missing_fields=["funnel"])
             endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             data, err = _do_request(client, config, method, endpoint)
             if err is not None:
                 return err
@@ -762,7 +727,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
                 )
 
             body = _compact_params({"name": name, "color": color})
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -785,7 +750,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
             if not body:
                 return _validation_error(method=method, endpoint=endpoint, error="CRM funnel status update body must not be empty")
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             try:
                 data = client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
@@ -804,7 +769,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, helpers: dict[str, A
                 return _validation_error(method=method, endpoint=endpoint_template, error="status id is required for status_delete action", missing_fields=["status"])
             endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel, status=status)
 
-            client = _get_client(config)
+            client = ctx.get_client(config)
             data, err = _do_request(client, config, method, endpoint)
             if err is not None:
                 return err

@@ -437,15 +437,15 @@ globals().update(_STORAGE_TOOL_EXPORTS)
 _WORKSPACE_TOOL_EXPORTS = register_workspace_tools(mcp, ctx=_TOOL_CTX)
 globals().update(_WORKSPACE_TOOL_EXPORTS)
 
-register_consolidated_crm_tools(mcp, helpers=globals())
-register_consolidated_simple_tools(mcp, helpers=globals())
-register_consolidated_finance_members_tools(mcp, helpers=globals())
+register_consolidated_crm_tools(mcp, ctx=_TOOL_CTX)
+register_consolidated_simple_tools(mcp, ctx=_TOOL_CTX)
+register_consolidated_finance_members_tools(mcp, ctx=_TOOL_CTX)
 
 _SCENARIOS_TOOL_EXPORTS = register_scenarios_tools(mcp)
 globals().update(_SCENARIOS_TOOL_EXPORTS)
 
 # Meta-profile discovery tools (always registered for otask_tool_search/build-inventory)
-_DISCOVERY_TOOL_EXPORTS = register_discovery_tools(mcp, helpers=globals())
+_DISCOVERY_TOOL_EXPORTS = register_discovery_tools(mcp, ctx=_TOOL_CTX)
 globals().update(_DISCOVERY_TOOL_EXPORTS)
 
 # Snapshot of ALL registered tools BEFORE profile filtering.
