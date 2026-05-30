@@ -36,7 +36,7 @@ class FakeClient:
         self.response = response if response is not None else {"data": {"id": 1, "slug": "item-1"}}
         self.requests: list[dict[str, Any]] = []
 
-    def __enter__(self) -> "FakeClient":
+    def __enter__(self) -> FakeClient:
         return self
 
     def __exit__(self, *exc_info: object) -> None:
@@ -66,7 +66,7 @@ def fake_setup(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
             user="user",
             password="pw",
             base_url="https://api.test",
-            default_ws_slug="main",
+            default_ws_slug="00000000-0000-0000-0000-000000000001",
         ),
         "response": {"data": {"id": 42, "slug": "item-42"}},
     }
@@ -158,7 +158,7 @@ def test_workspace_cleanup_finds_payments_by_description(monkeypatch: pytest.Mon
     }
 
     result = server.otask_workspace_cleanup(
-        ws_slug="main",
+        ws_slug="00000000-0000-0000-0000-000000000001",
         prefix="FullSim",
         entity_types=["payments"],
         confirm=False,
@@ -172,16 +172,16 @@ def test_workspace_cleanup_finds_payments_by_description(monkeypatch: pytest.Mon
 
 def test_workspace_cleanup_finds_projects_and_crm(monkeypatch: pytest.MonkeyPatch, fake_setup: dict[str, Any]) -> None:
     responses: dict[tuple[str, str], Any] = {
-        ("GET", "/api/v1/ws/main/panel/projects"): {
+        ("GET", "/api/v1/ws/00000000-0000-0000-0000-000000000001/panel/projects"): {
             "items": [{"id": 46787, "slug": "proj-slug", "name": "FullSim Sprint"}],
             "meta": {"last_page": 1},
         },
-        ("POST", "/api/v1/ws/main/crm/companies"): {
+        ("POST", "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/companies"): {
             "items": [{"id": 31607, "name": "FullSim Client Co"}],
             "meta": {"last_page": 1},
         },
-        ("GET", "/api/v1/ws/main/crm/funnels"): {"funnels": [{"id": 9097, "name": "Sales"}]},
-        ("POST", "/api/v1/ws/main/crm/funnels/9097/deals/list"): {
+        ("GET", "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/funnels"): {"funnels": [{"id": 9097, "name": "Sales"}]},
+        ("POST", "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/funnels/9097/deals/list"): {
             "items": [{"id": 65252, "name": "FullSim Deal"}],
             "meta": {"last_page": 1},
         },
@@ -200,7 +200,7 @@ def test_workspace_cleanup_finds_projects_and_crm(monkeypatch: pytest.MonkeyPatc
     )
 
     result = server.otask_workspace_cleanup(
-        ws_slug="main",
+        ws_slug="00000000-0000-0000-0000-000000000001",
         prefix="FullSim",
         entity_types=["projects", "crm_companies", "crm_deals"],
         confirm=False,

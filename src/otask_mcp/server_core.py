@@ -7,6 +7,7 @@ via explicit imports instead of a service-locator dict.
 from __future__ import annotations
 
 import time
+import uuid
 from typing import Any
 
 import httpx
@@ -14,6 +15,7 @@ import httpx
 from .client import OtaskAPIError, OtaskClient
 from .config import OtaskConfig
 from .structured_logging import ensure_correlation_id, log_tool_event
+
 
 def _compact_params(params: dict[str, Any]) -> dict[str, Any]:
     """Drop query parameters that were not provided by the caller."""
@@ -176,13 +178,78 @@ def _normalize_error(error: OtaskAPIError, *, method: str, endpoint: str) -> dic
         **extra,
     )
 
+def validate_ws_slug(slug: str) -> str | None:
+    """Return an error message when ``slug`` is not a workspace UUID, else ``None``."""
+
+    text = slug.strip()
+    if not text:
+        return "ws_slug must not be empty"
+    try:
+        uuid.UUID(text)
+    except ValueError:
+        return (
+            f"ws_slug must be a workspace UUID (got {text!r}). "
+            "Human-readable workspace names are not accepted. "
+            "Use otask_teams_list to copy the UUID slug."
+        )
+    return None
+
+
 def _missing_ws_error(*, method: str, endpoint: str) -> dict[str, Any]:
     return _make_error(
         "ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured",
         detail={"method": method.upper(), "endpoint": endpoint},
         method=method.upper(),
         endpoint=endpoint,
+        error_code="missing_ws_slug",
     )
+
+
+def _invalid_ws_slug_error(
+    *,
+    method: str,
+    endpoint: str,
+    slug: str,
+    message: str | None = None,
+) -> dict[str, Any]:
+    """Return a local validation error for non-UUID workspace slugs (no HTTP)."""
+
+    error_text = message or validate_ws_slug(slug) or (
+        f"ws_slug must be a workspace UUID (got {slug!r})."
+    )
+    return _validation_error(
+        method=method,
+        endpoint=endpoint,
+        error=error_text,
+        error_code="invalid_ws_slug",
+        hint=(
+            "Copy ws_slug from otask_teams_list — not the workspace display name."
+        ),
+        alternative_tool="otask_teams_list",
+    )
+
+
+def _require_ws_slug(
+    config: OtaskConfig,
+    ws_slug: str | None,
+    *,
+    method: str,
+    endpoint: str,
+) -> tuple[str | None, dict[str, Any] | None]:
+    """Resolve workspace slug, require presence, and validate UUID format before HTTP."""
+
+    resolved = _resolve_ws_slug(config, ws_slug)
+    if not resolved:
+        return None, _missing_ws_error(method=method, endpoint=endpoint)
+    validation_error = validate_ws_slug(resolved)
+    if validation_error:
+        return None, _invalid_ws_slug_error(
+            method=method,
+            endpoint=endpoint,
+            slug=resolved,
+            message=validation_error,
+        )
+    return resolved, None
 
 def _validation_error(*, method: str, endpoint: str, error: str, **extra: Any) -> dict[str, Any]:
     """Return a safe local validation error without contacting oTask."""
@@ -227,7 +294,10 @@ def _is_absolute_or_protocol_relative_path(path: str) -> bool:
     return lowered.startswith(("http://", "https://", "//"))
 
 def _resolve_ws_slug(config: OtaskConfig, ws_slug: str | None) -> str | None:
-    """Use explicit workspace slug, or fall back to OTASK_DEFAULT_WS_SLUG."""
+    """Use explicit workspace slug, or fall back to OTASK_DEFAULT_WS_SLUG.
+
+    For missing/invalid slug handling before HTTP, prefer ``_require_ws_slug``.
+    """
 
     return ws_slug or config.default_ws_slug
 
@@ -456,6 +526,17 @@ def _do_request(
     """
 
     cid = ensure_correlation_id(correlation_id, request_kwargs.get("params"), request_kwargs.get("json"))
+    ws_in_path = _extract_ws_slug_from_endpoint(endpoint)
+    if ws_in_path is not None:
+        validation_error = validate_ws_slug(ws_in_path)
+        if validation_error:
+            return None, _invalid_ws_slug_error(
+                method=method,
+                endpoint=endpoint,
+                slug=ws_in_path,
+                message=validation_error,
+            )
+
     started_at = time.perf_counter()
     try:
         data = client.request(method, endpoint, **request_kwargs)

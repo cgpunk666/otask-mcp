@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 from otask_mcp.tools.compact_output import (
-    apply_compact_output,
-    validate_compact_params,
     _format_compact,
     _project_fields,
+    apply_compact_output,
+    validate_compact_params,
 )
-
 
 # ---------------------------------------------------------------------------
 # Helpers for building test fixtures
