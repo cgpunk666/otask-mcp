@@ -22,6 +22,12 @@ from ..tool_inventory import (
 )
 from .compact_output import compact_api_response
 
+from ..context import ToolContext
+from ..server_core import (
+    _make_error,
+    _validation_error,
+)
+
 # ── Schema cache (in-memory, survives across calls within same process) ──────
 _SCHEMA_CACHE: dict[str, dict[str, Any]] = {}
 _SCHEMA_CACHE_MAXSIZE = 200
@@ -822,7 +828,7 @@ def _summarize_schema(tool_name: str, tool_obj: Any) -> str:
 
 
 def register_discovery_tools(
-    mcp_server: FastMCP, *, helpers: dict[str, Any]
+    mcp_server: FastMCP, *, ctx: ToolContext
 ) -> dict[str, Any]:
     """Register meta-profile discovery tools.
 
@@ -836,9 +842,6 @@ def register_discovery_tools(
         return _TA(
             readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow
         )
-
-    _make_error: Any = helpers["_make_error"]
-    _validation_error: Any = helpers["_validation_error"]
 
     # ── otask_help ──────────────────────────────────────────────────────
 
