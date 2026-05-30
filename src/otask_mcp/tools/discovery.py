@@ -17,13 +17,15 @@ from mcp.types import ToolAnnotations as _TA
 from ..context import ToolContext
 from ..endpoints import search_endpoints
 from ..server_core import (
-    _make_error,
     _validation_error,
 )
 from ..tool_inventory import (
     classify_domain,
     classify_operation,
     domain_tag,
+)
+from ._destructive_preview import (
+    execute_otask_call as _execute_otask_call,
 )
 from .compact_output import compact_api_response
 
@@ -549,39 +551,6 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
         "next_tool": "otask_teams_list",
     },
 }
-
-# ── Destructive guard patterns for otask_call ───────────────────────────
-
-_DANGEROUS_SUFFIXES: tuple[str, ...] = (
-    "_delete",
-    "_destroy",
-    "_remove",
-    "_archive",
-)
-
-_DESTRUCTIVE_ACTION_TOKENS: tuple[str, ...] = (
-    "delete",
-    "destroy",
-    "remove",
-    "archive",
-)
-
-
-def _action_is_destructive(action: Any) -> bool:
-    """Return True when a consolidated-tool action is destructive."""
-
-    if not isinstance(action, str):
-        return False
-    normalized = action.strip().casefold()
-    return any(token in normalized for token in _DESTRUCTIVE_ACTION_TOKENS)
-
-
-def _tool_name_is_destructive(tool_name: str) -> bool:
-    """Return True when a tool name denotes a destructive operation."""
-
-    lower = tool_name.casefold()
-    return any(lower.endswith(suffix) for suffix in _DANGEROUS_SUFFIXES)
-
 
 # ── Relevance scoring helpers ────────────────────────────────────────────────
 
@@ -1218,127 +1187,29 @@ def register_discovery_tools(
         tool_name: str,
         args: dict[str, Any] | None = None,
         compact: bool = True,
+        confirm_destructive: bool = False,
     ) -> dict[str, Any]:
         """Call any oTask tool by name with JSON arguments.
 
-        Permanently blocks ``otask_raw_request`` and all destructive operations:
+        Permanently blocks ``otask_raw_request`` (even with ``confirm_destructive``).
 
-        - Tool names ending with ``_delete``, ``_destroy``, ``_remove``, or
-          ``_archive`` (for example ``otask_task_delete``).
-        - Tools marked ``destructiveHint=True``.
-        - Consolidated tools when ``args.action`` contains ``delete``,
-          ``destroy``, ``remove``, or ``archive`` (for example
-          ``otask_article`` with ``action="delete"``, ``otask_storage`` with
-          ``action="delete"``, ``otask_crm_funnel`` with ``action="status_delete"``).
+        Destructive operations require ``confirm_destructive=True``; otherwise returns
+        ``error_code=confirmation_required`` with entity preview (read-only get/list)
+        and a ``retry`` payload — no delete is executed.
 
-        Invoke dedicated destructive tools directly outside ``otask_call`` when
-        deletion is intentional.
+        Hidden non-destructive tools resolve via ``_FULL_TOOL_REGISTRY`` in meta/core.
 
-        Non-destructive hidden tools are invoked transparently via the full
-        registry in restricted profiles (meta, core) — agents can use the full
-        API without loading 170+ tool schemas into context.
-
-        ``compact`` (default True): strips verbose oTask metadata (columns,
-        filters, deal_ids, automations) and compacts nested objects to
-        ``{id, name}`` for cleaner, shorter responses.
-
-        Use ``otask_schema_summary(tool_name)`` first for a quick overview,
-        or ``otask_tool_schema(tool_name)`` for the full parameter schema.
+        ``compact`` (default True): strips verbose metadata from successful responses.
         """
 
-        _tools = mcp_server._tool_manager._tools
-        kwargs = args if isinstance(args, dict) else {}
-
-        # ── Permanent block: raw_request ───────────────────────────────
-        if tool_name == "otask_raw_request":
-            return _validation_error(
-                method="otask_call",
-                endpoint="",
-                error="otask_call cannot invoke otask_raw_request — it is permanently blocked.",
-            )
-
-        # ── Block destructive tool names (suffix match) ─────────────────
-        if _tool_name_is_destructive(tool_name):
-            return _validation_error(
-                method="otask_call",
-                endpoint="",
-                error=(
-                    f"otask_call cannot invoke '{tool_name}' — "
-                    "destructive tool names are blocked. "
-                    "Use the dedicated tool directly outside otask_call."
-                ),
-            )
-
-        # ── Block consolidated destructive actions ──────────────────────
-        action = kwargs.get("action")
-        if _action_is_destructive(action):
-            return _validation_error(
-                method="otask_call",
-                endpoint="",
-                error=(
-                    f"otask_call cannot invoke '{tool_name}' with action='{action}' — "
-                    "destructive actions are blocked. "
-                    "Use the dedicated tool directly outside otask_call."
-                ),
-            )
-
-        # ── Resolve tool object (exposed or hidden) ────────────────────
-        tool_obj = _tools.get(tool_name)
-
-        if tool_obj is None:
-            # Tool hidden by profile — try full registry
-            try:
-                from ..server import _FULL_TOOL_REGISTRY
-            except ImportError:
-                _FULL_TOOL_REGISTRY = {}
-            tool_obj = _FULL_TOOL_REGISTRY.get(tool_name)
-
-        if tool_obj is None:
-            return _validation_error(
-                method="otask_call",
-                endpoint="",
-                error=(
-                    f"Tool '{tool_name}' not found. "
-                    f"Use otask_tool_search to discover available tools."
-                ),
-            )
-
-        # ── DestructiveHint check (exposed + hidden) ───────────────────
-        annotations = getattr(tool_obj, "annotations", None)
-        if annotations is not None:
-            destructive = getattr(annotations, "destructiveHint", False)
-            if destructive:
-                return _validation_error(
-                    method="otask_call",
-                    endpoint="",
-                    error=(
-                        f"otask_call cannot invoke '{tool_name}' — "
-                        f"it is marked as destructive (blocked). Use the dedicated tool directly."
-                    ),
-                )
-
-        # ── Invoke the tool function ──────────────────────────────────
-        try:
-            fn = tool_obj.fn
-            result = fn(**kwargs)
-
-            # If the result is a dict, add call metadata
-            if isinstance(result, dict):
-                result["_called_via"] = "otask_call"
-                result["_called_tool"] = tool_name
-
-                # ── Compact the response ────────────────────────────────
-                if compact:
-                    data = result.get("data")
-                    if data is not None:
-                        result["data"] = compact_api_response(data)
-
-            return result
-        except Exception as exc:
-            return _make_error(
-                f"otask_call failed for '{tool_name}': {exc}",
-                detail={"tool_name": tool_name, "args": args, "error_type": type(exc).__name__},
-            )
+        return _execute_otask_call(
+            mcp_server,
+            tool_name=tool_name,
+            args=args,
+            compact=compact,
+            confirm_destructive=confirm_destructive,
+            compact_fn=compact_api_response,
+        )
 
     # ── otask_call_batch ───────────────────────────────────────────────
 
@@ -1346,19 +1217,14 @@ def register_discovery_tools(
     def otask_call_batch(
         calls: list[dict[str, Any]],
         compact: bool = True,
+        confirm_destructive: bool = False,
     ) -> dict[str, Any]:
         """Call multiple oTask tools in a single round-trip.
 
-        Accepts a list of ``{tool_name, args}`` dicts. Each call is
-        independent — a failure in one does not stop others. Returns
-        ``{results: [{tool_name, ok, result}], count, errors}``.
+        Accepts a list of ``{tool_name, args}`` dicts. Each call is independent.
+        Destructive calls use the same ``confirm_destructive`` gate as ``otask_call``.
 
-        Saves N-1 MCP round-trips vs calling ``otask_call`` N times.
-        Ideal for dashboard-style data gathering (list tasks + members +
-        projects) and multi-step operations where every result is needed.
-
-        ``compact`` (default True): same as ``otask_call`` — strips
-        verbose metadata from each result.
+        ``compact`` (default True): same as ``otask_call``.
         """
 
         if not isinstance(calls, list):
@@ -1386,7 +1252,12 @@ def register_discovery_tools(
 
             # Reuse the otask_call function defined above
             try:
-                r = otask_call(tool_name=tool, args=cargs, compact=compact)
+                r = otask_call(
+                    tool_name=tool,
+                    args=cargs,
+                    compact=compact,
+                    confirm_destructive=confirm_destructive,
+                )
                 ok = r.get("ok", True)
                 if not ok:
                     errors += 1

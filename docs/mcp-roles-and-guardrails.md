@@ -78,6 +78,29 @@ Legend: **W** = write/create/update, **D** = delete/destroy/remove, **B** = bypa
 
 **Rules:** Never enable `otask_raw_request` in demos. For batch, allow only read-only tool names unless the user listed each mutation.
 
+#### `otask_call` / `otask_call_batch` destructive confirmation (meta-safe deletes)
+
+| Call | Behavior |
+|------|----------|
+| `otask_raw_request` | **Always blocked** — no `confirm_destructive` override |
+| Destructive tool / `action=delete` / `destructiveHint=True` without `confirm_destructive` | **No mutation** — returns `ok=false`, `error_code=confirmation_required`, `entities` (from read-only preview: delete→get, consolidated delete→get/list/browse), `impact`, and `retry` with `confirm_destructive: true` |
+| Same call with `confirm_destructive=True` | Executes via `_FULL_TOOL_REGISTRY` (works in **meta** profile for hidden tools) |
+
+**Agent workflow:** `otask_call(tool_name, args)` → review `entities` + `impact` with the user → `otask_call(..., confirm_destructive=True)` using the `retry` payload. For batch deletes, set `confirm_destructive=True` on the batch only after every destructive item was approved (or split read and write batches).
+
+Example `confirmation_required` excerpt:
+
+```json
+{
+  "ok": false,
+  "error_code": "confirmation_required",
+  "operation": "delete",
+  "entities": [{"type": "task", "slug": "…", "title": "…", "project": {"id": 9, "name": "Demo"}}],
+  "impact": ["Deletion is permanent after archive steps (where applicable).", "Re-run … confirm_destructive=True …"],
+  "retry": {"tool_name": "otask_task_delete", "args": {"task_slug": "…", "ws_slug": "…"}, "confirm_destructive": true, "compact": true}
+}
+```
+
 ### 2.2 Tasks
 
 | Tool | W/D |

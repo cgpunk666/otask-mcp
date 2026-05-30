@@ -426,7 +426,7 @@ _DISCOVERY_TOOL_EXPORTS = register_discovery_tools(mcp, ctx=_TOOL_CTX)
 globals().update(_DISCOVERY_TOOL_EXPORTS)
 
 # Snapshot of ALL registered tools BEFORE profile filtering.
-# Used by otask_call to transparently proxy hidden tools (non-dangerous only).
+# Used by otask_call to proxy hidden tools; destructive calls need confirm_destructive.
 _FULL_TOOL_REGISTRY: dict[str, Any] = {}
 
 def main() -> None:

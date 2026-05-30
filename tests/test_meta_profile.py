@@ -658,20 +658,20 @@ def test_call_blocks_raw_request() -> None:
     assert "otask_raw_request" in result["error"].lower()
 
 
-def test_call_blocks_destructive_suffixes() -> None:
-    """otask_call blocks tools with _delete/_destroy/_remove/_archive suffixes."""
+def test_call_requires_confirm_for_destructive_suffixes() -> None:
+    """otask_call returns confirmation_required for destructive suffix tools."""
     for tool_name in (
         "otask_task_delete",
         "otask_member_destroy",
         "otask_project_delete",
     ):
         result = server.otask_call(tool_name=tool_name, args={})
-        assert result["ok"] is False, f"Should block {tool_name}"
-        assert "blocked" in result["error"].lower()
+        assert result["ok"] is False, f"Should require confirm for {tool_name}"
+        assert result.get("error_code") == "confirmation_required"
 
 
-def test_call_blocks_consolidated_delete_actions() -> None:
-    """otask_call blocks destructive consolidated actions such as delete."""
+def test_call_requires_confirm_for_consolidated_delete_actions() -> None:
+    """Destructive consolidated actions return confirmation_required without confirm."""
     cases = (
         ("otask_article", {"action": "delete", "article_slug": "x"}),
         ("otask_storage", {"action": "delete", "media_ids": [1]}),
@@ -679,12 +679,12 @@ def test_call_blocks_consolidated_delete_actions() -> None:
     )
     for tool_name, args in cases:
         result = server.otask_call(tool_name=tool_name, args=args)
-        assert result["ok"] is False, f"Should block {tool_name} {args}"
-        assert "blocked" in result["error"].lower()
+        assert result["ok"] is False, f"Should require confirm for {tool_name} {args}"
+        assert result.get("error_code") == "confirmation_required"
 
 
-def test_call_blocks_marked_destructive() -> None:
-    """otask_call blocks tools with destructiveHint=True annotation."""
+def test_call_requires_confirm_for_marked_destructive() -> None:
+    """Tools with destructiveHint=True require confirm_destructive."""
     tools = server.mcp._tool_manager._tools
     for tool_name in sorted(tools.keys()):
         tool_obj = tools[tool_name]
@@ -694,8 +694,9 @@ def test_call_blocks_marked_destructive() -> None:
             if destructive and tool_name != "otask_raw_request":
                 result = server.otask_call(tool_name=tool_name, args={})
                 assert result["ok"] is False, (
-                    f"Should block destructive tool {tool_name}"
+                    f"Should require confirm for destructive tool {tool_name}"
                 )
+                assert result.get("error_code") == "confirmation_required"
                 break
     else:
         # No destructive tools found with annotation — that's fine
