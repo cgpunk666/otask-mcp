@@ -21,17 +21,16 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e .
+          python -m pip install -e ".[dev]"
 
       - name: Ruff
-        run: |
-          pip install ruff
-          ruff check .
+        run: ruff check .
 
       - name: Mypy
-        run: |
-          pip install mypy
-          mypy src/otask_mcp
+        run: mypy src/otask_mcp
+
+      - name: Pytest
+        run: pytest
 
       - name: Build wheel
         run: python -m pip wheel . --no-deps

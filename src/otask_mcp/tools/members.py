@@ -14,7 +14,6 @@ from ..context import ToolContext
 from ..server_core import (
     _compact_params,
     _do_request,
-    _extract_items,
     _extract_ws_slug_from_endpoint,
     _missing_ws_error,
     _normalize_error,

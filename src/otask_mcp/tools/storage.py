@@ -188,7 +188,7 @@ def register_storage_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         file_variants = build_storage_upload_file_variants(filename=filename, file_bytes=file_bytes)
         client = ctx.get_client(config)
-        last_error: Exception | None = None
+        last_error: OtaskAPIError | None = None
         for files in file_variants:
             try:
                 data = client.request(method, endpoint, files=files)
