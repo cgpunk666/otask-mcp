@@ -28,50 +28,27 @@ from ._envelopes import (
 from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 
 
-def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
+from ..context import ToolContext
+from ..server_core import (
+    _compact_params,
+    _do_request,
+    _extract_ws_slug_from_endpoint,
+    _is_missing,
+    _missing_ws_error,
+    _normalize_error,
+    _normalize_success,
+    _resolve_ws_slug,
+    _validation_error,
+)
+from ..client import OtaskAPIError
+from ._pagination import paginate_all as _paginate_all
+
+def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
     """Register finance tools on the provided FastMCP instance."""
 
     def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
         return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
 
-
-    OtaskAPIError = helpers["OtaskAPIError"]
-
-    def _compact_params(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_compact_params"](*args, **kwargs)
-
-    def _config_factory(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_config_factory"](*args, **kwargs)
-
-    def _do_request(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_do_request"](*args, **kwargs)
-
-    def _extract_ws_slug_from_endpoint(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_extract_ws_slug_from_endpoint"](*args, **kwargs)
-
-    def _get_client(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_get_client"](*args, **kwargs)
-
-    def _is_missing(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_is_missing"](*args, **kwargs)
-
-    def _missing_ws_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_missing_ws_error"](*args, **kwargs)
-
-    def _normalize_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_normalize_error"](*args, **kwargs)
-
-    def _normalize_success(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_normalize_success"](*args, **kwargs)
-
-    def _paginate_all(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_paginate_all"](*args, **kwargs)
-
-    def _resolve_ws_slug(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_resolve_ws_slug"](*args, **kwargs)
-
-    def _validation_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_validation_error"](*args, **kwargs)
 
     def _fetch_payment_object(
         client: Any,
@@ -175,7 +152,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
 
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/payments"
         if not resolved_ws:
@@ -191,7 +168,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             per_page=per_page,
             compact_params=_compact_params,
         )
-        client = _get_client(config)
+        client = ctx.get_client(config)
 
         # --- auto_paginate path: delegate to paginate_all helper ---
         if auto_paginate:
@@ -257,7 +234,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
 
         if include_category_name:
             cat_endpoint = f"/api/v1/ws/{resolved_ws}/payments/categories"
-            cat_client = _get_client(config)
+            cat_client = ctx.get_client(config)
             cat_data, cat_err = _do_request(cat_client, config, method, cat_endpoint)
             if cat_err is None and cat_data is not None:
                 category_map = _build_category_map(cat_data)
@@ -313,7 +290,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/payments/create"
         if not resolved_ws:
@@ -370,7 +347,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             compact_params=_compact_params,
         )
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -397,7 +374,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/payments/{payment_slug}/update"
         if not resolved_ws:
@@ -422,7 +399,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             )
             return _validation_error(method=method, endpoint=endpoint, error="Payment update body must not be empty")
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         resolved_payment, id_err = _resolve_payment_identifier(
             payment_slug,
             payment_id,
@@ -460,7 +437,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """Delete payments (batch)."""
 
         method = "DELETE"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/payments/destroy"
         if not resolved_ws:
@@ -470,7 +447,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         if not payment_ids:
             return _validation_error(method=method, endpoint=endpoint, error="payment_ids must not be empty")
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json={"lists": payment_ids})
         except OtaskAPIError as exc:
@@ -484,13 +461,13 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """List payment categories."""
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/payments/categories"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -505,7 +482,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """Create a payment category."""
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/payments/categories"
         if not resolved_ws:
@@ -522,7 +499,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
 
         body = build_category_create_body(name=name, type=type, compact_params=_compact_params)
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -539,7 +516,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """Get finance analytics."""
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/payments/analytics"
         if not resolved_ws:
@@ -552,7 +529,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
                 "project_id": project_id,
             }
         )
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(
             client,
             config,
@@ -573,7 +550,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """Export payments from a workspace."""
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/payments/export"
         if not resolved_ws:
@@ -585,7 +562,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _validation_error(method=method, endpoint=endpoint, error=format_error)
 
         body = _compact_params({"format": normalized_format})
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
@@ -610,7 +587,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/payments"
         if not resolved_ws:
@@ -626,7 +603,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             per_page=100,
             compact_params=_compact_params,
         )
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(
             client, config, method, endpoint, params=params,
             ws_slug=_extract_ws_slug_from_endpoint(endpoint),
@@ -640,7 +617,7 @@ def register_finance_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
 
         # 2. Fetch categories
         cat_endpoint = f"/api/v1/ws/{resolved_ws}/payments/categories"
-        cat_client = _get_client(config)
+        cat_client = ctx.get_client(config)
         cat_data, cat_err = _do_request(cat_client, config, method, cat_endpoint)
 
         cat_map: dict[int | str, dict[str, Any]] = {}

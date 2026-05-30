@@ -10,53 +10,28 @@ from mcp.types import ToolAnnotations as _TA
 from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 
 
-def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> dict[str, Any]:
+from ..context import ToolContext
+from ..server_core import (
+    _compact_params,
+    _do_request,
+    _extract_items,
+    _extract_ws_slug_from_endpoint,
+    _missing_ws_error,
+    _normalize_error,
+    _normalize_success,
+    _resolve_ws_slug,
+    _validation_error,
+)
+from ..client import OtaskAPIError
+from .compact_output import apply_compact_output as _apply_compact_output
+from ._pagination import paginate_all as _paginate_all
+
+def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
     """Register members tools on the provided FastMCP instance."""
 
     def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
         return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
 
-
-    def _compact_params(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_compact_params"](*args, **kwargs)
-
-    def _config_factory(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_config_factory"](*args, **kwargs)
-
-    def _do_request(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_do_request"](*args, **kwargs)
-
-    def _extract_ws_slug_from_endpoint(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_extract_ws_slug_from_endpoint"](*args, **kwargs)
-
-    def _get_client(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_get_client"](*args, **kwargs)
-
-    def _missing_ws_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_missing_ws_error"](*args, **kwargs)
-
-    def _normalize_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_normalize_error"](*args, **kwargs)
-
-    def _normalize_success(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_normalize_success"](*args, **kwargs)
-
-    def _resolve_ws_slug(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_resolve_ws_slug"](*args, **kwargs)
-
-    def _validation_error(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_validation_error"](*args, **kwargs)
-
-    def _extract_items(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_extract_items"](*args, **kwargs)
-
-    def _paginate_all(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_paginate_all"](*args, **kwargs)
-
-    def _apply_compact_output(*args: Any, **kwargs: Any) -> Any:
-        return helpers["_apply_compact_output"](*args, **kwargs)
-
-    OtaskAPIError = helpers["OtaskAPIError"]
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -86,7 +61,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
 
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/members"
         if not resolved_ws:
@@ -106,7 +81,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return compact_err
 
         base_params = _compact_params({"page": page, "per_page": per_page, "search": search})
-        client = _get_client(config)
+        client = ctx.get_client(config)
 
         # --- auto_paginate path ---
         if auto_paginate:
@@ -186,13 +161,13 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """Get detailed info for a workspace member."""
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/members/{member_id}/info"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, member_id=member_id)
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -207,7 +182,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """Invite users to a workspace by email."""
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/members/invite"
         if not resolved_ws:
@@ -217,7 +192,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
             return _validation_error(method=method, endpoint=endpoint, error="emails must not be empty")
         body = _compact_params({"emails": emails, "role_id": role_id})
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -264,14 +239,14 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """Change a workspace member's role."""
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/members/change-role"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json={"member_id": member_id, "role_id": role_id})
         except OtaskAPIError as exc:
@@ -286,14 +261,14 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """Remove a member from a workspace."""
 
         method = "DELETE"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/members/{member_id}/destroy"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, member_id=member_id)
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
@@ -308,14 +283,14 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """Get detailed info about a workspace member."""
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/members/{id}/info"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, id=member_id)
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
@@ -330,7 +305,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """Update a workspace member (e.g. change role)."""
 
         method = "PUT"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/members/{id}/update"
         if not resolved_ws:
@@ -341,7 +316,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         if not body:
             return _validation_error(method=method, endpoint=endpoint, error="Update body must not be empty")
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
@@ -356,14 +331,14 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """Remove a member from the workspace."""
 
         method = "DELETE"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/members/{id}/destroy"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, id=member_id)
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
@@ -378,14 +353,14 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """Cancel a pending workspace invitation."""
 
         method = "DELETE"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/members/{id}/cancel"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, id=member_id)
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
@@ -400,14 +375,14 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """Accept a workspace invitation."""
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/members/{id}/accept"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, id=member_id)
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
@@ -421,14 +396,14 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """Export workspace members list."""
 
         method = "POST"
-        config = _config_factory()
+        config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/members/export"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
-        client = _get_client(config)
+        client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
@@ -443,7 +418,7 @@ def register_members_tools(mcp_server: FastMCP, *, helpers: dict[str, Any]) -> d
         """Resolve a workspace member by id/name/email/slug with relevance ordering."""
 
         method = "GET"
-        config = _config_factory()
+        config = ctx.config_factory()
         endpoint_template = "/api/v1/ws/{ws_slug}/members"
         try:
             from ..tools._member_resolver import resolve_member
