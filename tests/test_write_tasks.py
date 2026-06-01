@@ -600,6 +600,66 @@ def test_task_move_returns_error_on_api_failure(fake_setup: dict[str, Any]) -> N
     assert "Bad column" in result["error"]
 
 
+def test_task_move_fallback_uses_minimal_update_body(monkeypatch: pytest.MonkeyPatch) -> None:
+    """On 404 from /move, fallback update must not overwrite name/priority (#023)."""
+    subtask = {
+        "id": 2,
+        "slug": "sub-1",
+        "title": "Subtask title",
+        "name": "Subtask title",
+        "priority_id": 2,
+        "board_id": 10,
+        "project_id": 20,
+        "parent_id": 1,
+        "performers": [],
+        "task": {
+            "id": 1,
+            "slug": "parent-1",
+            "name": "Parent title",
+            "priority_id": 1,
+        },
+    }
+
+    class RoutingClient(FakeClient):
+        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+            self.requests.append({"method": method, "path": path, "params": params, **kwargs})
+            if path.endswith("/move") and method == "POST":
+                raise OtaskAPIError(status_code=404, method="POST", path=path, message="Not found")
+            if path.endswith("/tasks/sub-1") and method == "GET":
+                return {"success": True, "data": subtask}
+            if path.endswith("/update") and method == "POST":
+                return {"ok": True, "id": 2}
+            raise AssertionError(f"Unexpected request: {method} {path}")
+
+    clients: list[RoutingClient] = []
+    cfg = OtaskConfig(
+        user="u",
+        password="p",
+        base_url="https://api.test",
+        default_ws_slug="00000000-0000-0000-0000-000000000001",
+    )
+    monkeypatch.setattr(server, "_config_factory", lambda: cfg)
+    monkeypatch.setattr(
+        server,
+        "_client_factory",
+        lambda config=None: clients.append(RoutingClient()) or clients[-1],
+    )
+
+    result = server.otask_task_move(task_slug="sub-1", board_column_id=99)
+
+    assert result["ok"] is True
+    assert result.get("fallback") is True
+    update_req = next(r for r in clients[0].requests if r["path"].endswith("/update"))
+    assert update_req["json"] == {
+        "board_column_id": 99,
+        "name": "Subtask title",
+        "priority_id": 2,
+        "board_id": 10,
+        "project_id": 20,
+    }
+    assert update_req["json"]["name"] != "Parent title"
+
+
 # ---------------------------------------------------------------------------
 # otask_task_set_parent tests
 # ---------------------------------------------------------------------------
@@ -640,7 +700,8 @@ def test_task_set_reminder_uses_expected_endpoint(fake_setup: dict[str, Any]) ->
     req = last_request(fake_setup)
     assert req["method"] == "POST"
     assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/reminder"
-    assert req["json"] == {"date": "2025-06-15", "time": "09:00"}
+    assert req["data"] == {"date": "15.06.2025", "time": "09:00"}
+    assert req.get("json") is None
 
 
 def test_task_set_reminder_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:

@@ -13,6 +13,7 @@ from otask_mcp.tools._crm_helpers import (
     build_crm_deal_api_body,
     build_deal_list_lookups,
     compact_crm_deal,
+    extract_crm_deal_identity,
     resolve_deal_funnel_and_status,
 )
 from otask_mcp.tools._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
@@ -734,6 +735,12 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
                 )
             return err
         result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        identity = extract_crm_deal_identity(data)
+        if identity.get("deal_id") is not None:
+            result["deal_id"] = identity["deal_id"]
+            result["deal_slug"] = identity.get("deal_slug")
+            if identity.get("slug") in (None, ""):
+                result.setdefault("_meta", {})["slug_was_null"] = True
         if resolved_funnel_id != funnel_id or resolved_status_id != status_id:
             result["auto_resolved"] = {
                 "funnel_id": resolved_funnel_id,

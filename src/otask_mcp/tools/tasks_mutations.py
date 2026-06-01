@@ -17,7 +17,9 @@ from ..server_core import (
     _validation_error,
 )
 from ._envelopes import (
+    build_task_move_update_body,
     extract_created_task_identity,
+    first_present,
     looks_like_task_uuid,
     merge_task_patch_body,
     merge_task_update_body,
@@ -144,6 +146,8 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
     def otask_task_create_subtask(
         name: str | None = None,
         parent_slug: str | None = None,
+        parent_task_slug: str | None = None,
+        parent_id: int | str | None = None,
         board_column_id: int | str | None = None,
         board_id: int | str | None = None,
         end_at: str | None = None,
@@ -170,6 +174,8 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        parent_slug = first_present(parent_slug, parent_task_slug, parent_id)
 
         # --- Validate required fields ---
         if _is_missing(name):
@@ -696,7 +702,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
                 return _normalize_error(get_exc, method="GET", endpoint=get_endpoint)
 
             task_obj = extract_task_object(current_data)
-            merged_body = merge_task_patch_body(task_obj, {"board_column_id": board_column_id})
+            merged_body = build_task_move_update_body(task_obj, board_column_id)
             try:
                 data = client.request("POST", update_endpoint, json=merged_body)
             except OtaskAPIError as update_exc:

@@ -232,14 +232,22 @@ def register_tasks_columns_tools(mcp_server: FastMCP, *, shared: TaskToolsShared
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-        # Default: list all columns via POST (oTask filter-style endpoint)
-        method = "POST"
+        # Default: list all columns — prefer GET; bare POST hits the create route on some APIs.
+        method = "GET"
         endpoint = base_template.format(ws_slug=resolved_ws)
         client = shared.ctx.get_client(config)
         try:
             data = client.request(method, endpoint)
         except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+            if exc.status_code not in (404, 405):
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+            err = _normalize_error(exc, method=method, endpoint=endpoint)
+            err["hint"] = (
+                "Workspace task column list unavailable via GET. "
+                "Use otask_project_board_columns_list for kanban columns."
+            )
+            err["alternative_tool"] = "otask_project_board_columns_list"
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann())

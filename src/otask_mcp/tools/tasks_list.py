@@ -26,6 +26,7 @@ from ..server_core import (
 from ._envelopes import (
     build_tasks_list_params,
     clamp_tasks_list_payload,
+    first_present,
     post_filter_tasks,
     strip_task_search_params,
 )
@@ -63,6 +64,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
         per_page: int | None = None,
         separate_subtasks: bool | int | str | None = None,
         project: str | int | None = None,
+        project_id: str | int | None = None,
         performer: str | int | None = None,
         tag: str | int | None = None,
         priority: str | int | None = None,
@@ -100,6 +102,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        project = first_present(project, project_id)
         params = build_tasks_list_params(
             compact_params=_compact_params,
             per_page=per_page,
@@ -456,7 +459,8 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_tasks_for_member(
-        performer: int | str,
+        performer: int | str | None = None,
+        user_id: int | str | None = None,
         project: str | int | None = None,
         board: str | int | None = None,
         open_only: bool = False,
@@ -474,6 +478,8 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        performer = first_present(performer, user_id)
 
         if _is_missing(performer):
             return _validation_error(method=method, endpoint=endpoint, error="performer must not be empty", field="performer")

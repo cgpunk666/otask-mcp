@@ -1,6 +1,6 @@
 """Unit tests for task patch merge helper."""
 
-from otask_mcp.tools._envelopes import merge_task_patch_body
+from otask_mcp.tools._envelopes import build_task_move_update_body, merge_task_patch_body
 
 
 def test_merge_task_patch_body_name_only_keeps_nested_priority():
@@ -94,3 +94,29 @@ def test_merge_task_patch_body_honors_explicit_empty_tags():
     body = merge_task_patch_body(task_obj, {"tags": []})
 
     assert body["tags"] == []
+
+
+def test_merge_task_patch_body_uses_title_when_name_missing():
+    task_obj = {"title": "Subtask title", "priority_id": 2}
+    body = merge_task_patch_body(task_obj, {"board_column_id": 11})
+    assert body["name"] == "Subtask title"
+
+
+def test_build_task_move_update_body_omits_name_and_priority():
+    task_obj = {
+        "title": "Subtask title",
+        "name": "Subtask title",
+        "priority_id": 3,
+        "board_id": 10,
+        "project_id": 20,
+        "performers": [{"id": 1}],
+    }
+    body = build_task_move_update_body(task_obj, 99)
+    assert body == {
+        "board_column_id": 99,
+        "name": "Subtask title",
+        "priority_id": 3,
+        "board_id": 10,
+        "project_id": 20,
+    }
+    assert "performers" not in body

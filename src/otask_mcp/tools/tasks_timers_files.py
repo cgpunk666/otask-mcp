@@ -20,13 +20,14 @@ from ..server_core import (
 )
 from ._envelopes import (
     build_interval_add_body,
-    build_task_reminder_body,
+    build_task_reminder_body_variants,
 )
 from ._tasks_helpers import (
     TaskToolsShared,
     collect_task_tool_exports,
     extract_task_object,
     fetch_task_subtasks,
+    normalize_reminder_set_error,
     reminder_date_validation_error,
 )
 from ._tasks_helpers import (
@@ -280,13 +281,15 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
     @mcp_server.tool(annotations=_ann(idi=True))
     def otask_task_set_reminder(
         task_slug: str,
-        remind_at: str,
+        remind_at: str | None = None,
+        date: str | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
         """Set a reminder on an oTask task.
 
-        ``remind_at`` is mapped to upstream JSON fields ``date`` (and ``time`` when
-        an ISO datetime is provided).
+        Pass ``remind_at`` (ISO datetime/date) or ``date`` (YYYY-MM-DD). Both map to
+        upstream field ``date`` (``d.m.Y`` preferred, ISO retried) and ``time`` when
+        an ISO datetime is provided.
         """
 
         method = "POST"
@@ -296,20 +299,70 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
-        body = build_task_reminder_body(remind_at)
+
+        effective = (date or remind_at or "").strip()
+        if not effective:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="remind_at or date is required",
+                field="remind_at",
+            )
+
+        body_variants = build_task_reminder_body_variants(effective)
+        strategies: list[tuple[str, str, dict[str, str]]] = [
+            ("form", "dmy", body_variants["dmy"]),
+            ("form", "iso", body_variants["iso"]),
+            ("json", "dmy", body_variants["dmy"]),
+            ("json", "iso", body_variants["iso"]),
+        ]
 
         client = shared.ctx.get_client(config)
-        try:
-            data = client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            if reminder_date_validation_error(exc):
-                try:
-                    data = client.request(method, endpoint, data=body)
-                except OtaskAPIError as retry_exc:
-                    return _normalize_error(retry_exc, method=method, endpoint=endpoint)
-            else:
+        attempts: list[dict[str, Any]] = []
+        last_date_exc: OtaskAPIError | None = None
+        for transport, fmt, body in strategies:
+            request_kwargs = {"data": body} if transport == "form" else {"json": body}
+            try:
+                data = client.request(method, endpoint, **request_kwargs)
+            except OtaskAPIError as exc:
+                attempts.append(
+                    {
+                        "transport": transport,
+                        "format": fmt,
+                        "body": body,
+                        "status_code": exc.status_code,
+                    }
+                )
+                if reminder_date_validation_error(exc):
+                    last_date_exc = exc
+                    continue
                 return _normalize_error(exc, method=method, endpoint=endpoint)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+            else:
+                result = _normalize_success(method=method, endpoint=endpoint, data=data)
+                result["_meta"] = {
+                    "remind_at": effective,
+                    "request_body": body,
+                    "transport": transport,
+                    "date_format": fmt,
+                }
+                return result
+
+        if last_date_exc is not None:
+            return normalize_reminder_set_error(
+                last_date_exc,
+                method=method,
+                endpoint=endpoint,
+                remind_at=effective,
+                body_variants=body_variants,
+                attempts=attempts,
+                normalize_error=_normalize_error,
+            )
+        return _validation_error(
+            method=method,
+            endpoint=endpoint,
+            error="Failed to set reminder",
+            field="remind_at",
+        )
 
     @mcp_server.tool(annotations=_ann(idi=True))
     def otask_task_remove_reminder(

@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
 
 from otask_mcp import server
 from otask_mcp.config import OtaskConfig
+from otask_mcp.tools.accounts import _compact_teams_payload
 from tests.conftest_tools import last_request
 
 
@@ -40,6 +42,54 @@ def test_teams_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
 
     assert result == {"ok": True, "method": "GET", "endpoint": "/api/v1/teams", "data": {"data": [{"id": 1}]}}
     assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/teams", "params": None}
+
+
+def test_teams_list_compact_strips_role_bloat(fake_setup: dict[str, Any]) -> None:
+    """REG-C02: compact mode keeps ws discovery fields and drops nested role data."""
+    bulky_team = {
+        "id": 11025,
+        "slug": "dffff1cd-53e4-473b-a3d4-4e7b1e7ac93e",
+        "name": "test_space_2",
+        "role": {
+            "id": 9,
+            "name": "Owner",
+            "groups": [{"id": i, "name": f"group-{i}", "permissions": list(range(20))} for i in range(40)],
+        },
+        "settings": {"theme": "dark", "notifications": {"email": True, "push": True}},
+    }
+    fake_setup["response"] = {"data": [bulky_team, dict(bulky_team, id=2, name="other ws", slug="other-slug")]}
+
+    full = server.otask_teams_list(compact=False)
+    compact = server.otask_teams_list(compact=True)
+
+    assert full["ok"] is True
+    assert compact["ok"] is True
+    full_size = len(json.dumps(full["data"], ensure_ascii=False))
+    compact_size = len(json.dumps(compact["data"], ensure_ascii=False))
+    assert compact_size < 5000
+    assert compact_size <= int(full_size * 0.6)
+
+    rows = compact["data"]["data"]
+    assert rows[0] == {
+        "id": 11025,
+        "slug": "dffff1cd-53e4-473b-a3d4-4e7b1e7ac93e",
+        "name": "test_space_2",
+    }
+    assert "role" not in rows[0]
+
+
+def test_compact_teams_payload_unit() -> None:
+    payload = _compact_teams_payload(
+        {
+            "data": {
+                "teams": [
+                    {"id": 1, "slug": "uuid-1", "name": "A", "role": {"groups": [1, 2, 3]}},
+                ]
+            }
+        }
+    )
+    assert payload["compact"] is True
+    assert payload["data"]["teams"][0] == {"id": 1, "slug": "uuid-1", "name": "A"}
 
 
 def test_default_client_is_shared_and_reuses_token(monkeypatch: pytest.MonkeyPatch) -> None:

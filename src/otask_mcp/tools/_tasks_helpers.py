@@ -97,6 +97,15 @@ def extract_task_object(payload: Any) -> dict[str, Any]:
     if isinstance(current, dict):
         nested_task = current.get("task")
         if isinstance(nested_task, dict):
+            # Subtask GET responses nest the *parent* under ``task``; prefer the child row.
+            current_id = current.get("id")
+            nested_id = nested_task.get("id")
+            if current_id is not None and nested_id is not None and current_id != nested_id:
+                return current
+            current_slug = current.get("slug")
+            nested_slug = nested_task.get("slug")
+            if current_slug and nested_slug and current_slug != nested_slug:
+                return current
             return nested_task
         nested_item = current.get("item")
         if isinstance(nested_item, dict) and nested_item.get("id") is not None:
@@ -434,6 +443,39 @@ def reminder_date_validation_error(exc):
         return True
     message = str(body.get("message") or exc.message or "").casefold()
     return "date" in message or "дата" in message
+
+
+def normalize_reminder_set_error(
+    exc: Any,
+    *,
+    method: str,
+    endpoint: str,
+    remind_at: str,
+    body_variants: dict[str, dict[str, str]],
+    attempts: list[dict[str, Any]],
+    normalize_error,
+) -> dict[str, Any]:
+    """Enrich reminder 422 errors with MCP mapping evidence for upstream triage."""
+
+    err = normalize_error(exc, method=method, endpoint=endpoint)
+    err["_meta"] = {
+        "remind_at": remind_at,
+        "mapped_bodies": body_variants,
+        "attempts": attempts,
+        "upstream_bug": True,
+        "note": (
+            "MCP mapped remind_at to API field date (and time when provided) and retried "
+            "form-urlencoded and JSON with ISO and d.m.Y date formats. The oTask API still "
+            "returns 422 «Дата обязательна» — the reminder route appears not to read POST bodies."
+        ),
+    }
+    err["hint"] = (
+        "Known upstream oTask API issue (POST /tasks/{slug}/reminder ignores request body). "
+        "MCP-side remind_at→date mapping is correct; set reminders in the oTask UI until backend fix. "
+        "Use otask_task_remove_reminder (DELETE) to clear an existing reminder."
+    )
+    err.pop("alternative_tool", None)
+    return err
 
 def extract_columns_from_boards(
     boards: list[dict[str, Any]],

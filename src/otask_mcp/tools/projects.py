@@ -24,7 +24,7 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
-from ._envelopes import extract_boards_from_payload
+from ._envelopes import extract_boards_from_payload, first_present, payment_type_id
 from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 from ._pagination import paginate_all as _paginate_all
 from .compact_output import apply_compact_output as _apply_compact_output
@@ -488,8 +488,10 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     def otask_board_snapshot(
-        project: str,
-        board: str,
+        project: str | None = None,
+        board: str | None = None,
+        project_slug: str | None = None,
+        board_slug: str | None = None,
         performer: int | str | None = None,
         strict_performer: bool = False,
         group_by_column: bool = True,
@@ -504,6 +506,22 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
+        project = first_present(project, project_slug)
+        board = first_present(board, board_slug)
+        if _is_missing(project):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint_template,
+                error="Missing required field(s): project",
+                missing_fields=["project"],
+            )
+        if _is_missing(board):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint_template,
+                error="Missing required field(s): board",
+                missing_fields=["board"],
+            )
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project, board_slug=board)
 
         if max_items is not None and max_items <= 0:
@@ -1559,8 +1577,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         amount: float | int | None = None,
         description: str | None = None,
         date: str | None = None,
+        type: str | None = None,
+        type_id: int | str | None = None,
     ) -> dict[str, Any]:
-        """Create a payment in a project."""
+        """Create a payment in a project.
+
+        ``type`` accepts ``expense`` (200), ``income`` (100), or numeric 100/200.
+        Alias ``type_id`` is accepted instead of ``type``.
+        """
 
         method = "POST"
         config = ctx.config_factory()
@@ -1570,7 +1594,22 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
 
-        body = _compact_params({"amount": amount, "description": description, "payment_date": date})
+        effective_type = first_present(type, type_id)
+        resolved_type_id: int | None = None
+        if effective_type is not None:
+            try:
+                resolved_type_id = payment_type_id(effective_type)
+            except TypeError:
+                resolved_type_id = None
+
+        body = _compact_params(
+            {
+                "amount": amount,
+                "description": description,
+                "payment_date": date,
+                "type_id": resolved_type_id,
+            }
+        )
         client = ctx.get_client(config)
         try:
             data = client.request(method, endpoint, json=body or None)

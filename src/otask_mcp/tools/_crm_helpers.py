@@ -284,3 +284,40 @@ def compact_crm_deal(
         "end_at": deal.get("end_at"),
         "url": deal.get("url") or deal.get("link"),
     }
+
+
+def extract_crm_deal_identity(payload: Any) -> dict[str, Any]:
+    """Extract ``deal_id`` / ``deal_slug`` from CRM deal API envelopes.
+
+    When upstream returns ``slug: null``, ``deal_slug`` falls back to ``str(deal_id)``
+    so agents can call ``otask_crm_deal_delete(deal_id=…)`` immediately after create.
+    """
+
+    if not isinstance(payload, dict):
+        return {}
+
+    candidates: list[dict[str, Any]] = []
+    stack: list[Any] = [payload]
+    while stack:
+        current = stack.pop()
+        if not isinstance(current, dict):
+            continue
+        if current.get("id") is not None and any(
+            key in current for key in ("name", "title", "funnel_id", "status_id", "amount", "budget")
+        ):
+            candidates.append(current)
+        for key in ("data", "deal", "item"):
+            nested = current.get(key)
+            if isinstance(nested, dict):
+                stack.append(nested)
+
+    deal = candidates[0] if candidates else None
+    if not isinstance(deal, dict):
+        return {}
+
+    deal_id = deal.get("id")
+    slug = deal.get("slug")
+    identity: dict[str, Any] = {"deal_id": deal_id, "slug": slug}
+    if deal_id is not None:
+        identity["deal_slug"] = slug if slug not in (None, "") else str(deal_id)
+    return identity

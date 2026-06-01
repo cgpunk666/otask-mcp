@@ -122,7 +122,9 @@ def test_help_normalizes_whitespace() -> None:
     result = server.otask_help(topic="  Create Subtask  ")
 
     assert result["topic"] == "create-subtask"
-    assert result["guide"]["summary"] == "Create a subtask and link it to a parent task."
+    assert "subtask" in result["guide"]["summary"].lower()
+    assert result["guide"]["next_tool"] == "otask_task_create_subtask"
+    assert "otask_task_create_subtask" in result["guide"]["tools"]
 
 
 def test_help_all_topics() -> None:
@@ -208,6 +210,7 @@ def test_all_help_topics_present() -> None:
         "getting_started",
         "ws_slug",
         "assign-performer",
+        "create-task",
         "create-subtask",
         "update-task",
         "create-project",
@@ -342,6 +345,39 @@ def test_tool_search_russian_ispolnitel() -> None:
     assert result["auto_expanded"] is True
     names = " ".join(t["name"] for t in result["tools"])
     assert "member" in names or "task" in names or "performer" in names.lower()
+
+
+def test_tool_search_russian_ispolnitel_members_category() -> None:
+    """REG-C01: RU performer query with category=members surfaces member_resolve."""
+    result = server.otask_tool_search(query="исполнитель", category="members")
+
+    assert result["count"] >= 1
+    assert result["auto_expanded"] is True
+    assert result["count"] <= 30
+    top8 = [t["name"] for t in result["tools"][:8]]
+    assert "otask_member_resolve" in top8
+    assert any(
+        name in top8 for name in ("otask_members_list", "otask_task_patch")
+    )
+
+
+def test_tool_search_ru_results_capped() -> None:
+    """Post-translation search should not return unbounded noisy hit lists."""
+    result = server.otask_tool_search(query="задача")
+
+    assert result["auto_expanded"] is True
+    assert result["count"] <= 30
+
+
+def test_help_create_task_topic() -> None:
+    """create-task help documents project_id requirement on empty workspaces."""
+    result = server.otask_help(topic="create-task")
+
+    assert result["topic"] == "create-task"
+    tips = " ".join(result["guide"]["tips"]).lower()
+    assert "project_id" in tips
+    assert "otask_project_create" in result["guide"]["tools"]
+    assert "otask_task_create" in result["guide"]["tools"]
 
 
 def test_tool_search_required_params_in_results() -> None:

@@ -549,7 +549,7 @@ def test_help_exact_topic_normalizes_whitespace() -> None:
     result = server.otask_help(topic="  Create Subtask  ")
 
     assert result["topic"] == "create-subtask"
-    assert result["guide"]["summary"] == "Create a subtask and link it to a parent task."
+    assert result["guide"]["summary"] == "Create a subtask under an existing parent task."
 
 
 def test_help_all_topics() -> None:

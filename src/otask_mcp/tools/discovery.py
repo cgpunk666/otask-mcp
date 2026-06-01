@@ -171,6 +171,46 @@ _RU_EN: dict[str, str] = {
     "теги": "tags",
 }
 
+# Max tools returned after RU translation / synonym expansion (noisy broad matches).
+_SEARCH_MAX_RESULTS_RU = 30
+
+# Sort tier: lower sorts earlier (higher priority).
+_RELEVANCE_KIND_ORDER: dict[str, int] = {
+    "exact_name": 0,
+    "name_start": 1,
+    "name_contains": 2,
+    "word_match": 3,
+    "desc_contains": 4,
+    "weak": 5,
+    "no_query": 6,
+}
+
+# Query tokens → tool-name substrings (assign-performer / member discovery).
+_QUERY_NAME_HINTS: dict[str, tuple[str, ...]] = {
+    "performer": ("member", "members", "performer"),
+    "performers": ("member", "members", "performer"),
+    "member": ("member", "members"),
+    "members": ("member", "members"),
+    "client": ("client", "crm", "company"),
+    "clients": ("client", "crm", "company"),
+    "company": ("company", "crm", "client"),
+    "companies": ("company", "crm", "client"),
+}
+
+# Preferred tools to surface first for intent tokens (REG-C01 / assign-performer flow).
+_QUERY_PRIORITY_TOOLS: dict[str, tuple[str, ...]] = {
+    "performer": (
+        "otask_member_resolve",
+        "otask_members_list",
+        "otask_task_patch",
+    ),
+    "performers": (
+        "otask_member_resolve",
+        "otask_members_list",
+        "otask_task_patch",
+    ),
+}
+
 # User-facing search categories (distinct from classify_domain internal tags)
 _SEARCH_CATEGORIES: frozenset[str] = frozenset({
     "tasks",
@@ -360,26 +400,45 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
         "next_tool": "otask_member_resolve",
     },
     "create-subtask": {
-        "summary": "Create a subtask and link it to a parent task.",
+        "summary": "Create a subtask under an existing parent task.",
         "tools": [
-            "otask_task_create",
             "otask_task_create_subtask",
             "otask_task_set_parent",
+            "otask_task_create",
+            "otask_task_tree",
         ],
         "example": (
-            "One-shot: otask_task_create_subtask(ws_slug='<your-ws-slug>', parent_slug='parent-task', name='Sub-item')\n"
-            "Or two-step:\n"
-            "1. otask_task_create(ws_slug='<your-ws-slug>', name='Sub-item', project_id='...')\n"
-            "2. otask_task_set_parent(ws_slug='<your-ws-slug>', task_slug='sub-item', parent_slug='parent-task')"
+            "otask_task_create_subtask(ws_slug='<your-ws-slug>', parent_slug='parent-task', name='Sub-item')\n"
+            "Aliases: parent_task_slug and parent_id map to parent_slug."
         ),
         "tips": [
-            "Prefer otask_task_create_subtask for a single-call subtask under an existing parent.",
-            "Otherwise create the child task first, then link with set_parent.",
-            "set_parent accepts parent_slug or parent_id (resolves slug to id automatically).",
+            "Use otask_task_create_subtask (one call) — required: ws_slug, parent_slug, name.",
+            "parent_slug aliases: parent_task_slug, parent_id (numeric id also accepted).",
+            "Two-step fallback: otask_task_create(..., project_id=...) then otask_task_set_parent.",
             "Use otask_task_tree to view the full subtask hierarchy.",
             "To comment on tasks use otask_comment_add (not otask_task_comment_create).",
         ],
-        "next_tool": "otask_task_create",
+        "next_tool": "otask_task_create_subtask",
+    },
+    "create-task": {
+        "summary": "Create a task in a workspace (project_id required on empty workspaces).",
+        "tools": [
+            "otask_task_create",
+            "otask_project_create",
+            "otask_projects_list",
+            "otask_task_patch",
+        ],
+        "example": (
+            "otask_task_create(ws_slug='<your-ws-slug>', name='My task', project_id='<project_id>')"
+        ),
+        "tips": [
+            "project_id is required when the workspace has no default project (API 422 «Выберите проект»).",
+            "On a new/empty workspace: otask_project_create first, then pass project_id from the response.",
+            "Alias project → project_id is accepted on otask_task_create.",
+            "Use otask_projects_list to find an existing project_id.",
+            "Assign performers after create via otask_task_patch(performers=[user_id], merge=True).",
+        ],
+        "next_tool": "otask_project_create",
     },
     "update-task": {
         "summary": "Safely update task fields without resetting others.",
@@ -577,6 +636,19 @@ def _translate_ru_query(query: str) -> tuple[str, bool]:
     return " ".join(translated), expanded
 
 
+def _token_matches_tool(tok: str, tool_name: str, description: str) -> bool:
+    """Return True when *tok* matches tool name, description, or name hints."""
+    hay_name_raw = tool_name.casefold()
+    hay_name_split = hay_name_raw.replace("_", " ")
+    hay_desc = description.casefold()
+    if tok in hay_name_raw or tok in hay_name_split or tok in hay_desc:
+        return True
+    for hint in _QUERY_NAME_HINTS.get(tok, ()):
+        if hint in hay_name_raw or hint in hay_name_split:
+            return True
+    return False
+
+
 def _matches_query_tokens(query: str, tool_name: str, description: str) -> bool:
     """Match query tokens against tool name/description.
 
@@ -586,13 +658,7 @@ def _matches_query_tokens(query: str, tool_name: str, description: str) -> bool:
     tokens = _tokenize_query(query)
     if not tokens:
         return True
-    hay_name_raw = tool_name.casefold()
-    hay_name_split = hay_name_raw.replace("_", " ")
-    hay_desc = description.casefold()
-    return all(
-        tok in hay_name_raw or tok in hay_name_split or tok in hay_desc
-        for tok in tokens
-    )
+    return all(_token_matches_tool(tok, tool_name, description) for tok in tokens)
 
 
 def _compute_relevance(query: str, tool_name: str, description: str) -> dict[str, Any]:
@@ -623,7 +689,14 @@ def _compute_relevance(query: str, tool_name: str, description: str) -> dict[str
 
     # Query is substring of tool name
     if q in tn:
-        return {"score": 0.8, "kind": "name_contains"}
+        return {"score": 0.85, "kind": "name_contains"}
+
+    # Hint-aware token match (e.g. performer → otask_member_resolve)
+    for tok in _tokenize_query(query):
+        if _token_matches_tool(tok, tool_name, description):
+            hay_name_raw = tool_name.casefold()
+            if tok not in hay_name_raw and tok not in hay_name_raw.replace("_", " "):
+                return {"score": 0.82, "kind": "name_contains"}
 
     # Query as whole word in name or description
     q_words = set(q.split())
@@ -637,6 +710,52 @@ def _compute_relevance(query: str, tool_name: str, description: str) -> dict[str
         return {"score": 0.4, "kind": "desc_contains"}
 
     return {"score": 0.3, "kind": "weak"}
+
+
+def _search_result_sort_key(result: dict[str, Any]) -> tuple[int, float, str]:
+    """Sort search hits: relevance kind tier, then score, then stable name."""
+    kind = result.get("relevance_kind", "weak")
+    tier = _RELEVANCE_KIND_ORDER.get(kind, 99)
+    score = float(result.get("relevance_score", 0.0))
+    return (tier, -score, result.get("name", ""))
+
+
+def _promote_priority_tools(
+    results: list[dict[str, Any]],
+    query: str,
+) -> list[dict[str, Any]]:
+    """Move intent-specific tools to the front while preserving relative order elsewhere."""
+    tokens = _tokenize_query(query)
+    priority_names: list[str] = []
+    for tok in tokens:
+        for name in _QUERY_PRIORITY_TOOLS.get(tok, ()):
+            if name not in priority_names:
+                priority_names.append(name)
+    if not priority_names:
+        return results
+
+    by_name = {r["name"]: r for r in results}
+    promoted = [by_name[name] for name in priority_names if name in by_name]
+    if not promoted:
+        return results
+    rest = [r for r in results if r["name"] not in priority_names]
+    return promoted + rest
+
+
+def _cap_search_results(
+    results: list[dict[str, Any]],
+    *,
+    ru_expanded: bool,
+    auto_expanded: bool,
+) -> list[dict[str, Any]]:
+    """Limit noisy post-translation / synonym-expanded result sets."""
+    if not results:
+        return results
+    if ru_expanded or auto_expanded:
+        return results[:_SEARCH_MAX_RESULTS_RU]
+    if len(results) > _SEARCH_MAX_RESULTS_RU:
+        return results[:_SEARCH_MAX_RESULTS_RU]
+    return results
 
 
 def _find_related_tools(tool_name: str, domain: str, all_tools: dict[str, Any]) -> list[str]:
@@ -820,9 +939,9 @@ def register_discovery_tools(
         Returns a summary, relevant tool names, example call, tips, and
         a recommended next tool to call.
 
-        **Topics**: getting_started, ws_slug, assign-performer, create-subtask, update-task, create-project,
-        manage-priorities, payments, articles, crm-deal, boards, members,
-        tasks-overview, workspace-setup, all (default)
+        **Topics**: getting_started, ws_slug, assign-performer, create-task, create-subtask,
+        update-task, create-project, manage-priorities, payments, articles, crm-deal,
+        boards, members, tasks-overview, workspace-setup, all (default)
 
         When called without a topic, returns the full guide for all topics.
         """
@@ -983,7 +1102,7 @@ def register_discovery_tools(
                     "exposed": tool_name in _tools,
                 })
 
-            results.sort(key=lambda r: r["relevance_score"], reverse=True)
+            results.sort(key=_search_result_sort_key)
             filters = {
                 "domain": dom,
                 "category": cat,
@@ -1004,9 +1123,10 @@ def register_discovery_tools(
             )
 
         translated_query, ru_expanded = _translate_ru_query(query or "")
+        search_query = translated_query if ru_expanded else (query or "")
         if ru_expanded:
             results, filters, _ = _run_search(
-                translated_query, domain, cat_norm, action, read_only
+                search_query, domain, cat_norm, action, read_only
             )
             auto_expanded = bool(results)
         else:
@@ -1051,14 +1171,19 @@ def register_discovery_tools(
                         seen.add(r["name"])
                         deduped.append(r)
                 results = deduped
-                results.sort(key=lambda r: r["relevance_score"], reverse=True)
+                results.sort(key=_search_result_sort_key)
+
+        results = _promote_priority_tools(results, search_query)
+        results = _cap_search_results(
+            results, ru_expanded=ru_expanded, auto_expanded=auto_expanded
+        )
 
         return {
             "query": query,
             "filters": filters,
             "count": len(results),
             "tools": results,
-            "auto_expanded": auto_expanded,
+            "auto_expanded": auto_expanded or ru_expanded,
         }
 
     # ── otask_tool_schema ───────────────────────────────────────────────

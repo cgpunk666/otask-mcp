@@ -193,6 +193,7 @@ def _entities_from_preview_data(
             "project_slug",
             "member_id",
             "payment_ids",
+            "ids",
             "tag_id",
             "company_slug",
             "company_id",
@@ -214,7 +215,7 @@ def _entities_from_preview_data(
     data = preview_result.get("data")
     entities: list[dict[str, Any]] = []
 
-    payment_ids = call_kwargs.get("payment_ids")
+    payment_ids = call_kwargs.get("payment_ids") or call_kwargs.get("ids")
     if payment_ids and isinstance(data, (list, dict)):
         id_set = {str(x) for x in payment_ids}
         items: list[Any]
@@ -267,7 +268,7 @@ def build_impact_warnings(tool_name: str, kwargs: dict[str, Any]) -> list[str]:
     elif tool_name == "otask_payments_delete" or (
         tool_name == "otask_payment" and kwargs.get("action") == "delete"
     ):
-        ids = kwargs.get("payment_ids") or []
+        ids = kwargs.get("payment_ids") or kwargs.get("ids") or []
         count = len(ids) if isinstance(ids, list) else 1
         warnings.append(f"{count} payment(s) will be removed; this affects financial records.")
     elif tool_name.startswith("otask_member") or tool_name == "otask_member":
@@ -315,7 +316,10 @@ def resolve_preview_invocation(
 
     override = _PREVIEW_TOOL_OVERRIDES.get(tool_name)
     if override:
-        return override, dict(kwargs)
+        preview_args = dict(kwargs)
+        if tool_name == "otask_payments_delete":
+            preview_args = {k: v for k, v in kwargs.items() if k in ("ws_slug",)}
+        return override, preview_args
 
     if tool_name == "otask_workspace_cleanup":
         preview_args = dict(kwargs)

@@ -14,6 +14,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from otask_mcp import server
+from otask_mcp.client import OtaskAPIError
 from otask_mcp.config import OtaskConfig
 from tests.conftest_tools import WRITE_DEFAULT_RESPONSE, FakeClient, last_request
 
@@ -58,6 +59,44 @@ def test_task_set_reminder_maps_remind_at_to_date(fake_setup: dict[str, Any]) ->
 
     assert result["ok"] is True
     req = last_request(fake_setup)
-    assert req["json"] == {"date": "2026-06-01", "time": "10:00"}
-    assert "remind_at" not in (req.get("json") or {})
-    assert req.get("data") is None
+    assert req.get("json") is None
+    assert req["data"] == {"date": "01.06.2026", "time": "10:00"}
+
+
+def test_task_set_reminder_accepts_date_alias(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {"ok": True}
+
+    result = server.otask_task_set_reminder(task_slug="abc-1", date="2026-06-02")
+
+    assert result["ok"] is True
+    assert last_request(fake_setup)["data"] == {"date": "02.06.2026"}
+
+
+def test_task_set_reminder_upstream_422_includes_meta(fake_setup: dict[str, Any]) -> None:
+    reminder_error = OtaskAPIError(
+        status_code=422,
+        method="POST",
+        path="/api/v1/ws/test/tasks/abc-1/reminder",
+        body={
+            "message": "Дата обязательна для заполнения",
+            "errors": {"date": ["Дата обязательна для заполнения"]},
+        },
+        message="validation failed",
+    )
+    fake_setup["error"] = reminder_error
+
+    result = server.otask_task_set_reminder(
+        task_slug="abc-1",
+        remind_at="2026-06-01T10:00:00",
+    )
+
+    assert result["ok"] is False
+    assert result["_meta"]["upstream_bug"] is True
+    assert result["_meta"]["mapped_bodies"]["dmy"] == {
+        "date": "01.06.2026",
+        "time": "10:00",
+    }
+    assert len(result["_meta"]["attempts"]) == 4
+    assert "upstream" in result["hint"].casefold()
+    assert result.get("alternative_tool") is None
+    assert len(fake_setup["clients"][0].requests) == 4

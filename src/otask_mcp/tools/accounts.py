@@ -21,6 +21,53 @@ from ..server_core import (
 )
 
 
+def _extract_teams_from_payload(data: Any) -> list[dict[str, Any]]:
+    """Normalize teams/workspace list from /api/v1/teams response shapes."""
+    if isinstance(data, list):
+        return [item for item in data if isinstance(item, dict)]
+    if isinstance(data, dict) and isinstance(data.get("data"), list):
+        return [item for item in data["data"] if isinstance(item, dict)]
+    if isinstance(data, dict) and isinstance(data.get("data"), dict):
+        inner = data["data"]
+        teams = inner.get("teams")
+        if isinstance(teams, list):
+            return [item for item in teams if isinstance(item, dict)]
+    return []
+
+
+def _compact_team_entry(team: dict[str, Any]) -> dict[str, Any]:
+    """Agent-oriented workspace row: id, slug, name only (drops role.groups bloat)."""
+    entry: dict[str, Any] = {}
+    if team.get("id") is not None:
+        entry["id"] = team["id"]
+    slug = team.get("slug") or team.get("uuid")
+    if slug:
+        entry["slug"] = str(slug)
+    name = team.get("name")
+    if name is not None:
+        entry["name"] = str(name)
+    return entry
+
+
+def _compact_teams_payload(data: Any) -> Any:
+    """Shrink teams API payload for agent discovery (<5 KB typical)."""
+    compact_rows = [_compact_team_entry(team) for team in _extract_teams_from_payload(data)]
+    if isinstance(data, dict):
+        if isinstance(data.get("data"), list):
+            return {**data, "data": compact_rows, "compact": True}
+        if isinstance(data.get("data"), dict):
+            inner = dict(data["data"])
+            if "teams" in inner:
+                inner["teams"] = compact_rows
+            else:
+                inner["teams"] = compact_rows
+            return {**data, "data": inner, "compact": True}
+        return {"teams": compact_rows, "compact": True}
+    if isinstance(data, list):
+        return compact_rows
+    return compact_rows
+
+
 def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
     """Register accounts-domain tools on the provided FastMCP instance."""
 
@@ -30,9 +77,13 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_teams_list() -> dict[str, Any]:
-        """List oTask teams available to the authenticated user."""
+    def otask_teams_list(compact: bool = False) -> dict[str, Any]:
+        """List oTask teams/workspaces available to the authenticated user.
 
+        Set ``compact=True`` (recommended for agents) to return only ``id``,
+        ``slug``, and ``name`` per workspace — omits heavy nested fields such as
+        ``role.groups`` and keeps responses under ~5 KB.
+        """
 
         method = "GET"
         config = ctx.config_factory()
@@ -42,6 +93,8 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         data, err = _do_request(client, config, method, endpoint)
         if err is not None:
             return err
+        if compact:
+            data = _compact_teams_payload(data)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -64,21 +117,7 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         if err is not None:
             return err
 
-        # Extract workspace list from response
-        workspaces: list[dict[str, Any]]
-        if isinstance(data, list):
-            workspaces = data
-        elif isinstance(data, dict) and "data" in data and isinstance(data["data"], list):
-            workspaces = data["data"]
-        elif isinstance(data, dict) and "data" in data and isinstance(data["data"], dict):
-            # Handle nested data.data.teams structure
-            inner = data["data"]
-            if "teams" in inner and isinstance(inner["teams"], list):
-                workspaces = inner["teams"]
-            else:
-                workspaces = []
-        else:
-            workspaces = []
+        workspaces = _extract_teams_from_payload(data)
 
         # Build candidate list with slug and name
         candidates: list[dict[str, str]] = []

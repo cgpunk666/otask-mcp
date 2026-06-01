@@ -152,6 +152,13 @@ def test_payments_delete_sends_ids_in_json_body(fake_setup: dict[str, Any]) -> N
     }
 
 
+def test_payments_delete_accepts_ids_alias(fake_setup: dict[str, Any]) -> None:
+    result = server.otask_payments_delete(ids=[9, 10])
+
+    assert result["ok"] is True
+    assert last_request(fake_setup)["json"] == {"lists": [9, 10]}
+
+
 def test_payments_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
     result = server.otask_payments_delete(payment_ids=[5], ws_slug="00000000-0000-0000-0000-000000000010")
 

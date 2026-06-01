@@ -26,6 +26,18 @@ _PAYMENT_TYPE_ALIASES: dict[str, int] = {
 DEFAULT_TAG_COLOR = "#338BFF"
 
 
+def first_present(*values: Any) -> Any:
+    """Return the first non-empty value (for param alias coalescing)."""
+
+    for value in values:
+        if value is None:
+            continue
+        if isinstance(value, str) and not value.strip():
+            continue
+        return value
+    return None
+
+
 def unwrap_list(
     payload: Any,
     *,
@@ -147,7 +159,7 @@ def merge_task_patch_body(task_obj: dict[str, Any], overrides: dict[str, Any]) -
     )
 
     body: dict[str, Any] = {
-        "name": overrides.get("name", task_obj.get("name")),
+        "name": overrides.get("name", task_obj.get("name") or task_obj.get("title")),
         "description": overrides.get("description", task_obj.get("description")),
         "performers": merged_performers,
         "end_at": overrides.get("end_at", task_obj.get("end_at")),
@@ -188,6 +200,39 @@ def merge_task_patch_body(task_obj: dict[str, Any], overrides: dict[str, Any]) -
             overrides["tags"] if "tags" in overrides else overrides["tag_ids"]
         )
     return cleaned
+
+
+def build_task_move_update_body(task_obj: dict[str, Any], board_column_id: int | str) -> dict[str, Any]:
+    """Minimal task update body for kanban move fallback.
+
+    Sends move identifiers plus the task's own ``name`` (API requires it on update).
+    Never copies nested parent ``task`` fields — caller must pass the child row from
+    ``extract_task_object``.
+    """
+
+    body: dict[str, Any] = {"board_column_id": board_column_id}
+
+    task_name = task_obj.get("name") or task_obj.get("title")
+    if task_name is not None:
+        body["name"] = task_name
+
+    priority_id = task_obj.get("priority_id")
+    if priority_id is None and isinstance(task_obj.get("priority"), dict):
+        priority_id = task_obj["priority"].get("id")
+    if priority_id is not None:
+        body["priority_id"] = priority_id
+
+    if task_obj.get("board_id") is not None:
+        body["board_id"] = task_obj["board_id"]
+    elif isinstance(task_obj.get("board"), dict) and task_obj["board"].get("id") is not None:
+        body["board_id"] = task_obj["board"]["id"]
+
+    if task_obj.get("project_id") is not None:
+        body["project_id"] = task_obj["project_id"]
+    elif isinstance(task_obj.get("project"), dict) and task_obj["project"].get("id") is not None:
+        body["project_id"] = task_obj["project"]["id"]
+
+    return {key: value for key, value in body.items() if value is not None}
 
 
 def merge_task_update_body(task_obj: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
@@ -789,18 +834,50 @@ def _normalize_reminder_time(time_part: str) -> str:
     return cleaned
 
 
-def build_task_reminder_body(remind_at: str) -> dict[str, str]:
-    """Map MCP ``remind_at`` to oTask reminder JSON fields (``date``, optional ``time``)."""
+def _iso_date_to_dmy(iso_date: str) -> str:
+    """Convert ``YYYY-MM-DD`` (or ``DD.MM.YYYY`` passthrough) to oTask ``d.m.Y``."""
+
+    text = iso_date.strip()
+    if not text:
+        return text
+    if "." in text and len(text.split(".")) == 3:
+        return text
+    parts = text.split("-", 2)
+    if len(parts) == 3 and all(part.isdigit() for part in parts):
+        year, month, day = parts
+        return f"{int(day):02d}.{int(month):02d}.{year}"
+    return text
+
+
+def build_task_reminder_body(remind_at: str, *, date_format: str = "iso") -> dict[str, str]:
+    """Map MCP ``remind_at`` to oTask reminder fields (``date``, optional ``time``).
+
+    ``date_format``:
+    - ``iso`` — ``YYYY-MM-DD`` (legacy / JSON-friendly)
+    - ``dmy`` — ``DD.MM.YYYY`` (oTask ``d.m.Y`` convention used by interval APIs)
+    """
 
     text = remind_at.strip()
     if "T" in text:
         date_part, time_part = text.split("T", 1)
-        body: dict[str, str] = {"date": date_part}
+        api_date = _iso_date_to_dmy(date_part) if date_format == "dmy" else date_part
+        body: dict[str, str] = {"date": api_date}
         normalized_time = _normalize_reminder_time(time_part)
         if normalized_time:
             body["time"] = normalized_time
         return body
-    return {"date": text}
+
+    api_date = _iso_date_to_dmy(text) if date_format == "dmy" else text
+    return {"date": api_date}
+
+
+def build_task_reminder_body_variants(remind_at: str) -> dict[str, dict[str, str]]:
+    """Return ISO and ``d.m.Y`` reminder payloads for upstream retry strategies."""
+
+    return {
+        "iso": build_task_reminder_body(remind_at, date_format="iso"),
+        "dmy": build_task_reminder_body(remind_at, date_format="dmy"),
+    }
 
 
 def looks_like_uuid(value: str) -> bool:

@@ -194,6 +194,20 @@ def test_crm_deal_create_with_only_name(fake_setup: dict[str, Any], monkeypatch:
     assert deal_request["json"] == {"name": "Simple deal", "funnel_id": 1, "status_id": 2}
 
 
+def test_crm_deal_create_exposes_deal_id_when_slug_null(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "success": True,
+        "data": {"id": 66210, "slug": None, "name": "Orphan deal", "funnel_id": 1},
+    }
+
+    result = server.otask_crm_deal_create(name="Orphan deal", funnel_id=1, status_id=2)
+
+    assert result["ok"] is True
+    assert result["deal_id"] == 66210
+    assert result["deal_slug"] == "66210"
+    assert result["_meta"]["slug_was_null"] is True
+
+
 @pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
 def test_crm_deal_create_validates_name_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
     result = server.otask_crm_deal_create(**kwargs)

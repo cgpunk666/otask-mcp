@@ -35,8 +35,11 @@ def register_misc_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
         return {"ok": True, "status": "ok", "service": "otask-mcp"}
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_auth_status() -> dict[str, Any]:
-        """Report oTask auth/configuration status without exposing secrets."""
+    def otask_auth_status(ws_slug: str | None = None) -> dict[str, Any]:
+        """Report oTask auth/configuration status without exposing secrets.
+
+        ``ws_slug`` is optional and ignored — auth status is global, not workspace-scoped.
+        """
 
         config = ctx.config_factory()
         auth_mode = "api_token" if config.uses_api_token else "login"

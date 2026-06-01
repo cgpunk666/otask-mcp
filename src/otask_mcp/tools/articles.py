@@ -19,6 +19,7 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
+from ._envelopes import first_present
 from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 
 
@@ -78,6 +79,7 @@ def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
     @mcp_server.tool(annotations=_ann())
     def otask_article_create(
         name: str | None = None,
+        title: str | None = None,
         content: str | None = None,
         parent_id: int | str | None = None,
         ws_slug: str | None = None,
@@ -96,6 +98,8 @@ def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        name = first_present(name, title)
 
         if _is_missing(name):
             return _validation_error(

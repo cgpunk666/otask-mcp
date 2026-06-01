@@ -16,7 +16,7 @@ if str(SRC) not in sys.path:
 from otask_mcp import server
 from otask_mcp.client import OtaskAPIError
 from otask_mcp.config import OtaskConfig
-from otask_mcp.tools._envelopes import build_task_reminder_body, looks_like_task_uuid
+from otask_mcp.tools._envelopes import build_task_reminder_body, build_task_reminder_body_variants, looks_like_task_uuid
 
 
 class FakeClient:
@@ -65,6 +65,12 @@ def test_build_task_reminder_body_splits_iso_datetime() -> None:
         "date": "2026-06-01",
         "time": "10:00",
     }
+
+
+def test_build_task_reminder_body_variants_include_dmy() -> None:
+    variants = build_task_reminder_body_variants("2026-06-01T10:00:00")
+    assert variants["iso"] == {"date": "2026-06-01", "time": "10:00"}
+    assert variants["dmy"] == {"date": "01.06.2026", "time": "10:00"}
 
 
 def test_looks_like_task_uuid() -> None:

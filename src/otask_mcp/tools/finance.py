@@ -30,6 +30,7 @@ from ._envelopes import (
     extract_payment_items,
     extract_payment_object,
     filter_payments_by_member,
+    first_present,
     flatten_category_tree,
     looks_like_uuid,
     lookup_payment_slug_by_id,
@@ -272,6 +273,7 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         name: str | None = None,
         date: str | None = None,
         type: str | None = None,
+        type_id: int | str | None = None,
         amount: float | int | str | None = None,
         project_id: int | str | None = None,
         member_id: int | str | None = None,
@@ -296,6 +298,8 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        type = first_present(type, type_id)
 
         if _is_missing(name):
             return _validation_error(
@@ -432,9 +436,10 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
     def otask_payments_delete(
         payment_ids: list[int] | list[str] | None = None,
+        ids: list[int] | list[str] | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Delete payments (batch)."""
+        """Delete payments (batch). Accepts ``payment_ids`` or alias ``ids``."""
 
         method = "DELETE"
         config = ctx.config_factory()
@@ -444,12 +449,13 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
-        if not payment_ids:
+        effective_ids = payment_ids or ids
+        if not effective_ids:
             return _validation_error(method=method, endpoint=endpoint, error="payment_ids must not be empty")
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json={"lists": payment_ids})
+            data = client.request(method, endpoint, json={"lists": effective_ids})
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
