@@ -16,8 +16,8 @@ def _enable_raw_request(fake_setup: dict[str, Any]) -> None:
     fake_setup["config"] = replace(fake_setup["config"], enable_raw_request=True)
 
 
-def test_raw_request_disabled_by_default(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_raw_request(
+async def test_raw_request_disabled_by_default(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_raw_request(
         method="GET",
         path="/api/v1/ws/main/projects",
     )
@@ -27,11 +27,11 @@ def test_raw_request_disabled_by_default(fake_setup: dict[str, Any]) -> None:
     assert fake_setup["clients"] == []
 
 
-def test_raw_request_sends_allowed_get_when_enabled(fake_setup: dict[str, Any]) -> None:
+async def test_raw_request_sends_allowed_get_when_enabled(fake_setup: dict[str, Any]) -> None:
     _enable_raw_request(fake_setup)
     fake_setup["response"] = {"data": []}
 
-    result = server.otask_raw_request(
+    result = await server.otask_raw_request(
         method="get",
         path="/api/v1/ws/main/projects",
         params={"page": 1},
@@ -44,10 +44,10 @@ def test_raw_request_sends_allowed_get_when_enabled(fake_setup: dict[str, Any]) 
     assert req["params"] == {"page": 1}
 
 
-def test_raw_request_posts_json_body_when_enabled(fake_setup: dict[str, Any]) -> None:
+async def test_raw_request_posts_json_body_when_enabled(fake_setup: dict[str, Any]) -> None:
     _enable_raw_request(fake_setup)
 
-    result = server.otask_raw_request(
+    result = await server.otask_raw_request(
         method="POST",
         path="/api/v1/ws/main/tasks/create",
         json_body={"name": "Probe"},
@@ -66,7 +66,7 @@ def test_raw_request_posts_json_body_when_enabled(fake_setup: dict[str, Any]) ->
         ("GET", "//evil.test/api/v1/ws/main/projects", "relative /api/v1/ path"),
     ],
 )
-def test_raw_request_rejects_invalid_method_or_path(
+async def test_raw_request_rejects_invalid_method_or_path(
     fake_setup: dict[str, Any],
     method: str,
     path: str,
@@ -74,14 +74,14 @@ def test_raw_request_rejects_invalid_method_or_path(
 ) -> None:
     _enable_raw_request(fake_setup)
 
-    result = server.otask_raw_request(method=method, path=path)
+    result = await server.otask_raw_request(method=method, path=path)
 
     assert result["ok"] is False
     assert error_fragment in result["error"]
     assert fake_setup["clients"] == []
 
 
-def test_raw_request_propagates_api_error(fake_setup: dict[str, Any]) -> None:
+async def test_raw_request_propagates_api_error(fake_setup: dict[str, Any]) -> None:
     _enable_raw_request(fake_setup)
     fake_setup["error"] = OtaskAPIError(
         status_code=403,
@@ -90,7 +90,7 @@ def test_raw_request_propagates_api_error(fake_setup: dict[str, Any]) -> None:
         message="forbidden",
     )
 
-    result = server.otask_raw_request(method="GET", path="/api/v1/ws/main/statistics")
+    result = await server.otask_raw_request(method="GET", path="/api/v1/ws/main/statistics")
 
     assert result["ok"] is False
     assert result["status_code"] == 403

@@ -29,13 +29,13 @@ def register_misc_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
         return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_health() -> dict[str, Any]:
+    async def otask_health() -> dict[str, Any]:
         """Return a placeholder health check for the oTask MCP server."""
 
         return {"ok": True, "status": "ok", "service": "otask-mcp"}
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_auth_status(ws_slug: str | None = None) -> dict[str, Any]:
+    async def otask_auth_status(ws_slug: str | None = None) -> dict[str, Any]:
         """Report oTask auth/configuration status without exposing secrets.
 
         ``ws_slug`` is optional and ignored — auth status is global, not workspace-scoped.
@@ -69,7 +69,7 @@ def register_misc_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
             status.update({"authenticated": True, "token_reused": True})
             return _normalize_success(method=method, endpoint=endpoint, data=status)
         try:
-            body = client.login()
+            body = await client.login()
         except OtaskAPIError as exc:
             payload = _normalize_error(exc, method=method, endpoint=endpoint)
             payload["data"] = status
@@ -85,7 +85,7 @@ def register_misc_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
         return _normalize_success(method=method, endpoint=endpoint, data=status)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_global_search(query: str, ws_slug: str | None = None) -> dict[str, Any]:
+    async def otask_global_search(query: str, ws_slug: str | None = None) -> dict[str, Any]:
         """Search globally inside an oTask workspace."""
 
         method = "GET"
@@ -97,13 +97,13 @@ def register_misc_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, params={"query": query})
+            data = await client.request(method, endpoint, params={"query": query})
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann())
-    def otask_raw_request(
+    async def otask_raw_request(
         method: str,
         path: str,
         params: dict[str, Any] | None = None,
@@ -148,13 +148,13 @@ def register_misc_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
         request_params = _compact_params(params or {})
         client = ctx.get_client(config)
         try:
-            data = client.request(method_upper, path, params=request_params or None, json=json_body, auth=True)
+            data = await client.request(method_upper, path, params=request_params or None, json=json_body, auth=True)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method_upper, endpoint=path)
         return _normalize_success(method=method_upper, endpoint=path, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_endpoint_search(
+    async def otask_endpoint_search(
         query: str, section: str | None = None, limit: int = 20
     ) -> dict[str, Any]:
         """Search the local extracted oTask endpoint catalog without credentials or network."""

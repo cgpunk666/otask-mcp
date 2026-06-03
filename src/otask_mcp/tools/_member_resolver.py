@@ -203,7 +203,7 @@ def build_user_profile_update_body(
     return body
 
 
-def _fetch_member_candidates(
+async def _fetch_member_candidates(
     *,
     config: Any,
     ws_slug: str,
@@ -216,7 +216,7 @@ def _fetch_member_candidates(
     endpoint = f"/api/v1/ws/{ws_slug}/members"
     client = _get_client(config)
     params = {"search": query} if query else None
-    data, err = _do_request(
+    data, err = await _do_request(
         client,
         config,
         "GET",
@@ -232,7 +232,7 @@ def _fetch_member_candidates(
     return candidates, None
 
 
-def resolve_member(
+async def resolve_member(
     query: str,
     ws_slug: str | None = None,
     *,
@@ -264,7 +264,7 @@ def resolve_member(
     if not resolved_ws:
         raise ValueError("No workspace slug configured and none provided")
 
-    candidates, err = _fetch_member_candidates(config=cfg, ws_slug=resolved_ws, query=query)
+    candidates, err = await _fetch_member_candidates(config=cfg, ws_slug=resolved_ws, query=query)
     if err is not None:
         return {"error": err, "resolved": None, "matches": [], "ambiguous": False}
 

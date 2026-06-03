@@ -11,10 +11,10 @@ from otask_mcp.tools.accounts import _compact_teams_payload
 from tests.conftest_tools import last_request
 
 
-def test_auth_status_reports_config_and_redacts_login_tokens(fake_setup: dict[str, Any]) -> None:
+async def test_auth_status_reports_config_and_redacts_login_tokens(fake_setup: dict[str, Any]) -> None:
     fake_setup["login_response"] = {"token": "do-not-return", "refresh_token": "do-not-return", "status_join_team": True}
 
-    result = server.otask_auth_status()
+    result = await server.otask_auth_status()
 
     assert result["ok"] is True
     assert result["method"] == "POST"
@@ -26,10 +26,10 @@ def test_auth_status_reports_config_and_redacts_login_tokens(fake_setup: dict[st
     assert fake_setup["clients"][-1].login_called is True
 
 
-def test_auth_status_missing_credentials_does_not_create_client(fake_setup: dict[str, Any]) -> None:
+async def test_auth_status_missing_credentials_does_not_create_client(fake_setup: dict[str, Any]) -> None:
     fake_setup["config"] = OtaskConfig(base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
 
-    result = server.otask_auth_status()
+    result = await server.otask_auth_status()
 
     assert result["ok"] is False
     assert "OTASK_USER" in result["error"]
@@ -37,14 +37,14 @@ def test_auth_status_missing_credentials_does_not_create_client(fake_setup: dict
     assert fake_setup["clients"] == []
 
 
-def test_teams_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_teams_list()
+async def test_teams_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_teams_list()
 
     assert result == {"ok": True, "method": "GET", "endpoint": "/api/v1/teams", "data": {"data": [{"id": 1}]}}
     assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/teams", "params": None}
 
 
-def test_teams_list_compact_strips_role_bloat(fake_setup: dict[str, Any]) -> None:
+async def test_teams_list_compact_strips_role_bloat(fake_setup: dict[str, Any]) -> None:
     """REG-C02: compact mode keeps ws discovery fields and drops nested role data."""
     bulky_team = {
         "id": 11025,
@@ -59,8 +59,8 @@ def test_teams_list_compact_strips_role_bloat(fake_setup: dict[str, Any]) -> Non
     }
     fake_setup["response"] = {"data": [bulky_team, dict(bulky_team, id=2, name="other ws", slug="other-slug")]}
 
-    full = server.otask_teams_list(compact=False)
-    compact = server.otask_teams_list(compact=True)
+    full = await server.otask_teams_list(compact=False)
+    compact = await server.otask_teams_list(compact=True)
 
     assert full["ok"] is True
     assert compact["ok"] is True
@@ -92,7 +92,7 @@ def test_compact_teams_payload_unit() -> None:
     assert payload["data"]["teams"][0] == {"id": 1, "slug": "uuid-1", "name": "A"}
 
 
-def test_default_client_is_shared_and_reuses_token(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_default_client_is_shared_and_reuses_token(monkeypatch: pytest.MonkeyPatch) -> None:
     class CountingAuthClient:
         def __init__(self, config: OtaskConfig | None = None) -> None:
             self.config = config
@@ -101,18 +101,18 @@ def test_default_client_is_shared_and_reuses_token(monkeypatch: pytest.MonkeyPat
             self.close_count = 0
             self.requests: list[dict[str, Any]] = []
 
-        def login(self) -> dict[str, Any]:
+        async def login(self) -> dict[str, Any]:
             self.login_count += 1
             self.token = "shared-token"
             return {"token": self.token}
 
-        def request(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
+        async def request(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
             if not self.token:
-                self.login()
+                await self.login()
             self.requests.append({"method": method, "path": path, **kwargs})
             return {"ok": True}
 
-        def close(self) -> None:
+        async def close(self) -> None:
             self.close_count += 1
 
     created: list[CountingAuthClient] = []
@@ -131,17 +131,19 @@ def test_default_client_is_shared_and_reuses_token(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(server, "_client_factory", shared_factory)
     monkeypatch.setattr(server, "_DEFAULT_CLIENT_FACTORY", shared_factory)
 
-    assert server.otask_teams_list()["ok"] is True
-    assert server.otask_projects_list()["ok"] is True
+    teams_result = await server.otask_teams_list()
+    projects_result = await server.otask_projects_list()
+    assert teams_result["ok"] is True
+    assert projects_result["ok"] is True
 
     assert len(created) == 1
     assert created[0].login_count == 1
     assert [request["path"] for request in created[0].requests] == ["/api/v1/teams", "/api/v1/ws/00000000-0000-0000-0000-000000000001/panel/projects"]
-    server._reset_shared_client()
+    await server._reset_shared_client_async()
     assert created[0].close_count == 1
 
 
-def test_auth_status_reuses_existing_shared_token(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_auth_status_reuses_existing_shared_token(monkeypatch: pytest.MonkeyPatch) -> None:
     class TokenClient:
         token = "already-authenticated"
 
@@ -149,11 +151,11 @@ def test_auth_status_reuses_existing_shared_token(monkeypatch: pytest.MonkeyPatc
             self.config = config
             self.login_count = 0
 
-        def login(self) -> dict[str, Any]:
+        async def login(self) -> dict[str, Any]:
             self.login_count += 1
             return {"token": "new-token"}
 
-        def close(self) -> None:
+        async def close(self) -> None:
             return None
 
     created: list[TokenClient] = []
@@ -172,7 +174,7 @@ def test_auth_status_reuses_existing_shared_token(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(server, "_client_factory", shared_factory)
     monkeypatch.setattr(server, "_DEFAULT_CLIENT_FACTORY", shared_factory)
 
-    result = server.otask_auth_status()
+    result = await server.otask_auth_status()
 
     assert result["ok"] is True
     assert result["data"]["authenticated"] is True

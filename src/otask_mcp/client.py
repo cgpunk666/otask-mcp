@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
 import random
-import time
 from typing import Any
 
 import httpx
@@ -88,7 +88,7 @@ def _response_body(response: httpx.Response) -> Any:
 
 
 class OtaskClient:
-    """Small synchronous oTask API client.
+    """Small async oTask API client.
 
     Authentication modes:
 
@@ -110,14 +110,14 @@ class OtaskClient:
         self,
         config: OtaskConfig | None = None,
         *,
-        http_client: httpx.Client | None = None,
-        transport: httpx.BaseTransport | None = None,
+        http_client: httpx.AsyncClient | None = None,
+        transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.config = config or OtaskConfig.from_env()
         self._token: str | None = self.config.api_token
         self._refresh_token: str | None = None
         self._owns_client = http_client is None
-        self._client = http_client or httpx.Client(
+        self._client = http_client or httpx.AsyncClient(
             base_url=self.config.base_url,
             timeout=self.config.timeout,
             transport=transport,
@@ -129,19 +129,24 @@ class OtaskClient:
 
         return self._token
 
-    def close(self) -> None:
+    async def aclose(self) -> None:
         """Close the underlying HTTP client if this instance created it."""
 
         if self._owns_client:
-            self._client.close()
+            await self._client.aclose()
 
-    def __enter__(self) -> OtaskClient:
+    async def close(self) -> None:
+        """Alias for :meth:`aclose` (lifespan / test cleanup)."""
+
+        await self.aclose()
+
+    async def __aenter__(self) -> OtaskClient:
         return self
 
-    def __exit__(self, *exc_info: object) -> None:
-        self.close()
+    async def __aexit__(self, *exc_info: object) -> None:
+        await self.aclose()
 
-    def login(self) -> dict[str, Any]:
+    async def login(self) -> dict[str, Any]:
         """Authenticate with oTask and store the bearer token in memory."""
 
         if not self.config.user or not self.config.password:
@@ -154,7 +159,7 @@ class OtaskClient:
 
         path = "/api/v1/auth/login"
         try:
-            response = self._client.post(
+            response = await self._client.post(
                 path,
                 json={"email": self.config.user, "password": self.config.password},
             )
@@ -198,7 +203,7 @@ class OtaskClient:
         self._refresh_token = refresh_token if isinstance(refresh_token, str) else None
         return body
 
-    def request(
+    async def request(
         self,
         method: str,
         path: str,
@@ -211,7 +216,7 @@ class OtaskClient:
     ) -> Any:
         """Send an oTask API request and return a JSON-serializable result."""
 
-        return self._request(
+        return await self._request(
             method,
             path,
             params=params,
@@ -222,7 +227,7 @@ class OtaskClient:
             retried=False,
         )
 
-    def _request(
+    async def _request(
         self,
         method: str,
         path: str,
@@ -243,11 +248,11 @@ class OtaskClient:
                 if self.config.api_token:
                     self._token = self.config.api_token
                 else:
-                    self.login()
+                    await self.login()
             headers["Authorization"] = f"Bearer {self._token}"
 
         try:
-            response = self._client.request(
+            response = await self._client.request(
                 method_upper,
                 path,
                 params=params,
@@ -258,9 +263,9 @@ class OtaskClient:
             )
         except (httpx.ConnectError, httpx.ReadTimeout, httpx.ConnectTimeout) as exc:
             if _transient_retries < self.config.max_retries:
-                backoff = 1.0 * (2 ** _transient_retries) * (0.5 + random.random())
-                time.sleep(min(backoff, 30.0))
-                return self._request(
+                backoff = 1.0 * (2**_transient_retries) * (0.5 + random.random())
+                await asyncio.sleep(min(backoff, 30.0))
+                return await self._request(
                     method_upper,
                     path,
                     params=params,
@@ -290,9 +295,9 @@ class OtaskClient:
 
         # Retry 429 rate-limit with exponential backoff (max 3 retries)
         if response.status_code == 429 and _429_retries < 3:
-            backoff = 2 ** _429_retries  # 1s, 2s, 4s
-            time.sleep(backoff)
-            return self._request(
+            backoff = 2**_429_retries  # 1s, 2s, 4s
+            await asyncio.sleep(backoff)
+            return await self._request(
                 method_upper,
                 path,
                 params=params,
@@ -311,9 +316,9 @@ class OtaskClient:
             and method_upper in ("GET", "HEAD")
             and _transient_retries < self.config.max_retries
         ):
-            backoff = 1.0 * (2 ** _transient_retries) * (0.5 + random.random())
-            time.sleep(min(backoff, 30.0))
-            return self._request(
+            backoff = 1.0 * (2**_transient_retries) * (0.5 + random.random())
+            await asyncio.sleep(min(backoff, 30.0))
+            return await self._request(
                 method_upper,
                 path,
                 params=params,
@@ -329,8 +334,8 @@ class OtaskClient:
         if auth and response.status_code == 401 and not retried:
             self._token = None
             if self.config.user and self.config.password:
-                self.login()
-                return self._request(
+                await self.login()
+                return await self._request(
                     method_upper,
                     path,
                     params=params,

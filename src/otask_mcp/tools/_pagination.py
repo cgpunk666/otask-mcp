@@ -28,7 +28,7 @@ def resolve_page_and_limit(
     return page, resolved_per_page
 
 
-def paginate_all(
+async def paginate_all(
     do_request,
     client,
     config,
@@ -69,7 +69,7 @@ def paginate_all(
         params["page"] = page_num
         request_kwargs["params"] = params
 
-        data, error = do_request(client, config, method, endpoint, **request_kwargs)
+        data, error = await do_request(client, config, method, endpoint, **request_kwargs)
         if error is not None:
             return None, error
 

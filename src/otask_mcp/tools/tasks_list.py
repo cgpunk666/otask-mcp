@@ -57,7 +57,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
     """Register tools; ``shared`` holds ctx and registration-time caches."""
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_tasks_list(
+    async def otask_tasks_list(
         ws_slug: str | None = None,
         page: int | None = None,
         limit: int | None = None,
@@ -123,7 +123,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
         )
         params = _compact_params({**params, "page": page})
         client = shared.ctx.get_client(config)
-        data, err, filter_meta = list_tasks_with_search_fallback(
+        data, err, filter_meta = await list_tasks_with_search_fallback(
             client,
             config,
             method=method,
@@ -147,7 +147,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
         return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_tasks_compact_list(
+    async def otask_tasks_compact_list(
         ws_slug: str | None = None,
         page: int | None = None,
         limit: int | None = None,
@@ -242,7 +242,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
             effective_page_size = per_page if isinstance(per_page, int) and per_page > 0 else 50
             effective_max_pages = max_pages if isinstance(max_pages, int) and max_pages > 0 else 20
 
-            pag_result, pag_err = _paginate_all(
+            pag_result, pag_err = await _paginate_all(
                 _do_request,
                 client,
                 config,
@@ -288,7 +288,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
             )
             if search and not all_raw_items:
                 fallback_params = strip_task_search_params(pag_params)
-                pag_result, pag_err = _paginate_all(
+                pag_result, pag_err = await _paginate_all(
                     _do_request,
                     client,
                     config,
@@ -360,7 +360,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
             current_page = (start_page + idx) if start_page is not None else None
             params = _compact_params({**base_params, "page": current_page})
 
-            data, err = _do_request(
+            data, err = await _do_request(
                 client,
                 config,
                 method,
@@ -416,7 +416,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
             for idx in range(pages_to_fetch):
                 current_page = (start_page + idx) if start_page is not None else None
                 fallback_params = _compact_params({**fallback_base_params, "page": current_page})
-                fallback_data, fallback_err = _do_request(
+                fallback_data, fallback_err = await _do_request(
                     client,
                     config,
                     method,
@@ -458,7 +458,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
         return _apply_compact_output(result, format=format, fields=fields, max_items=max_items)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_tasks_for_member(
+    async def otask_tasks_for_member(
         performer: int | str | None = None,
         user_id: int | str | None = None,
         project: str | int | None = None,
@@ -496,7 +496,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
         else:
             from ..tools._member_resolver import resolve_member as _resolve_member
             try:
-                result = _resolve_member(performer_query, resolved_ws, config=config)
+                result = await _resolve_member(performer_query, resolved_ws, config=config)
             except ValueError as exc:
                 return _validation_error(method=method, endpoint=endpoint, error=str(exc), field="performer")
             if "error" in result:
@@ -541,7 +541,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
                 }
             )
             client = shared.ctx.get_client(config)
-            data, err = _do_request(
+            data, err = await _do_request(
                 client,
                 config,
                 method,
@@ -610,7 +610,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
 
         per_page = min(max_items, 100)
         max_pages = max(1, (max_items + per_page - 1) // per_page)
-        compact = otask_tasks_compact_list(
+        compact = await otask_tasks_compact_list(
             ws_slug=resolved_ws,
             page=1,
             per_page=per_page,
@@ -674,7 +674,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
         return out
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_task_get(task_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
+    async def otask_task_get(task_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
         """Fetch an oTask task by slug."""
 
         method = "GET"
@@ -686,13 +686,13 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_tasks_digest(
+    async def otask_tasks_digest(
         ws_slug: str | None = None,
         limit_per_section: int = 20,
         project: str | int | None = None,
@@ -720,7 +720,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
 
         params = _compact_params({"project": project, "performer": performer, "per_page": 100, "separate_subtasks": True})
         client = shared.ctx.get_client(config)
-        data, err = _do_request(
+        data, err = await _do_request(
             client,
             config,
             method,
@@ -752,7 +752,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
         return _normalize_success(method=method, endpoint=endpoint, data=payload)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_task_tree(
+    async def otask_task_tree(
         task_slug: str | None = None,
         task_id: int | str | None = None,
         depth: int = 2,
@@ -770,7 +770,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
-        resolved_task_ref, id_err = resolve_task_identifier(
+        resolved_task_ref, id_err = await resolve_task_identifier(
             task_slug,
             task_id,
             method=method,
@@ -802,7 +802,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
         client = shared.ctx.get_client(config)
         root_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
         try:
-            root_data = client.request("GET", root_endpoint)
+            root_data = await client.request("GET", root_endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method="GET", endpoint=root_endpoint)
 
@@ -828,7 +828,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
 
         visited: set[str] = set()
 
-        def _visit(node_task: dict[str, Any], remaining_depth: int) -> dict[str, Any]:
+        async def _visit(node_task: dict[str, Any], remaining_depth: int) -> dict[str, Any]:
             node_slug = str(node_task.get("slug") or node_task.get("id") or "")
             node = compact_tree_node(node_task, include_raw=not compact)
             if remaining_depth <= 1 or not node_slug:
@@ -839,12 +839,12 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
             visited.add(node_slug)
 
             try:
-                children_data = client.request(method, endpoint, json={"task_slug": node_slug})
+                children_data = await client.request(method, endpoint, json={"task_slug": node_slug})
                 child_tasks = _extract_task_items(children_data)
             except OtaskAPIError:
                 # Fallback: use GET /tasks/{slug} and extract subtasks
                 try:
-                    child_tasks, _ = fetch_task_subtasks(client, resolved_ws, node_slug)
+                    child_tasks, _ = await fetch_task_subtasks(client, resolved_ws, node_slug)
                 except OtaskAPIError:
                     visited.discard(node_slug)
                     return node
@@ -852,14 +852,14 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
             for child_task in child_tasks:
                 if not include_done and task_done_flag(child_task):
                     continue
-                children_nodes.append(_visit(child_task, remaining_depth - 1))
+                children_nodes.append(await _visit(child_task, remaining_depth - 1))
 
             children_nodes.sort(key=lambda item: (str(item.get("slug") or ""), str(item.get("id") or "")))
             node["children"] = children_nodes
             visited.discard(node_slug)
             return node
 
-        tree = _visit(root_task, depth)
+        tree = await _visit(root_task, depth)
         counters = summarize_tree_counts(tree)
         payload = {
             "root": tree,

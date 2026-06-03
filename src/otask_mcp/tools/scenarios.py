@@ -81,7 +81,7 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
     # ── Tool 1: otask_task_resolve ──────────────────────────────────────────
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_task_resolve(
+    async def otask_task_resolve(
         query: str,
         project: str | None = None,
         performer: str | int | None = None,
@@ -133,7 +133,7 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
             }
         )
         client = _get_client(config)
-        data, err = _do_request(
+        data, err = await _do_request(
             client, config, method, endpoint, params=params, ws_slug=resolved_ws
         )
         if err is not None:
@@ -148,7 +148,7 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
         tasks = _extract_task_items(data)
         if not tasks:
             fallback_params = strip_task_search_params(params)
-            fallback_data, fallback_err = _do_request(
+            fallback_data, fallback_err = await _do_request(
                 client, config, method, endpoint, params=fallback_params, ws_slug=resolved_ws
             )
             if fallback_err is None:
@@ -211,7 +211,7 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
 
         if not scored and query.strip():
             fallback_params = strip_task_search_params(params)
-            fallback_data, fallback_err = _do_request(
+            fallback_data, fallback_err = await _do_request(
                 client, config, method, endpoint, params=fallback_params, ws_slug=resolved_ws
             )
             if fallback_err is None:
@@ -244,7 +244,7 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
     # ── Tool 2: otask_project_health ────────────────────────────────────────
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_project_health(
+    async def otask_project_health(
         project: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -283,7 +283,7 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
 
         # Fetch tasks for the project (up to 200)
         tasks_endpoint = f"/api/v1/ws/{resolved_ws}/tasks"
-        tasks_data, tasks_err = _do_request(
+        tasks_data, tasks_err = await _do_request(
             client,
             config,
             method,
@@ -297,7 +297,7 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
 
         # Fetch project info
         project_endpoint = f"/api/v1/ws/{resolved_ws}/panel/projects"
-        proj_data, proj_err = _do_request(
+        proj_data, proj_err = await _do_request(
             client,
             config,
             method,
@@ -461,7 +461,7 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
     # ── Tool 3: otask_workload ──────────────────────────────────────────────
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_workload(
+    async def otask_workload(
         member_or_team: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -491,7 +491,7 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
 
         # Resolve member
         members_endpoint = f"/api/v1/ws/{resolved_ws}/members"
-        members_data, members_err = _do_request(
+        members_data, members_err = await _do_request(
             client, config, method, members_endpoint, ws_slug=resolved_ws, params={"per_page": 100}
         )
         if members_err is not None:
@@ -525,7 +525,7 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
 
         # Fetch tasks for this member
         tasks_endpoint = f"/api/v1/ws/{resolved_ws}/tasks"
-        tasks_data, tasks_err = _do_request(
+        tasks_data, tasks_err = await _do_request(
             client,
             config,
             method,
@@ -611,7 +611,7 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
     # ── Tool 4: otask_changes_since ─────────────────────────────────────────
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_changes_since(
+    async def otask_changes_since(
         since: str,
         project: str | None = None,
         ws_slug: str | None = None,
@@ -653,7 +653,7 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
         params = _compact_params(
             {"project": project, "per_page": 200, "separate_subtasks": False}
         )
-        data, err = _do_request(
+        data, err = await _do_request(
             client, config, method, endpoint, params=params, ws_slug=resolved_ws
         )
         if err is not None:
@@ -709,7 +709,7 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
     # ── Tool 5: otask_review_queue ──────────────────────────────────────────
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_review_queue(
+    async def otask_review_queue(
         project: str | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -739,7 +739,7 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
         params = _compact_params(
             {"project": project, "per_page": 200, "separate_subtasks": True}
         )
-        data, err = _do_request(
+        data, err = await _do_request(
             client, config, method, endpoint, params=params, ws_slug=resolved_ws
         )
         if err is not None:

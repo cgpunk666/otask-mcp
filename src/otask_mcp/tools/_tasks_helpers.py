@@ -113,7 +113,7 @@ def extract_task_object(payload: Any) -> dict[str, Any]:
         return current
     return {}
 
-def fetch_task_subtasks(
+async def fetch_task_subtasks(
     client: Any,
     ws_slug: str,
     task_slug: str,
@@ -121,7 +121,7 @@ def fetch_task_subtasks(
     """Load subtasks from ``GET /tasks/{slug}`` instead of the broken list route."""
 
     get_endpoint = f"/api/v1/ws/{ws_slug}/tasks/{task_slug}"
-    current_data = client.request("GET", get_endpoint)
+    current_data = await client.request("GET", get_endpoint)
     task_obj = extract_task_object(current_data)
     parent_id = task_obj.get("id")
     subtasks = extract_subtasks_from_task(task_obj)
@@ -185,7 +185,7 @@ _STATUS_COLUMN_PATTERNS: dict[str, tuple[str, ...]] = {
     ),
 }
 
-def resolve_task_identifier(
+async def resolve_task_identifier(
     task_slug: str | int | None,
     task_id: int | str | None,
     *,
@@ -203,7 +203,7 @@ def resolve_task_identifier(
         if looks_like_task_uuid(task_id_text):
             return task_id_text, None
         if client is not None and ws_slug:
-            resolved_slug = lookup_task_slug_by_id(
+            resolved_slug = await lookup_task_slug_by_id(
                 client,
                 ws_slug,
                 task_id,
@@ -235,7 +235,7 @@ def replace_task_items_in_payload(payload: Any, tasks: list[dict[str, Any]]) -> 
         return updated
     return tasks
 
-def list_tasks_with_search_fallback(
+async def list_tasks_with_search_fallback(
     client: Any,
     config: Any,
     *,
@@ -251,7 +251,7 @@ def list_tasks_with_search_fallback(
     """Fetch tasks, applying client-side search when upstream filters fail."""
 
     meta: dict[str, Any] = {}
-    data, err = _do_request(
+    data, err = await _do_request(
         client,
         config,
         method,
@@ -272,7 +272,7 @@ def list_tasks_with_search_fallback(
     )
     if search and not filtered_tasks:
         fallback_params = strip_task_search_params(params)
-        fallback_data, fallback_err = _do_request(
+        fallback_data, fallback_err = await _do_request(
             client,
             config,
             method,
@@ -300,7 +300,7 @@ def list_tasks_with_search_fallback(
         meta["filtered_client_side"] = True
     return data, None, meta
 
-def resolve_project_id(
+async def resolve_project_id(
     project_id: int | str | None,
     project_slug: str | None,
     *,
@@ -323,7 +323,7 @@ def resolve_project_id(
         return int(text), None
 
     if looks_like_uuid(text) or project_slug is not None:
-        resolved = lookup_project_id_by_slug(client, ws_slug, text)
+        resolved = await lookup_project_id_by_slug(client, ws_slug, text)
         if resolved is not None:
             return resolved, None
         return None, _validation_error(
@@ -333,7 +333,7 @@ def resolve_project_id(
             field="project_id" if project_id is not None else "project_slug",
         )
 
-    resolved = lookup_project_id_by_slug(client, ws_slug, text)
+    resolved = await lookup_project_id_by_slug(client, ws_slug, text)
     if resolved is not None:
         return resolved, None
     return None, _validation_error(
@@ -501,14 +501,14 @@ def extract_columns_from_boards(
 def columns_have_type(columns: list[dict[str, Any]]) -> bool:
     return any(column_type(column) for column in columns)
 
-def fetch_calendar_status_columns(
+async def fetch_calendar_status_columns(
     client: Any,
     config: OtaskConfig,
     ws_slug: str,
 ) -> list[dict[str, Any]]:
     month = datetime.now(UTC).strftime("%Y-%m")
     calendar_endpoint = f"/api/v1/ws/{ws_slug}/tasks/month-calendar"
-    calendar_data, calendar_err = _do_request(
+    calendar_data, calendar_err = await _do_request(
         client,
         config,
         "GET",
@@ -519,7 +519,7 @@ def fetch_calendar_status_columns(
         return extract_status_columns_from_calendar(calendar_data)
     return []
 
-def fetch_board_columns_for_task(
+async def fetch_board_columns_for_task(
     client: Any,
     config: OtaskConfig,
     ws_slug: str,
@@ -533,7 +533,7 @@ def fetch_board_columns_for_task(
 
     if board_id is not None:
         try:
-            data = client.request("GET", f"/api/v1/ws/{ws_slug}/boards")
+            data = await client.request("GET", f"/api/v1/ws/{ws_slug}/boards")
             boards = _extract_items(
                 data,
                 candidate_keys=("boards", "items", "records", "data"),
@@ -554,7 +554,7 @@ def fetch_board_columns_for_task(
     synthesized_columns: list[dict[str, Any]] = []
     if project_slug is not None:
         boards_endpoint = f"/api/v1/ws/{ws_slug}/projects/{project_slug}/boards"
-        boards_data, boards_err = _do_request(client, config, "GET", boards_endpoint)
+        boards_data, boards_err = await _do_request(client, config, "GET", boards_endpoint)
         primary_data = None if boards_err is not None else boards_data
         boards = extract_boards_from_payload(primary_data) if primary_data is not None else []
         if boards:
@@ -563,25 +563,25 @@ def fetch_board_columns_for_task(
                 return endpoint_columns
         if not boards:
             summary_endpoint = f"/api/v1/ws/{ws_slug}/projects/{project_slug}/summary"
-            summary_data, summary_err = _do_request(client, config, "GET", summary_endpoint)
+            summary_data, summary_err = await _do_request(client, config, "GET", summary_endpoint)
             if summary_err is None:
                 boards = extract_boards_from_payload(summary_data)
         if not boards:
             tasks_endpoint = f"/api/v1/ws/{ws_slug}/projects/{project_slug}/tasks"
-            tasks_data, tasks_err = _do_request(client, config, "GET", tasks_endpoint)
+            tasks_data, tasks_err = await _do_request(client, config, "GET", tasks_endpoint)
             if tasks_err is None:
                 boards = extract_boards_from_payload(tasks_data)
         if boards:
             synthesized_columns = extract_columns_from_boards(boards, board_id)
 
-    calendar_columns = fetch_calendar_status_columns(client, config, ws_slug)
+    calendar_columns = await fetch_calendar_status_columns(client, config, ws_slug)
     if calendar_columns and (
         not synthesized_columns or not columns_have_type(synthesized_columns)
     ):
         return calendar_columns
     return synthesized_columns
 
-def auto_discover_board_column_id(
+async def auto_discover_board_column_id(
     shared: TaskToolsShared,
     config: OtaskConfig,
     ws_slug: str,
@@ -602,7 +602,7 @@ def auto_discover_board_column_id(
     try:
         client = shared.ctx.get_client(config)
         # Fetch all boards for the workspace; find the one matching board_id
-        data = client.request("GET", f"/api/v1/ws/{ws_slug}/boards")
+        data = await client.request("GET", f"/api/v1/ws/{ws_slug}/boards")
         boards = _extract_items(data, candidate_keys=("boards", "items", "records", "data"))
         for board in boards:
             board_id_val = board.get("id") or board.get("slug")
@@ -741,19 +741,19 @@ def build_digest_section(tasks: list[dict[str, Any]], *, limit: int, include_raw
         section["raw"] = tasks[:limit]
     return section
 
-def load_workspace_tags(client: Any, ws_slug: str) -> list[dict[str, Any]]:
+async def load_workspace_tags(client: Any, ws_slug: str) -> list[dict[str, Any]]:
     endpoint = f"/api/v1/ws/{ws_slug}/kanbans/tags"
-    data = client.request("GET", endpoint)
+    data = await client.request("GET", endpoint)
     return extract_tags_from_list_payload(data)
 
-def load_task_for_tags(
+async def load_task_for_tags(
     client: Any,
     ws_slug: str,
     task_slug: str,
 ) -> tuple[dict[str, Any], str, dict[str, Any] | None]:
     get_endpoint = f"/api/v1/ws/{ws_slug}/tasks/{task_slug}"
     try:
-        current_data = client.request("GET", get_endpoint)
+        current_data = await client.request("GET", get_endpoint)
     except OtaskAPIError as exc:
         return {}, get_endpoint, _normalize_error(exc, method="GET", endpoint=get_endpoint)
     task_obj = extract_task_object(current_data)
@@ -778,7 +778,7 @@ def normalize_tag_id_list(tag_ids: list[int] | list[str] | None) -> list[int]:
             continue
     return normalized
 
-def resolve_requested_tag_ids(
+async def resolve_requested_tag_ids(
     client: Any,
     ws_slug: str,
     *,
@@ -789,7 +789,7 @@ def resolve_requested_tag_ids(
 ) -> tuple[list[int], dict[str, Any] | None]:
     resolved_ids = normalize_tag_id_list(tag_ids)
     if tag_names:
-        available_tags = load_workspace_tags(client, ws_slug)
+        available_tags = await load_workspace_tags(client, ws_slug)
         matched_ids, missing_names = resolve_tag_ids_by_name(available_tags, tag_names)
         if missing_names:
             return [], _validation_error(
@@ -811,7 +811,7 @@ def resolve_requested_tag_ids(
         )
     return resolved_ids, None
 
-def update_task_tags(
+async def update_task_tags(
     ctx: ToolContext,
     client: Any,
     ws_slug: str,
@@ -820,13 +820,13 @@ def update_task_tags(
 ) -> dict[str, Any]:
     method = "POST"
     update_endpoint = f"/api/v1/ws/{ws_slug}/tasks/{task_slug}/update"
-    task_obj, get_endpoint, task_err = load_task_for_tags(client, ws_slug, task_slug)
+    task_obj, get_endpoint, task_err = await load_task_for_tags(client, ws_slug, task_slug)
     if task_err is not None:
         return task_err
 
     body = build_task_tags_update_body(task_obj, tag_ids)
     try:
-        data = client.request(method, update_endpoint, json=body)
+        data = await client.request(method, update_endpoint, json=body)
     except OtaskAPIError as exc:
         return _normalize_error(exc, method=method, endpoint=update_endpoint)
 

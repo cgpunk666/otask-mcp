@@ -13,8 +13,8 @@ from tests.conftest_tools import last_request
 # ---------------------------------------------------------------------------
 
 
-def test_member_invite_posts_emails_and_role(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_member_invite(emails=["alice@example.com", "bob@example.com"], role_id=3)
+async def test_member_invite_posts_emails_and_role(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_member_invite(emails=["alice@example.com", "bob@example.com"], role_id=3)
 
     assert result["ok"] is True
     assert result["method"] == "POST"
@@ -27,21 +27,21 @@ def test_member_invite_posts_emails_and_role(fake_setup: dict[str, Any]) -> None
     }
 
 
-def test_member_invite_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_member_invite(emails=["x@y.z"], ws_slug="00000000-0000-0000-0000-000000000002")
+async def test_member_invite_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_member_invite(emails=["x@y.z"], ws_slug="00000000-0000-0000-0000-000000000002")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000002/members/invite"
 
 
-def test_member_invite_omits_none_role_id(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_member_invite(emails=["x@y.z"])
+async def test_member_invite_omits_none_role_id(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_member_invite(emails=["x@y.z"])
 
     assert result["ok"] is True
     assert last_request(fake_setup)["json"] == {"emails": ["x@y.z"]}
 
 
-def test_member_invite_rejects_empty_emails(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_member_invite(emails=[])
+async def test_member_invite_rejects_empty_emails(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_member_invite(emails=[])
 
     assert result["ok"] is False
     assert result["error"] == "emails must not be empty"
@@ -50,8 +50,8 @@ def test_member_invite_rejects_empty_emails(fake_setup: dict[str, Any]) -> None:
     assert fake_setup["clients"] == []
 
 
-def test_member_change_role_posts_member_and_role(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_member_change_role(member_id=42, role_id=5)
+async def test_member_change_role_posts_member_and_role(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_member_change_role(member_id=42, role_id=5)
 
     assert result["ok"] is True
     assert result["method"] == "POST"
@@ -64,14 +64,14 @@ def test_member_change_role_posts_member_and_role(fake_setup: dict[str, Any]) ->
     }
 
 
-def test_member_change_role_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_member_change_role(member_id=1, role_id=2, ws_slug="00000000-0000-0000-0000-000000000014")
+async def test_member_change_role_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_member_change_role(member_id=1, role_id=2, ws_slug="00000000-0000-0000-0000-000000000014")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/members/change-role"
 
 
-def test_member_remove_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_member_remove(member_id=99)
+async def test_member_remove_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_member_remove(member_id=99)
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
@@ -83,14 +83,14 @@ def test_member_remove_uses_expected_endpoint(fake_setup: dict[str, Any]) -> Non
     }
 
 
-def test_member_remove_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_member_remove(member_id=7, ws_slug="00000000-0000-0000-0000-000000000015")
+async def test_member_remove_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_member_remove(member_id=7, ws_slug="00000000-0000-0000-0000-000000000015")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/members/7/destroy"
 
 
-def test_role_create_posts_name_and_permissions(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_role_create(name="Developer", permissions=["tasks.read", "tasks.write"])
+async def test_role_create_posts_name_and_permissions(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_role_create(name="Developer", permissions=["tasks.read", "tasks.write"])
 
     assert result["ok"] is True
     assert result["method"] == "POST"
@@ -103,22 +103,22 @@ def test_role_create_posts_name_and_permissions(fake_setup: dict[str, Any]) -> N
     }
 
 
-def test_role_create_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_role_create(name="Admin", ws_slug="00000000-0000-0000-0000-000000000014")
+async def test_role_create_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_role_create(name="Admin", ws_slug="00000000-0000-0000-0000-000000000014")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/roles/create"
 
 
-def test_role_create_omits_none_permissions(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_role_create(name="Viewer")
+async def test_role_create_omits_none_permissions(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_role_create(name="Viewer")
 
     assert result["ok"] is True
     assert last_request(fake_setup)["json"] == {"name": "Viewer"}
 
 
 @pytest.mark.parametrize("kwargs", [{"name": ""}, {"name": " "}])
-def test_role_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
-    result = server.otask_role_create(**kwargs)
+async def test_role_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = await server.otask_role_create(**kwargs)
 
     assert result["ok"] is False
     assert result["method"] == "POST"
@@ -128,7 +128,7 @@ def test_role_create_validates_name_is_required(fake_setup: dict[str, Any], kwar
     assert fake_setup["clients"] == []
 
 
-def test_team_write_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
+async def test_team_write_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
     fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
 
     cases = [
@@ -139,7 +139,7 @@ def test_team_write_tools_return_safe_error_when_ws_missing(fake_setup: dict[str
     ]
 
     for tool, args, endpoint in cases:
-        result = tool(**args)
+        result = await tool(**args)
         assert result["ok"] is False
         assert result["error"] == "ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured"
         assert result["method"] in ("POST", "DELETE")

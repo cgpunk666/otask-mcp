@@ -33,7 +33,7 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_members_list(
+    async def otask_members_list(
         ws_slug: str | None = None,
         page: int | None = None,
         limit: int | None = None,
@@ -89,7 +89,7 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             effective_page_size = per_page if isinstance(per_page, int) and per_page > 0 else 50
             effective_max_pages = max_pages if isinstance(max_pages, int) and max_pages > 0 else 20
 
-            pag_result, pag_err = _paginate_all(
+            pag_result, pag_err = await _paginate_all(
                 _do_request,
                 client,
                 config,
@@ -131,7 +131,7 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             return _apply_compact_output(result, format=format, fields=fields, max_items=max_items)
 
         # --- single-page path ---
-        data, err = _do_request(
+        data, err = await _do_request(
             client,
             config,
             method,
@@ -139,6 +139,20 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             params=base_params,
             ws_slug=_extract_ws_slug_from_endpoint(endpoint),
         )
+        if err is not None and err.get("status_code") == 404:
+            list_endpoint = f"/api/v1/ws/{resolved_ws}/members/list"
+            list_data, list_err = await _do_request(
+                client,
+                config,
+                method,
+                list_endpoint,
+                params=base_params,
+                ws_slug=resolved_ws,
+            )
+            if list_err is None:
+                data = list_data
+                endpoint = list_endpoint
+                err = None
         if err is not None:
             return err
         filtered_client_side = False
@@ -152,7 +166,7 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         return _apply_compact_output(result, format=format, fields=fields, max_items=max_items)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_member_get(
+    async def otask_member_get(
         member_id: int | str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -166,13 +180,13 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, member_id=member_id)
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann())
-    def otask_member_invite(
+    async def otask_member_invite(
         emails: list[str],
         ws_slug: str | None = None,
         role_id: int | str | None = None,
@@ -192,7 +206,7 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
 
@@ -229,7 +243,7 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         return result
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_member_change_role(
+    async def otask_member_change_role(
         member_id: int | str,
         role_id: int | str,
         ws_slug: str | None = None,
@@ -246,13 +260,13 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json={"member_id": member_id, "role_id": role_id})
+            data = await client.request(method, endpoint, json={"member_id": member_id, "role_id": role_id})
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
-    def otask_member_remove(
+    async def otask_member_remove(
         member_id: int | str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -268,13 +282,13 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_member_info(
+    async def otask_member_info(
         member_id: int | str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -289,13 +303,13 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         endpoint = endpoint_template.format(ws_slug=resolved_ws, id=member_id)
 
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_member_update(
+    async def otask_member_update(
         member_id: int | str,
         ws_slug: str | None = None,
         role_id: int | str | None = None,
@@ -316,13 +330,13 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
-    def otask_member_destroy(
+    async def otask_member_destroy(
         member_id: int | str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -338,13 +352,13 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_member_cancel_invite(
+    async def otask_member_cancel_invite(
         member_id: int | str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -360,13 +374,24 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
+            if exc.status_code == 404:
+                invite_endpoint = f"/api/v1/ws/{resolved_ws}/members/{member_id}/invite"
+                try:
+                    data = await client.request(method, invite_endpoint)
+                except OtaskAPIError as invite_exc:
+                    return _normalize_error(invite_exc, method=method, endpoint=invite_endpoint)
+                else:
+                    result = _normalize_success(method=method, endpoint=invite_endpoint, data=data)
+                    result["fallback"] = True
+                    result["fallback_from"] = endpoint
+                    return result
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_member_accept(
+    async def otask_member_accept(
         member_id: int | str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -382,13 +407,13 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_members_export(
+    async def otask_members_export(
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
         """Export workspace members list."""
@@ -403,13 +428,13 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_member_resolve(
+    async def otask_member_resolve(
         query: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -420,7 +445,7 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         endpoint_template = "/api/v1/ws/{ws_slug}/members"
         try:
             from ..tools._member_resolver import resolve_member
-            result = resolve_member(query, ws_slug, config=config)
+            result = await resolve_member(query, ws_slug, config=config)
         except ValueError as exc:
             if "workspace" in str(exc).lower():
                 return _missing_ws_error(method=method, endpoint=endpoint_template)

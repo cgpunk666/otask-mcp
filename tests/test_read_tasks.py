@@ -9,8 +9,8 @@ from otask_mcp.config import OtaskConfig
 from tests.conftest_tools import last_request
 
 
-def test_tasks_list_uses_expected_filters(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_tasks_list(
+async def test_tasks_list_uses_expected_filters(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_tasks_list(
         project="proj-1",
         performer=10,
         tag=None,
@@ -48,8 +48,8 @@ def test_tasks_list_uses_expected_filters(fake_setup: dict[str, Any]) -> None:
     }
 
 
-def test_tasks_list_accepts_limit_and_page_aliases(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_tasks_list(limit=5, page=2)
+async def test_tasks_list_accepts_limit_and_page_aliases(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_tasks_list(limit=5, page=2)
 
     assert result["ok"] is True
     assert last_request(fake_setup) == {
@@ -59,8 +59,8 @@ def test_tasks_list_accepts_limit_and_page_aliases(fake_setup: dict[str, Any]) -
     }
 
 
-def test_tasks_compact_list_accepts_limit_and_page_aliases(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_tasks_compact_list(limit=5, page=2)
+async def test_tasks_compact_list_accepts_limit_and_page_aliases(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_tasks_compact_list(limit=5, page=2)
 
     assert result["ok"] is True
     assert last_request(fake_setup) == {
@@ -70,7 +70,7 @@ def test_tasks_compact_list_accepts_limit_and_page_aliases(fake_setup: dict[str,
     }
 
 
-def test_tasks_compact_list_extracts_nested_tasks_and_preserves_cyrillic(fake_setup: dict[str, Any]) -> None:
+async def test_tasks_compact_list_extracts_nested_tasks_and_preserves_cyrillic(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {
         "success": True,
         "data": {
@@ -91,7 +91,7 @@ def test_tasks_compact_list_extracts_nested_tasks_and_preserves_cyrillic(fake_se
         },
     }
 
-    result = server.otask_tasks_compact_list(performer=10117, date_from="2026-05-20", date_to="2026-05-20", per_page=25)
+    result = await server.otask_tasks_compact_list(performer=10117, date_from="2026-05-20", date_to="2026-05-20", per_page=25)
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks"
@@ -124,10 +124,10 @@ def test_tasks_compact_list_extracts_nested_tasks_and_preserves_cyrillic(fake_se
     }
 
 
-def test_tasks_compact_list_can_include_raw_response(fake_setup: dict[str, Any]) -> None:
+async def test_tasks_compact_list_can_include_raw_response(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {"data": [{"id": 1, "title": "Raw task"}], "links": {"next": None}}
 
-    result = server.otask_tasks_compact_list(include_raw=True)
+    result = await server.otask_tasks_compact_list(include_raw=True)
 
     assert result["data"]["count"] == 1
     assert result["data"]["items"][0]["title"] == "Raw task"
@@ -138,7 +138,7 @@ def test_tasks_compact_list_can_include_raw_response(fake_setup: dict[str, Any])
     assert result["data"]["pagination"] == {"has_more": False, "fetched_pages": 1}
 
 
-def test_tasks_compact_list_strict_performer_filters_out_non_assignee(fake_setup: dict[str, Any]) -> None:
+async def test_tasks_compact_list_strict_performer_filters_out_non_assignee(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {
         "data": {
             "tasks": [
@@ -148,14 +148,14 @@ def test_tasks_compact_list_strict_performer_filters_out_non_assignee(fake_setup
         }
     }
 
-    result = server.otask_tasks_compact_list(performer=10977, strict_performer=True)
+    result = await server.otask_tasks_compact_list(performer=10977, strict_performer=True)
 
     assert result["ok"] is True
     assert result["data"]["count"] == 1
     assert [x["slug"] for x in result["data"]["items"]] == ["a"]
 
 
-def test_tasks_for_member_resolves_string_performer_and_returns_compact_items(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_tasks_for_member_resolves_string_performer_and_returns_compact_items(monkeypatch: pytest.MonkeyPatch) -> None:
     server._reset_shared_client()
     responses = [
         {"data": {"members": [{"id": 10117, "name": "Alice", "email": "alice@example.com", "slug": "alice"}]}},
@@ -180,7 +180,7 @@ def test_tasks_for_member_resolves_string_performer_and_returns_compact_items(mo
         def __init__(self, *args: Any, **kwargs: Any) -> None:
             self.calls: list[dict[str, Any]] = []
 
-        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+        async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
             self.calls.append({"method": method, "path": path, "params": params, **kwargs})
             return responses[len(self.calls) - 1]
 
@@ -200,7 +200,7 @@ def test_tasks_for_member_resolves_string_performer_and_returns_compact_items(mo
     monkeypatch.setenv("OTASK_DEFAULT_WS_SLUG", "00000000-0000-0000-0000-000000000001")
 
     tasks_for_member = getattr(server, "otask_tasks_for_member")
-    result = tasks_for_member(performer="alice@example.com", open_only=True, max_items=5)
+    result = await tasks_for_member(performer="alice@example.com", open_only=True, max_items=5)
 
     assert result["ok"] is True
     assert result["filters"]["performer"] == 10117
@@ -213,7 +213,7 @@ def test_tasks_for_member_resolves_string_performer_and_returns_compact_items(mo
     server._reset_shared_client()
 
 
-def test_tasks_for_member_strict_performer_filters_tasks(fake_setup: dict[str, Any]) -> None:
+async def test_tasks_for_member_strict_performer_filters_tasks(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {
         "data": {
             "tasks": [
@@ -224,14 +224,14 @@ def test_tasks_for_member_strict_performer_filters_tasks(fake_setup: dict[str, A
     }
 
     tasks_for_member = getattr(server, "otask_tasks_for_member")
-    result = tasks_for_member(performer=10977)
+    result = await tasks_for_member(performer=10977)
 
     assert result["ok"] is True
     assert result["data"]["count"] == 1
     assert [x["slug"] for x in result["data"]["items"]] == ["a"]
 
 
-def test_tasks_for_member_prefers_project_board_scoping(fake_setup: dict[str, Any]) -> None:
+async def test_tasks_for_member_prefers_project_board_scoping(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {
         "data": {
             "tasks": [
@@ -241,26 +241,27 @@ def test_tasks_for_member_prefers_project_board_scoping(fake_setup: dict[str, An
     }
 
     tasks_for_member = getattr(server, "otask_tasks_for_member")
-    result = tasks_for_member(performer=42, project="proj-1", board="kanban", include_subtasks=True, open_only=True)
+    result = await tasks_for_member(performer=42, project="proj-1", board="kanban", include_subtasks=True, open_only=True)
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1/boards/kanban"
     assert last_request(fake_setup)["params"] == {"performer": 42, "separate_subtasks": True, "status_id": "active"}
 
 
-def test_tasks_for_member_validates_and_caps_max_items(fake_setup: dict[str, Any]) -> None:
+async def test_tasks_for_member_validates_and_caps_max_items(fake_setup: dict[str, Any]) -> None:
     tasks_for_member = getattr(server, "otask_tasks_for_member")
-    bad = tasks_for_member(performer=1, max_items=0)
+    bad = await tasks_for_member(performer=1, max_items=0)
     assert bad["ok"] is False
     assert bad["field"] == "max_items"
 
     fake_setup["response"] = {"data": {"tasks": []}}
-    capped = tasks_for_member(performer=1, max_items=999)
+    capped = await tasks_for_member(performer=1, max_items=999)
     assert capped["ok"] is True
     assert capped["filters"]["max_items"] == 500
 
 
-def test_tasks_compact_list_auto_paginates_with_max_pages(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_tasks_compact_list_auto_paginates_with_max_pages(monkeypatch: pytest.MonkeyPatch) -> None:
+    server._reset_shared_client()
     pages = {
         1: {"data": {"tasks": [{"id": 1, "slug": "p1"}, {"id": 2, "slug": "p1-2"}]}},
         2: {"data": {"tasks": [{"id": 3, "slug": "p2"}]}},
@@ -270,7 +271,7 @@ def test_tasks_compact_list_auto_paginates_with_max_pages(monkeypatch: pytest.Mo
         def __init__(self, *args, **kwargs):
             self.calls = []
 
-        def request(self, method: str, path: str, params=None, json=None):
+        async def request(self, method: str, path: str, params=None, json=None):
             self.calls.append({"method": method, "path": path, "params": params, "json": json})
             page = int((params or {}).get("page", 1))
             return pages.get(page, {"data": {"tasks": []}})
@@ -278,17 +279,26 @@ def test_tasks_compact_list_auto_paginates_with_max_pages(monkeypatch: pytest.Mo
         def close(self) -> None:
             return None
 
+    created: list[PagingClient] = []
+
+    def client_factory(config: OtaskConfig | None = None) -> PagingClient:
+        client = PagingClient(config)
+        created.append(client)
+        return client
+
     monkeypatch.setattr(server, "OtaskClient", PagingClient)
+    monkeypatch.setattr(server, "_client_factory", client_factory)
+    monkeypatch.setattr(server, "_DEFAULT_CLIENT_FACTORY", client_factory)
     monkeypatch.setenv("OTASK_DEFAULT_WS_SLUG", "00000000-0000-0000-0000-000000000001")
 
-    result = server.otask_tasks_compact_list(page=1, per_page=2, max_pages=3)
+    result = await server.otask_tasks_compact_list(page=1, per_page=2, max_pages=3)
 
     assert result["ok"] is True
     assert [x["slug"] for x in result["data"]["items"]] == ["p1", "p1-2", "p2"]
     assert result["data"]["pagination"] == {"fetched_pages": 2}
 
 
-def test_tasks_compact_list_enriches_column_and_status_from_alternate_fields(fake_setup: dict[str, Any]) -> None:
+async def test_tasks_compact_list_enriches_column_and_status_from_alternate_fields(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {
         "data": {
             "tasks": [
@@ -304,7 +314,7 @@ def test_tasks_compact_list_enriches_column_and_status_from_alternate_fields(fak
         }
     }
 
-    result = server.otask_tasks_compact_list()
+    result = await server.otask_tasks_compact_list()
 
     item = result["data"]["items"][0]
     assert item["status"] == {"id": 9, "name": "В работе"}
@@ -313,7 +323,7 @@ def test_tasks_compact_list_enriches_column_and_status_from_alternate_fields(fak
     assert item["column_name"] == "Review"
 
 
-def test_tasks_compact_list_enriches_from_state_and_task_column_shapes(fake_setup: dict[str, Any]) -> None:
+async def test_tasks_compact_list_enriches_from_state_and_task_column_shapes(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {
         "items": [
             {
@@ -326,7 +336,7 @@ def test_tasks_compact_list_enriches_from_state_and_task_column_shapes(fake_setu
         ]
     }
 
-    result = server.otask_tasks_compact_list()
+    result = await server.otask_tasks_compact_list()
 
     item = result["data"]["items"][0]
     assert item["status"] == {"id": 11, "name": "Ready"}
@@ -335,7 +345,7 @@ def test_tasks_compact_list_enriches_from_state_and_task_column_shapes(fake_setu
     assert item["column_name"] == "Backlog"
 
 
-def test_tasks_compact_list_pagination_normalizes_meta_and_pagination_shapes(fake_setup: dict[str, Any]) -> None:
+async def test_tasks_compact_list_pagination_normalizes_meta_and_pagination_shapes(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {
         "data": {
             "tasks": [{"id": 1, "slug": "t1", "name": "Task 1"}],
@@ -349,7 +359,7 @@ def test_tasks_compact_list_pagination_normalizes_meta_and_pagination_shapes(fak
         }
     }
 
-    result = server.otask_tasks_compact_list(page=3, per_page=50)
+    result = await server.otask_tasks_compact_list(page=3, per_page=50)
 
     assert result["data"]["pagination"] == {
         "page": 3,
@@ -361,15 +371,15 @@ def test_tasks_compact_list_pagination_normalizes_meta_and_pagination_shapes(fak
     }
 
 
-def test_tasks_compact_list_validates_max_pages(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_tasks_compact_list(max_pages=0)
+async def test_tasks_compact_list_validates_max_pages(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_tasks_compact_list(max_pages=0)
 
     assert result["ok"] is False
     assert result["error"] == "max_pages must be >= 1."
     assert result["field"] == "max_pages"
 
 
-def test_tasks_digest_sections_present_and_bounded(fake_setup: dict[str, Any]) -> None:
+async def test_tasks_digest_sections_present_and_bounded(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {
         "data": {
             "tasks": [
@@ -421,7 +431,7 @@ def test_tasks_digest_sections_present_and_bounded(fake_setup: dict[str, Any]) -
         }
     }
 
-    result = getattr(server, "otask_tasks_digest")(limit_per_section=2)
+    result = await getattr(server, "otask_tasks_digest")(limit_per_section=2)
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks"
@@ -437,15 +447,15 @@ def test_tasks_digest_sections_present_and_bounded(fake_setup: dict[str, Any]) -
     assert result["data"]["in_review"]["truncated"] is True
 
 
-def test_tasks_digest_validates_limit(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_tasks_digest(limit_per_section=0)
+async def test_tasks_digest_validates_limit(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_tasks_digest(limit_per_section=0)
 
     assert result["ok"] is False
     assert result["error"] == "limit_per_section must be >= 1"
     assert result["field"] == "limit_per_section"
 
 
-def test_workspace_overview_shape_counts_and_samples(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_workspace_overview_shape_counts_and_samples(monkeypatch: pytest.MonkeyPatch) -> None:
     server._reset_shared_client()
     responses = [
         {
@@ -481,7 +491,7 @@ def test_workspace_overview_shape_counts_and_samples(monkeypatch: pytest.MonkeyP
         def __init__(self, *args: Any, **kwargs: Any) -> None:
             self.calls: list[dict[str, Any]] = []
 
-        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+        async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
             self.calls.append({"method": method, "path": path, "params": params, **kwargs})
             return responses[len(self.calls) - 1]
 
@@ -500,7 +510,7 @@ def test_workspace_overview_shape_counts_and_samples(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(server, "_client_factory", shared_factory)
     monkeypatch.setattr(server, "_DEFAULT_CLIENT_FACTORY", shared_factory)
 
-    result = server.otask_workspace_overview(sample_limit=2)
+    result = await server.otask_workspace_overview(sample_limit=2)
 
     assert result["ok"] is True
     assert result["data"]["members_summary"]["count"] == 7
@@ -519,8 +529,8 @@ def test_workspace_overview_shape_counts_and_samples(monkeypatch: pytest.MonkeyP
     assert len(ref["payment_types"]) == 2
 
 
-def test_workspace_overview_validates_sample_limit(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_workspace_overview(sample_limit=0)
+async def test_workspace_overview_validates_sample_limit(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_workspace_overview(sample_limit=0)
 
     assert result["ok"] is False
     assert result["error"] == "sample_limit must be >= 1"

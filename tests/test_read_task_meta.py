@@ -14,8 +14,8 @@ from tests.conftest_tools import last_request
 # ---------------------------------------------------------------------------
 
 
-def test_task_timer_start_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_timer_start(task_slug="abc-1")
+async def test_task_timer_start_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_timer_start(task_slug="abc-1")
 
     assert result["ok"] is True
     assert result["method"] == "POST"
@@ -25,16 +25,16 @@ def test_task_timer_start_uses_expected_endpoint(fake_setup: dict[str, Any]) -> 
     assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/start-timer"
 
 
-def test_task_timer_start_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_timer_start(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000002")
+async def test_task_timer_start_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_timer_start(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000002")
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000002/tasks/abc-1/start-timer"
 
 
-def test_task_timer_start_returns_error_on_api_failure(fake_setup: dict[str, Any]) -> None:
+async def test_task_timer_start_returns_error_on_api_failure(fake_setup: dict[str, Any]) -> None:
     fake_setup["error"] = OtaskAPIError(status_code=404, method="POST", path="/t", message="Not found")
-    result = server.otask_task_timer_start(task_slug="abc-1")
+    result = await server.otask_task_timer_start(task_slug="abc-1")
 
     assert result["ok"] is False
     assert "Not found" in result["error"]
@@ -45,16 +45,16 @@ def test_task_timer_start_returns_error_on_api_failure(fake_setup: dict[str, Any
 # ---------------------------------------------------------------------------
 
 
-def test_task_timer_stop_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_timer_stop(task_slug="abc-1")
+async def test_task_timer_stop_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_timer_stop(task_slug="abc-1")
 
     assert result["ok"] is True
     assert result["method"] == "POST"
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/stop-timer"
 
 
-def test_task_timer_stop_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_timer_stop(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000014")
+async def test_task_timer_stop_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_timer_stop(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000014")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/tasks/abc-1/stop-timer"
 
@@ -64,8 +64,8 @@ def test_task_timer_stop_uses_explicit_workspace(fake_setup: dict[str, Any]) -> 
 # ---------------------------------------------------------------------------
 
 
-def test_task_intervals_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_intervals(task_slug="abc-1")
+async def test_task_intervals_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_intervals(task_slug="abc-1")
 
     assert result["ok"] is True
     assert result["method"] == "POST"
@@ -75,8 +75,8 @@ def test_task_intervals_uses_expected_endpoint(fake_setup: dict[str, Any]) -> No
     assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/intervals/get"
 
 
-def test_task_intervals_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_intervals(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000018")
+async def test_task_intervals_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_intervals(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000018")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000018/tasks/abc-1/intervals/get"
 
@@ -86,8 +86,8 @@ def test_task_intervals_uses_explicit_workspace(fake_setup: dict[str, Any]) -> N
 # ---------------------------------------------------------------------------
 
 
-def test_task_files_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_files_list(task_slug="abc-1")
+async def test_task_files_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_files_list(task_slug="abc-1")
 
     assert result["ok"] is True
     assert result["method"] == "POST"
@@ -97,8 +97,8 @@ def test_task_files_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> N
     assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/files/get"
 
 
-def test_task_files_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_files_list(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000014")
+async def test_task_files_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_files_list(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000014")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/tasks/abc-1/files/get"
 
@@ -108,8 +108,8 @@ def test_task_files_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> 
 # ---------------------------------------------------------------------------
 
 
-def test_task_calendar_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_calendar(date_from="2025-01-01", date_to="2025-01-07")
+async def test_task_calendar_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_calendar(date_from="2025-01-01", date_to="2025-01-07")
 
     assert result["ok"] is True
     assert result["method"] == "GET"
@@ -120,14 +120,14 @@ def test_task_calendar_uses_expected_endpoint(fake_setup: dict[str, Any]) -> Non
     assert req["params"] == {"date_from": "2025-01-01", "date_to": "2025-01-07"}
 
 
-def test_task_calendar_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_calendar(ws_slug="00000000-0000-0000-0000-000000000014")
+async def test_task_calendar_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_calendar(ws_slug="00000000-0000-0000-0000-000000000014")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/tasks/calendar"
 
 
-def test_task_calendar_omits_none_params(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_calendar()
+async def test_task_calendar_omits_none_params(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_calendar()
 
     assert result["ok"] is True
     req = last_request(fake_setup)
@@ -139,7 +139,7 @@ def test_task_calendar_omits_none_params(fake_setup: dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_task_operation_read_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
+async def test_task_operation_read_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
     fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
 
     cases = [
@@ -151,7 +151,7 @@ def test_task_operation_read_tools_return_safe_error_when_ws_missing(fake_setup:
     ]
 
     for tool, args in cases:
-        result = tool(**args)
+        result = await tool(**args)
         assert result["ok"] is False
         assert "ws_slug is required" in result["error"]
         assert fake_setup["clients"] == []
@@ -160,8 +160,8 @@ def test_task_operation_read_tools_return_safe_error_when_ws_missing(fake_setup:
 # ---------------------------------------------------------------------------
 
 
-def test_task_duplicate_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_duplicate(task_slug="abc-1")
+async def test_task_duplicate_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_duplicate(task_slug="abc-1")
 
     assert result["ok"] is True
     assert result["method"] == "POST"
@@ -171,15 +171,15 @@ def test_task_duplicate_uses_expected_endpoint(fake_setup: dict[str, Any]) -> No
     assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/duplicate"
 
 
-def test_task_duplicate_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_duplicate(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000002")
+async def test_task_duplicate_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_duplicate(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000002")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000002/tasks/abc-1/duplicate"
 
 
-def test_task_duplicate_returns_error_on_api_failure(fake_setup: dict[str, Any]) -> None:
+async def test_task_duplicate_returns_error_on_api_failure(fake_setup: dict[str, Any]) -> None:
     fake_setup["error"] = OtaskAPIError(status_code=404, method="POST", path="/t", message="Not found")
-    result = server.otask_task_duplicate(task_slug="abc-1")
+    result = await server.otask_task_duplicate(task_slug="abc-1")
 
     assert result["ok"] is False
     assert "Not found" in result["error"]
@@ -190,8 +190,8 @@ def test_task_duplicate_returns_error_on_api_failure(fake_setup: dict[str, Any])
 # ---------------------------------------------------------------------------
 
 
-def test_task_archive_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_archive(task_slug="abc-1")
+async def test_task_archive_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_archive(task_slug="abc-1")
 
     assert result["ok"] is True
     assert result["method"] == "POST"
@@ -201,8 +201,8 @@ def test_task_archive_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None
     assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/in-archive"
 
 
-def test_task_archive_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_archive(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000014")
+async def test_task_archive_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_archive(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000014")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/tasks/abc-1/in-archive"
 
@@ -212,8 +212,8 @@ def test_task_archive_uses_explicit_workspace(fake_setup: dict[str, Any]) -> Non
 # ---------------------------------------------------------------------------
 
 
-def test_task_remove_reminder_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_remove_reminder(task_slug="abc-1")
+async def test_task_remove_reminder_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_remove_reminder(task_slug="abc-1")
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
@@ -223,8 +223,8 @@ def test_task_remove_reminder_uses_expected_endpoint(fake_setup: dict[str, Any])
     assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/reminder"
 
 
-def test_task_remove_reminder_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_remove_reminder(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000002")
+async def test_task_remove_reminder_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_remove_reminder(task_slug="abc-1", ws_slug="00000000-0000-0000-0000-000000000002")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000002/tasks/abc-1/reminder"
 
@@ -234,8 +234,8 @@ def test_task_remove_reminder_uses_explicit_workspace(fake_setup: dict[str, Any]
 # ---------------------------------------------------------------------------
 
 
-def test_task_month_calendar_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_month_calendar(month="2025-06")
+async def test_task_month_calendar_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_month_calendar(month="2025-06")
 
     assert result["ok"] is True
     assert result["method"] == "GET"
@@ -246,8 +246,8 @@ def test_task_month_calendar_uses_expected_endpoint(fake_setup: dict[str, Any]) 
     assert req["params"] == {"month": "2025-06"}
 
 
-def test_task_month_calendar_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_month_calendar(month="2025-01", ws_slug="00000000-0000-0000-0000-000000000014")
+async def test_task_month_calendar_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_month_calendar(month="2025-01", ws_slug="00000000-0000-0000-0000-000000000014")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/tasks/month-calendar"
 
@@ -257,8 +257,8 @@ def test_task_month_calendar_uses_explicit_workspace(fake_setup: dict[str, Any])
 # ---------------------------------------------------------------------------
 
 
-def test_kanban_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_kanban_list()
+async def test_kanban_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_kanban_list()
 
     assert result["ok"] is True
     assert result["method"] == "GET"
@@ -268,8 +268,8 @@ def test_kanban_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
     assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/kanbans"
 
 
-def test_kanban_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_kanban_list(ws_slug="00000000-0000-0000-0000-000000000018")
+async def test_kanban_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_kanban_list(ws_slug="00000000-0000-0000-0000-000000000018")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000018/kanbans"
 
@@ -279,7 +279,7 @@ def test_kanban_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None
 # ---------------------------------------------------------------------------
 
 
-def test_task_meta_read_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
+async def test_task_meta_read_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
     fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
 
     cases = [
@@ -291,7 +291,7 @@ def test_task_meta_read_tools_return_safe_error_when_ws_missing(fake_setup: dict
     ]
 
     for tool, args in cases:
-        result = tool(**args)
+        result = await tool(**args)
         assert result["ok"] is False
         assert "ws_slug is required" in result["error"]
         assert fake_setup["clients"] == []
@@ -301,21 +301,21 @@ def test_task_meta_read_tools_return_safe_error_when_ws_missing(fake_setup: dict
 # ---------------------------------------------------------------------------
 
 
-def test_task_set_parent_with_parent_id_sends_int(fake_setup: dict[str, Any]) -> None:
+async def test_task_set_parent_with_parent_id_sends_int(fake_setup: dict[str, Any]) -> None:
     """When parent_id is provided directly, body should contain {"parent_id": <int>}."""
-    result = server.otask_task_set_parent(task_slug="child-1", parent_id=42)
+    result = await server.otask_task_set_parent(task_slug="child-1", parent_id=42)
 
     assert result["ok"] is True
     req = last_request(fake_setup)
     assert req["json"] == {"parent_id": 42}
 
 
-def test_task_set_parent_with_parent_slug_resolves_to_id(fake_setup: dict[str, Any]) -> None:
+async def test_task_set_parent_with_parent_slug_resolves_to_id(fake_setup: dict[str, Any]) -> None:
     """When parent_slug is given, tool should GET the parent task to resolve its id."""
     # The response is returned for both the GET (resolve) and POST (set parent) calls.
     fake_setup["response"] = {"id": 99, "name": "Parent task"}
 
-    result = server.otask_task_set_parent(task_slug="child-1", parent_slug="parent-slug")
+    result = await server.otask_task_set_parent(task_slug="child-1", parent_slug="parent-slug")
 
     assert result["ok"] is True
     # Two clients are created: one for GET (resolve slug), one for POST (set parent)
@@ -331,9 +331,9 @@ def test_task_set_parent_with_parent_slug_resolves_to_id(fake_setup: dict[str, A
     assert post_client.requests[0]["json"] == {"parent_id": 99}
 
 
-def test_task_set_parent_with_digit_slug_uses_as_id(fake_setup: dict[str, Any]) -> None:
+async def test_task_set_parent_with_digit_slug_uses_as_id(fake_setup: dict[str, Any]) -> None:
     """A digit-only parent_slug should be treated as an id without a GET lookup."""
-    result = server.otask_task_set_parent(task_slug="child-1", parent_slug="55")
+    result = await server.otask_task_set_parent(task_slug="child-1", parent_slug="55")
 
     assert result["ok"] is True
     client = fake_setup["clients"][-1]
@@ -342,9 +342,9 @@ def test_task_set_parent_with_digit_slug_uses_as_id(fake_setup: dict[str, Any]) 
     assert client.requests[0]["json"] == {"parent_id": 55}
 
 
-def test_task_set_parent_with_neither_returns_error(fake_setup: dict[str, Any]) -> None:
+async def test_task_set_parent_with_neither_returns_error(fake_setup: dict[str, Any]) -> None:
     """When neither parent_slug nor parent_id is provided, return a validation error."""
-    result = server.otask_task_set_parent(task_slug="child-1")
+    result = await server.otask_task_set_parent(task_slug="child-1")
 
     assert result["ok"] is False
     assert "required" in result["error"]
@@ -355,7 +355,7 @@ def test_task_set_parent_with_neither_returns_error(fake_setup: dict[str, Any]) 
 # ---------------------------------------------------------------------------
 
 
-def test_task_patch_merge_true_gets_then_posts_merged_fields(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_task_patch_merge_true_gets_then_posts_merged_fields(monkeypatch: pytest.MonkeyPatch) -> None:
     """merge=True: GET current task, merge provided fields, POST complete body."""
     responses = [
         # 1st request: GET current task
@@ -381,7 +381,7 @@ def test_task_patch_merge_true_gets_then_posts_merged_fields(monkeypatch: pytest
         def __init__(self, *args: Any, **kwargs: Any) -> None:
             self.calls: list[dict[str, Any]] = []
 
-        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+        async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
             self.calls.append({"method": method, "path": path, "params": params, **kwargs})
             return responses[len(self.calls) - 1]
 
@@ -405,7 +405,7 @@ def test_task_patch_merge_true_gets_then_posts_merged_fields(monkeypatch: pytest
     monkeypatch.setattr(server, "_DEFAULT_CLIENT_FACTORY", client_factory)
 
     task_patch = getattr(server, "otask_task_patch")
-    result = task_patch(
+    result = await task_patch(
         task_slug="task-7",
         name="New name",
         priority_id=3,
@@ -450,10 +450,10 @@ def test_task_patch_merge_true_gets_then_posts_merged_fields(monkeypatch: pytest
     server._reset_shared_client()
 
 
-def test_task_patch_merge_false_posts_only_provided_fields(fake_setup: dict[str, Any]) -> None:
+async def test_task_patch_merge_false_posts_only_provided_fields(fake_setup: dict[str, Any]) -> None:
     """merge=False: POST only the provided fields, no GET."""
     task_patch = getattr(server, "otask_task_patch")
-    result = task_patch(
+    result = await task_patch(
         task_slug="abc-1",
         name="Updated name",
         description="New desc",
@@ -476,10 +476,10 @@ def test_task_patch_merge_false_posts_only_provided_fields(fake_setup: dict[str,
     assert "previous_values" not in result["_meta"]
 
 
-def test_task_patch_no_fields_returns_validation_error(fake_setup: dict[str, Any]) -> None:
+async def test_task_patch_no_fields_returns_validation_error(fake_setup: dict[str, Any]) -> None:
     """No updatable fields provided → validation error."""
     task_patch = getattr(server, "otask_task_patch")
-    result = task_patch(task_slug="abc-1")
+    result = await task_patch(task_slug="abc-1")
 
     assert result["ok"] is False
     assert "At least one field" in result["error"]
@@ -489,7 +489,7 @@ def test_task_patch_no_fields_returns_validation_error(fake_setup: dict[str, Any
     assert len(fake_setup["clients"]) == 0
 
 
-def test_task_patch_merge_true_includes_changed_fields_and_previous_values(fake_setup: dict[str, Any]) -> None:
+async def test_task_patch_merge_true_includes_changed_fields_and_previous_values(fake_setup: dict[str, Any]) -> None:
     """merge=True returns _meta with changed_fields and previous_values."""
     # First request (GET) returns current task
     # Second request (POST) returns updated task
@@ -506,7 +506,7 @@ def test_task_patch_merge_true_includes_changed_fields_and_previous_values(fake_
     }
 
     task_patch = getattr(server, "otask_task_patch")
-    result = task_patch(
+    result = await task_patch(
         task_slug="task-5",
         end_at="2026-06-15T00:00:00Z",
         performers=[10, 20],
@@ -520,13 +520,13 @@ def test_task_patch_merge_true_includes_changed_fields_and_previous_values(fake_
     assert meta["previous_values"]["performers"] == [{"id": 10, "full_name": "User A"}]
 
 
-def test_task_patch_missing_ws_returns_error(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_task_patch_missing_ws_returns_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """Missing workspace slug → _missing_ws_error."""
     config = OtaskConfig(user="user", password="pw", base_url="https://api.test")
     monkeypatch.setattr(server, "_config_factory", lambda: config)
 
     task_patch = getattr(server, "otask_task_patch")
-    result = task_patch(task_slug="abc-1", name="test")
+    result = await task_patch(task_slug="abc-1", name="test")
 
     assert result["ok"] is False
     assert "ws_slug is required" in result["error"]
@@ -535,8 +535,8 @@ def test_task_patch_missing_ws_returns_error(monkeypatch: pytest.MonkeyPatch) ->
 # ── otask_help tests ─────────────────────────────────────────────────────────
 
 
-def test_help_exact_topic() -> None:
-    result = server.otask_help(topic="payments")
+async def test_help_exact_topic() -> None:
+    result = await server.otask_help(topic="payments")
 
     assert result["topic"] == "payments"
     assert result["guide"]["summary"] == "List, create, and analyze payments."
@@ -545,15 +545,15 @@ def test_help_exact_topic() -> None:
     assert "payments" in result["available_topics"]
 
 
-def test_help_exact_topic_normalizes_whitespace() -> None:
-    result = server.otask_help(topic="  Create Subtask  ")
+async def test_help_exact_topic_normalizes_whitespace() -> None:
+    result = await server.otask_help(topic="  Create Subtask  ")
 
     assert result["topic"] == "create-subtask"
     assert result["guide"]["summary"] == "Create a subtask under an existing parent task."
 
 
-def test_help_all_topics() -> None:
-    result = server.otask_help(topic="all")
+async def test_help_all_topics() -> None:
+    result = await server.otask_help(topic="all")
 
     assert result["topic"] == "all"
     assert len(result["guide"]) >= 10
@@ -564,8 +564,8 @@ def test_help_all_topics() -> None:
     assert result["available_topics"] == list(result["guide"].keys())
 
 
-def test_help_fuzzy_match() -> None:
-    result = server.otask_help(topic="board")
+async def test_help_fuzzy_match() -> None:
+    result = await server.otask_help(topic="board")
 
     # "board" is a substring of "boards"
     assert result["topic"] == "boards"
@@ -573,16 +573,16 @@ def test_help_fuzzy_match() -> None:
     assert "otask_board_snapshot" in result["guide"]["tools"]
 
 
-def test_help_fuzzy_match_reverse() -> None:
+async def test_help_fuzzy_match_reverse() -> None:
     # A longer input that contains a topic key as substring
-    result = server.otask_help(topic="crm-deal-flow")
+    result = await server.otask_help(topic="crm-deal-flow")
 
     assert result["topic"] == "crm-deal"
     assert result["guide"] is not None
 
 
-def test_help_unknown_returns_available() -> None:
-    result = server.otask_help(topic="nonexistent-xyz")
+async def test_help_unknown_returns_available() -> None:
+    result = await server.otask_help(topic="nonexistent-xyz")
 
     assert result["topic"] == "nonexistent-xyz"
     assert result["guide"] is None

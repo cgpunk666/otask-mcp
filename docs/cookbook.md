@@ -677,6 +677,30 @@ otask_help(topic="tasks-overview")
 
 ---
 
+### Mark task complete — статус на доске, не текст в описании
+
+Когда пользователь просит «отметить выполненным» / mark done, меняйте **колонку kanban**, а не только `description` или статью в базе знаний.
+
+Инструмент: **`otask_task_complete`** (предпочтительно) или `otask_task_patch` с `status: "done"`.
+
+```json
+{
+  "task_slug": "my-task",
+  "ws_slug": "my-workspace"
+}
+```
+
+Проверьте ответ:
+
+- `_meta.resolved_board_column_id` — колонка «Готово» найдена и применена
+- `_meta.completion_warning` — колонку не удалось определить (на доске одна колонка или нет `completed`)
+
+Справка: `otask_help(topic="complete-task")`.
+
+Чеклист внутри задачи: `otask_task_checklist_change_status` по каждому пункту, не ☑ в markdown статьи.
+
+---
+
 ### Safe Task Update — merge-обновление без сброса полей
 
 Позволяет обновить только нужные поля задачи, не затрагивая остальные. Возвращает `_meta.changed_fields` и `_meta.previous_values` для аудита.
@@ -1178,8 +1202,57 @@ Consolidated tools используют параметр `action` вместо �
   "action": "create",
   "name": "Acme Corp",
   "email": "info@acme.com",
+  "website": "https://acme.com",
+  "custom_fields": {"Tier": "A", "INN": "7700123456"},
   "ws_slug": "my-workspace"
 }
+```
+
+```json
+{
+  "action": "get",
+  "company_id": 31609,
+  "ws_slug": "my-workspace"
+}
+```
+
+```json
+{
+  "action": "delete",
+  "company_ids": [31609, 31610],
+  "ws_slug": "my-workspace"
+}
+```
+
+### CRM: кастомные поля компании
+
+```json
+{
+  "tool": "otask_crm_company_custom_fields_list",
+  "ws_slug": "my-workspace"
+}
+```
+
+```json
+{
+  "tool": "otask_crm_company_create",
+  "name": "ООО Ромашка",
+  "inn": "7700123456",
+  "custom_fields": {"Отрасль": "IT"},
+  "ws_slug": "my-workspace"
+}
+```
+
+`inn` не уходит в нативное тело API — значение кодируется в поле INN/ИНН как `_{field_id}`.
+
+### CRM: дубликаты и удаление (отдельные tools)
+
+```json
+{"tool": "otask_crm_company_duplicate", "company_ids": [31609]}
+```
+
+```json
+{"tool": "otask_crm_deal_complete", "deal_id": 65243, "completed": true}
 ```
 
 ### CRM: Контакт (otask_crm_contact)

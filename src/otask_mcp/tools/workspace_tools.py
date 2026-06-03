@@ -100,7 +100,7 @@ def register_workspace_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[s
     def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
         return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
 
-    def _collect_crm_deals_by_prefix(
+    async def _collect_crm_deals_by_prefix(
         client: Any,
         config: Any,
         *,
@@ -110,7 +110,7 @@ def register_workspace_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[s
         errors: list[str] = []
         matched: list[dict[str, Any]] = []
         try:
-            funnels_data = client.request("GET", f"/api/v1/ws/{resolved_ws}/crm/funnels")
+            funnels_data = await client.request("GET", f"/api/v1/ws/{resolved_ws}/crm/funnels")
         except OtaskAPIError as exc:
             return [], [f"crm_deals: {exc.message or 'funnel list failed'}"]
 
@@ -125,7 +125,7 @@ def register_workspace_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[s
         for funnel in funnel_items:
             funnel_id = funnel.get("id")
             endpoint = f"/api/v1/ws/{resolved_ws}/crm/funnels/{funnel_id}/deals/list"
-            data, error = paginate_all(
+            data, error = await paginate_all(
                 _do_request,
                 client,
                 config,
@@ -147,7 +147,7 @@ def register_workspace_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[s
             matched.extend(_match_entities(items, prefix))
         return matched, errors
 
-    def _collect_entities_by_prefix(
+    async def _collect_entities_by_prefix(
         client: Any,
         config: Any,
         *,
@@ -156,7 +156,7 @@ def register_workspace_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[s
         prefix: str,
     ) -> tuple[list[dict[str, Any]], list[str]]:
         if entity_type == "crm_deals":
-            return _collect_crm_deals_by_prefix(
+            return await _collect_crm_deals_by_prefix(
                 client,
                 config,
                 resolved_ws=resolved_ws,
@@ -167,7 +167,7 @@ def register_workspace_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[s
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         extract_items = extract_project_items if entity_type == "projects" else None
 
-        data, error = paginate_all(
+        data, error = await paginate_all(
             _do_request,
             client,
             config,
@@ -181,7 +181,7 @@ def register_workspace_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[s
         )
         if error is not None and entity_type == "storage":
             fallback_endpoint = f"/api/v1/ws/{resolved_ws}/storages"
-            data, error = paginate_all(
+            data, error = await paginate_all(
                 _do_request,
                 client,
                 config,
@@ -197,7 +197,7 @@ def register_workspace_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[s
         items = _normalize_list_items(data, entity_type=entity_type, list_keys=list_keys)
         return _match_entities(items, prefix), []
 
-    def _delete_entity(
+    async def _delete_entity(
         client: Any,
         *,
         resolved_ws: str,
@@ -207,14 +207,14 @@ def register_workspace_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[s
     ) -> str | None:
         try:
             if entity_type == "tasks":
-                client.request("DELETE", f"/api/v1/ws/{resolved_ws}/tasks/{ref}/destroy")
+                await client.request("DELETE", f"/api/v1/ws/{resolved_ws}/tasks/{ref}/destroy")
                 return None
             if entity_type == "projects":
-                client.request("POST", f"/api/v1/ws/{resolved_ws}/projects/{ref}/destroy", json={})
+                await client.request("POST", f"/api/v1/ws/{resolved_ws}/projects/{ref}/destroy", json={})
                 return None
             if entity_type == "payments":
                 payment_id = entity_id if entity_id is not None else ref
-                client.request(
+                await client.request(
                     "DELETE",
                     f"/api/v1/ws/{resolved_ws}/payments/destroy",
                     json={"lists": [payment_id]},
@@ -222,12 +222,12 @@ def register_workspace_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[s
                 return None
             if entity_type == "articles":
                 archive_endpoint = f"/api/v1/ws/{resolved_ws}/articles/{ref}/update"
-                client.request("POST", archive_endpoint, json={"is_archive": True})
-                client.request("DELETE", f"/api/v1/ws/{resolved_ws}/articles/{ref}")
+                await client.request("POST", archive_endpoint, json={"is_archive": True})
+                await client.request("DELETE", f"/api/v1/ws/{resolved_ws}/articles/{ref}")
                 return None
             if entity_type == "storage":
                 delete_id = entity_id if entity_id is not None else ref
-                client.request(
+                await client.request(
                     "DELETE",
                     f"/api/v1/ws/{resolved_ws}/storages/media/destroy",
                     json={"lists": [delete_id]},
@@ -235,7 +235,7 @@ def register_workspace_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[s
                 return None
             if entity_type == "crm_companies":
                 company_id = entity_id if entity_id is not None else ref
-                client.request(
+                await client.request(
                     "DELETE",
                     f"/api/v1/ws/{resolved_ws}/crm/companies",
                     json={"lists": [company_id]},
@@ -243,14 +243,14 @@ def register_workspace_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[s
                 return None
             if entity_type == "crm_deals":
                 deal_id = entity_id if entity_id is not None else ref
-                client.request("DELETE", f"/api/v1/ws/{resolved_ws}/crm/deals/{deal_id}")
+                await client.request("DELETE", f"/api/v1/ws/{resolved_ws}/crm/deals/{deal_id}")
                 return None
         except OtaskAPIError as exc:
             return exc.message or f"HTTP {exc.status_code}"
         return f"Unsupported entity type '{entity_type}'"
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_workspace_cleanup(
+    async def otask_workspace_cleanup(
         ws_slug: str,
         prefix: str,
         entity_types: list[str] | None = None,
@@ -298,7 +298,7 @@ def register_workspace_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[s
         deleted: dict[str, int] = {key: 0 for key in normalized_types}
 
         for entity_type in normalized_types:
-            matches, list_errors = _collect_entities_by_prefix(
+            matches, list_errors = await _collect_entities_by_prefix(
                 client,
                 config,
                 resolved_ws=resolved_ws,
@@ -310,7 +310,7 @@ def register_workspace_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[s
 
             if confirm:
                 for item in matches:
-                    delete_error = _delete_entity(
+                    delete_error = await _delete_entity(
                         client,
                         resolved_ws=resolved_ws,
                         entity_type=entity_type,

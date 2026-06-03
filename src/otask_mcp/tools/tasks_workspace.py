@@ -35,7 +35,7 @@ def register_tasks_workspace_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
     """Register tools; ``shared`` holds ctx and registration-time caches."""
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_workspace_overview(
+    async def otask_workspace_overview(
         ws_slug: str | None = None,
         include_samples: bool = True,
         sample_limit: int = 10,
@@ -69,13 +69,13 @@ def register_tasks_workspace_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         projects_endpoint = f"/api/v1/ws/{resolved_ws}/panel/projects"
         tasks_endpoint = f"/api/v1/ws/{resolved_ws}/tasks"
 
-        members_data, members_err = _do_request(client, config, method, members_endpoint, params={"per_page": sample_limit}, ws_slug=resolved_ws)
+        members_data, members_err = await _do_request(client, config, method, members_endpoint, params={"per_page": sample_limit}, ws_slug=resolved_ws)
         if members_err is not None:
             return members_err
-        projects_data, projects_err = _do_request(client, config, method, projects_endpoint, params={"per_page": sample_limit}, ws_slug=resolved_ws)
+        projects_data, projects_err = await _do_request(client, config, method, projects_endpoint, params={"per_page": sample_limit}, ws_slug=resolved_ws)
         if projects_err is not None:
             return projects_err
-        tasks_data, tasks_err = _do_request(client, config, method, tasks_endpoint, params={"per_page": 100}, ws_slug=resolved_ws)
+        tasks_data, tasks_err = await _do_request(client, config, method, tasks_endpoint, params={"per_page": 100}, ws_slug=resolved_ws)
         if tasks_err is not None:
             return tasks_err
 

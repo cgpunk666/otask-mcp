@@ -4,43 +4,43 @@
 
 ## Summary
 
-- Total tools (full profile): 189
-- Total tools (consolidated profile): 189
+- Total tools (full profile): 224
+- Total tools (consolidated profile, exposed): 164
 - Domain buckets: 22
 - Consolidated action-tools: 9 (replacing 52 individual CRUD tools)
 
 ## Profile counts
 
-- consolidated: 189 *(CI budget: ≤120 tools)*
-- core: 30 *(CI budget: ≤30 tools)*
-- crm-only: 26
-- full: 189
+- consolidated: 224 *(CI budget: ≤170 tools)*
+- core: 31 *(CI budget: ≤33 tools)*
+- crm-only: 45
+- full: 224
 - meta: 5
-- ops: 109
+- ops: 114
 - projects-only: 38
-- tasks-only: 59
+- tasks-only: 64
 
 ## Domain counts
 
 - auth: 1
-- clients: 4
+- clients: 7
 - comments: 2
-- crm: 26
-- custom-fields: 5
+- crm: 45
+- custom-fields: 7
 - discovery: 4
 - escape-hatch: 1
-- finance: 9
-- knowledge-base: 5
+- finance: 14
+- knowledge-base: 6
 - members: 12
 - metadata: 1
 - projects: 34
 - reporting: 4
-- roles: 2
+- roles: 4
 - search: 1
 - storage: 6
 - system: 2
 - tags: 4
-- tasks: 48
+- tasks: 51
 - uncategorized: 10
 - users: 3
 - workspace: 5
@@ -73,6 +73,7 @@ These tools use an `action` parameter for dispatch. Available in both `full` and
 - `otask_article` — domain: `uncategorized`; profiles: `consolidated, full`
 - `otask_article_create` — domain: `knowledge-base`; profiles: `consolidated, full`
 - `otask_article_delete` — domain: `knowledge-base`; profiles: `consolidated, full`
+- `otask_article_duplicate` — domain: `knowledge-base`; profiles: `consolidated, full`
 - `otask_article_get` — domain: `knowledge-base`; profiles: `consolidated, full`
 - `otask_article_update` — domain: `knowledge-base`; profiles: `consolidated, full`
 - `otask_articles_list` — domain: `knowledge-base`; profiles: `consolidated, full`
@@ -87,41 +88,65 @@ These tools use an `action` parameter for dispatch. Available in both `full` and
 - `otask_changes_since` — domain: `uncategorized`; profiles: `consolidated, full`
 - `otask_client_create` — domain: `clients`; profiles: `consolidated, full`
 - `otask_client_update` — domain: `clients`; profiles: `consolidated, full`
+- `otask_clients_delete` — domain: `clients`; profiles: `consolidated, full`
 - `otask_clients_export` — domain: `clients`; profiles: `consolidated, full`
+- `otask_clients_import` — domain: `clients`; profiles: `consolidated, full`
+- `otask_clients_import_example` — domain: `clients`; profiles: `consolidated, full`
 - `otask_clients_list` — domain: `clients`; profiles: `consolidated, full`
 - `otask_comment_add` — domain: `comments`; profiles: `consolidated, core, full, ops, tasks-only`
 - `otask_comments_list` — domain: `comments`; profiles: `consolidated, core, full, ops, tasks-only`
 - `otask_crm_companies_list` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_company` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_company_create` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_company_custom_field_create` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_company_custom_field_delete` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_company_custom_field_update` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_company_custom_fields_list` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_company_delete` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_company_duplicate` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_company_get` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_company_update` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_contact` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_contact_create` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_contact_delete` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_contact_duplicate` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_contact_get` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_contact_update` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_contacts_list` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_deal` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_deal_complete` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_deal_create` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_deal_delete` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_deal_duplicate` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_deal_get` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_deal_update` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_deals_bulk_delete` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_deals_compact_list` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_deals_list` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_funnel` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_funnel_create` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_funnel_delete` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_funnel_duplicate` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_funnel_get` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_funnel_status_create` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_funnel_status_delete` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_funnel_status_update` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_funnel_statuses_list` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_funnel_update` — domain: `crm`; profiles: `consolidated, crm-only, full`
 - `otask_crm_funnels_list` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_task_delete` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_task_duplicate` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_task_get` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_task_update` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_tasks_columns` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_crm_tasks_list` — domain: `crm`; profiles: `consolidated, crm-only, full`
+- `otask_custom_field_change_position` — domain: `custom-fields`; profiles: `consolidated, full, ops, tasks-only`
 - `otask_custom_field_delete` — domain: `custom-fields`; profiles: `consolidated, full, ops, tasks-only`
 - `otask_custom_field_option_create` — domain: `custom-fields`; profiles: `consolidated, full, ops, tasks-only`
 - `otask_custom_field_option_delete` — domain: `custom-fields`; profiles: `consolidated, full, ops, tasks-only`
 - `otask_custom_field_update` — domain: `custom-fields`; profiles: `consolidated, full, ops, tasks-only`
 - `otask_custom_fields_create` — domain: `custom-fields`; profiles: `consolidated, full, ops, tasks-only`
+- `otask_custom_fields_list` — domain: `custom-fields`; profiles: `consolidated, full, ops, tasks-only`
 - `otask_endpoint_search` — domain: `metadata`; profiles: `consolidated, full`
 - `otask_global_search` — domain: `search`; profiles: `consolidated, core, full`
 - `otask_health` — domain: `system`; profiles: `consolidated, full`
@@ -146,10 +171,15 @@ These tools use an `action` parameter for dispatch. Available in both `full` and
 - `otask_payment_analytics` — domain: `finance`; profiles: `consolidated, full`
 - `otask_payment_categories_list` — domain: `finance`; profiles: `consolidated, full`
 - `otask_payment_category_create` — domain: `finance`; profiles: `consolidated, full`
+- `otask_payment_category_delete` — domain: `finance`; profiles: `consolidated, full`
+- `otask_payment_category_get` — domain: `finance`; profiles: `consolidated, full`
+- `otask_payment_category_update` — domain: `finance`; profiles: `consolidated, full`
 - `otask_payment_create` — domain: `finance`; profiles: `consolidated, full`
 - `otask_payment_update` — domain: `finance`; profiles: `consolidated, full`
 - `otask_payments_delete` — domain: `finance`; profiles: `consolidated, full`
 - `otask_payments_export` — domain: `finance`; profiles: `consolidated, full`
+- `otask_payments_import` — domain: `finance`; profiles: `consolidated, full`
+- `otask_payments_import_example` — domain: `finance`; profiles: `consolidated, full`
 - `otask_payments_list` — domain: `finance`; profiles: `consolidated, full`
 - `otask_payments_summary` — domain: `finance`; profiles: `consolidated, full`
 - `otask_project_applications` — domain: `projects`; profiles: `consolidated, full, ops, projects-only`
@@ -188,6 +218,8 @@ These tools use an `action` parameter for dispatch. Available in both `full` and
 - `otask_report_tasks` — domain: `reporting`; profiles: `consolidated, full, ops, projects-only`
 - `otask_review_queue` — domain: `uncategorized`; profiles: `consolidated, full`
 - `otask_role_create` — domain: `roles`; profiles: `consolidated, full`
+- `otask_role_delete` — domain: `roles`; profiles: `consolidated, full`
+- `otask_role_update` — domain: `roles`; profiles: `consolidated, full`
 - `otask_roles_list` — domain: `roles`; profiles: `consolidated, full`
 - `otask_schema_summary` — domain: `discovery`; profiles: `consolidated, full`
 - `otask_storage` — domain: `uncategorized`; profiles: `consolidated, full`
@@ -210,6 +242,9 @@ These tools use an `action` parameter for dispatch. Available in both `full` and
 - `otask_task_column_delete` — domain: `tasks`; profiles: `consolidated, full, ops, tasks-only`
 - `otask_task_column_update` — domain: `tasks`; profiles: `consolidated, full, ops, tasks-only`
 - `otask_task_columns` — domain: `tasks`; profiles: `consolidated, full, ops, tasks-only`
+- `otask_task_comment_delete` — domain: `tasks`; profiles: `consolidated, full, ops, tasks-only`
+- `otask_task_comment_update` — domain: `tasks`; profiles: `consolidated, full, ops, tasks-only`
+- `otask_task_complete` — domain: `tasks`; profiles: `consolidated, core, full, ops, tasks-only`
 - `otask_task_create` — domain: `tasks`; profiles: `consolidated, core, full, ops, tasks-only`
 - `otask_task_create_subtask` — domain: `tasks`; profiles: `consolidated, core, full, ops, tasks-only`
 - `otask_task_delete` — domain: `tasks`; profiles: `consolidated, core, full, ops, tasks-only`
@@ -264,10 +299,10 @@ These tools use an `action` parameter for dispatch. Available in both `full` and
 
 Token budgets are enforced by `tests/test_budget.py`. The test fails if any profile exceeds its thresholds.
 
-- **core+short**: 30 tools
-  - Core profile with OTASK_SHORT_DESCRIPTIONS=1. Max 30 tools.
-- **consolidated+short**: 189 tools
-  - Consolidated profile with OTASK_SHORT_DESCRIPTIONS=1. Max 115 tools.
+- **core+short**: 31 tools
+  - Core profile with OTASK_SHORT_DESCRIPTIONS=1. CI max 33 tools (v1.6.0).
+- **consolidated+short**: 164 tools
+  - Consolidated profile (minus replaced CRUD). CI max 170 tools (v1.6.0).
 
 ## Context Optimization Options
 

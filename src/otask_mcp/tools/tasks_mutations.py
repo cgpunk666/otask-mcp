@@ -25,6 +25,10 @@ from ._envelopes import (
     merge_task_update_body,
     resolve_priority_id,
 )
+from ._task_completion import (
+    completion_via_description_error,
+    description_suggests_completion_marking,
+)
 from ._tasks_helpers import (
     TaskToolsShared,
     auto_discover_board_column_id,
@@ -45,7 +49,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
     """Register tools; ``shared`` holds ctx and registration-time caches."""
 
     @mcp_server.tool(annotations=_ann())
-    def otask_task_create(
+    async def otask_task_create(
         name: str,
         board_column_id: int | str | None = None,
         board_id: int | str | None = None,
@@ -94,10 +98,10 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         # --- Auto-discover board_column_id when board_id is given without one ---
         resolved_board_column_id = board_column_id
         if board_id is not None and board_column_id is None:
-            resolved_board_column_id = auto_discover_board_column_id(shared, config, resolved_ws, board_id)
+            resolved_board_column_id = await auto_discover_board_column_id(shared, config, resolved_ws, board_id)
 
         client = shared.ctx.get_client(config)
-        normalized_project_id, project_err = resolve_project_id(
+        normalized_project_id, project_err = await resolve_project_id(
             project_id,
             project_slug,
             client=client,
@@ -127,23 +131,21 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         )
 
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
 
         result = _normalize_success(method=method, endpoint=endpoint, data=data)
 
-        # --- Augment response with slug / URL when available ---
-        if isinstance(data, dict):
-            slug = data.get("slug") or data.get("data", {}).get("slug") if isinstance(data.get("data"), dict) else data.get("slug")
-            if slug:
-                result["task_slug"] = slug
-                result["task_url"] = f"{config.base_url}/{resolved_ws}/tasks/{slug}"
+        slug, _task_id = extract_created_task_identity(data)
+        if slug:
+            result["task_slug"] = slug
+            result["task_url"] = f"{config.base_url}/{resolved_ws}/tasks/{slug}"
 
         return result
 
     @mcp_server.tool(annotations=_ann())
-    def otask_task_create_subtask(
+    async def otask_task_create_subtask(
         name: str | None = None,
         parent_slug: str | None = None,
         parent_task_slug: str | None = None,
@@ -201,7 +203,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         if effective_project_id is None and effective_project_slug is None:
             parent_lookup = f"/api/v1/ws/{resolved_ws}/tasks/{parent_slug}"
             try:
-                parent_data = client.request("GET", parent_lookup)
+                parent_data = await client.request("GET", parent_lookup)
             except OtaskAPIError:
                 parent_data = None
             if isinstance(parent_data, dict):
@@ -219,7 +221,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
                     effective_project_id = _pid
                     project_inherited = True
 
-        normalized_project_id, project_err = resolve_project_id(
+        normalized_project_id, project_err = await resolve_project_id(
             effective_project_id,
             effective_project_slug,
             client=client,
@@ -233,7 +235,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         # --- Auto-discover board_column_id when board_id is given without one ---
         resolved_board_column_id = board_column_id
         if board_id is not None and board_column_id is None:
-            resolved_board_column_id = auto_discover_board_column_id(shared, config, resolved_ws, board_id)
+            resolved_board_column_id = await auto_discover_board_column_id(shared, config, resolved_ws, board_id)
 
         # Normalize: treat empty performers list as not provided
         normalized_performers = performers if performers else None
@@ -255,7 +257,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
 
         # --- Step 1: Create the task ---
         try:
-            create_data = client.request(method, endpoint, json=body)
+            create_data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
 
@@ -278,7 +280,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
             parent_lookup = f"/api/v1/ws/{resolved_ws}/tasks/{parent_slug}"
             client2 = shared.ctx.get_client(config)
             try:
-                task_data = client2.request("GET", parent_lookup)
+                task_data = await client2.request("GET", parent_lookup)
             except OtaskAPIError as exc:
                 # Partial success: created but cannot resolve parent
                 return {
@@ -311,7 +313,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         link_body = _compact_params({"parent_id": resolved_parent_id})
         client3 = shared.ctx.get_client(config)
         try:
-            client3.request("POST", link_endpoint, json=link_body)
+            await client3.request("POST", link_endpoint, json=link_body)
         except OtaskAPIError as exc:
             return {
                 "ok": True,
@@ -330,7 +332,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         }
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_task_patch(
+    async def otask_task_patch(
         task_slug: str | None = None,
         task_id: int | str | None = None,
         name: str | None = None,
@@ -362,6 +364,10 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         **performer_ids**: alias for ``performers`` (same array of user_id integers).
         **status**: shorthand for ``board_column_id`` — ``done``, ``in_progress``,
         ``review``, or ``todo`` (resolved via the task board columns).
+
+        To mark a task **complete**, prefer ``otask_task_complete`` or pass
+        ``status='done'``. Do **not** put ✅/«Выполнено» only in ``description`` —
+        that does not change kanban status (see ``otask_help(topic='complete-task')``).
         """
 
         method = "POST"
@@ -401,13 +407,31 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
                 error="At least one field to patch must be provided (name, description, priority_id, priority, performers, end_at, board_column_id, or status)",
             )
 
+        status_provided = status is not None and not _is_missing(status)
+        column_provided = board_column_id is not None and not _is_missing(board_column_id)
+        if (
+            description is not None
+            and not _is_missing(description)
+            and not status_provided
+            and not column_provided
+            and description_suggests_completion_marking(str(description))
+        ):
+            placeholder_endpoint = endpoint_template.format(
+                ws_slug=resolved_ws,
+                task_slug=task_slug if not _is_missing(task_slug) else "{task_slug}",
+            )
+            return completion_via_description_error(
+                method=method,
+                endpoint=placeholder_endpoint,
+            )
+
         lookup_client = None
         if _is_missing(task_slug) and task_id is not None and not _is_missing(task_id):
             task_id_text = str(task_id)
             if not looks_like_task_uuid(task_id_text):
                 lookup_client = shared.ctx.get_client(config)
 
-        resolved_task_ref, id_err = resolve_task_identifier(
+        resolved_task_ref, id_err = await resolve_task_identifier(
             task_slug,
             task_id,
             method=method,
@@ -428,12 +452,12 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         if status is not None and board_column_id is None:
             get_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
             try:
-                status_task_data = client.request("GET", get_endpoint)
+                status_task_data = await client.request("GET", get_endpoint)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method="GET", endpoint=get_endpoint)
 
             status_task_obj = extract_task_object(status_task_data)
-            columns = fetch_board_columns_for_task(
+            columns = await fetch_board_columns_for_task(
                 client,
                 config,
                 resolved_ws,
@@ -471,7 +495,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
             # Step 1: GET current task state
             get_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
             try:
-                current_data = client.request("GET", get_endpoint)
+                current_data = await client.request("GET", get_endpoint)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method="GET", endpoint=get_endpoint)
 
@@ -498,7 +522,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
 
             body = merge_task_patch_body(task_obj, provided_fields)
             try:
-                data = client.request(method, endpoint, json=body)
+                data = await client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
 
@@ -520,7 +544,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
             # merge=False: send only provided fields directly
             body = provided_fields
             try:
-                data = client.request(method, endpoint, json=body)
+                data = await client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             changed_fields = list(provided_fields.keys())
@@ -534,10 +558,50 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
             if status_applied:
                 result["_meta"]["status"] = status
                 result["_meta"]["resolved_board_column_id"] = resolved_board_column_id
+                result["_meta"]["completion_applied"] = True
             return result
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_task_update(task_slug: str, json_body: dict[str, Any] | None = None, ws_slug: str | None = None) -> dict[str, Any]:
+    async def otask_task_complete(
+        task_slug: str | None = None,
+        task_id: int | str | None = None,
+        ws_slug: str | None = None,
+        status: str = "done",
+    ) -> dict[str, Any]:
+        """Mark an oTask task complete by moving it to the done/completed board column.
+
+        Use this when the user asks to «отметить выполненным», «закрыть задачу»,
+        or «mark as done» — **not** by editing ``description`` with checkmarks.
+
+        Sets kanban status via ``board_column_id`` (resolved from ``status``, default
+        ``done``). Check the response: ``_meta.resolved_board_column_id`` must be set;
+        if status resolution fails, add a «Готово» column on the board or pass an
+        explicit ``board_column_id`` via ``otask_task_patch``.
+
+        Checklist items: ``otask_task_checklist_change_status`` per row (not text in KB).
+        """
+
+        result = await otask_task_patch(
+            task_slug=task_slug,
+            task_id=task_id,
+            ws_slug=ws_slug,
+            status=status,
+            merge=True,
+        )
+        if result.get("ok"):
+            meta = result.setdefault("_meta", {})
+            meta["completion_tool"] = "otask_task_complete"
+            if not meta.get("resolved_board_column_id"):
+                meta["completion_warning"] = (
+                    "Status was requested but board column was not resolved — "
+                    "task may still appear open on the kanban. "
+                    "Use otask_project_board_columns_list and pass board_column_id, "
+                    "or add a completed-type column on the board."
+                )
+        return result
+
+    @mcp_server.tool(annotations=_ann(idi=True))
+    async def otask_task_update(task_slug: str, json_body: dict[str, Any] | None = None, ws_slug: str | None = None) -> dict[str, Any]:
         """Update an oTask task with a caller-provided JSON body; empty bodies are rejected."""
 
         method = "POST"
@@ -554,14 +618,14 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         get_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
         client = shared.ctx.get_client(config)
         try:
-            current_data = client.request("GET", get_endpoint)
+            current_data = await client.request("GET", get_endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method="GET", endpoint=get_endpoint)
 
         task_obj = extract_task_object(current_data)
         merged_body = merge_task_update_body(task_obj, body)
         try:
-            data = client.request(method, endpoint, json=merged_body)
+            data = await client.request(method, endpoint, json=merged_body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -571,7 +635,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_comments_list(
+    async def otask_comments_list(
         task_slug: str,
         ws_slug: str | None = None,
         excepit_ids: list[int] | list[str] | str | None = None,
@@ -590,13 +654,13 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
 
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann())
-    def otask_comment_add(
+    async def otask_comment_add(
         task_slug: str,
         comment: str | None = None,
         text: str | None = None,
@@ -624,13 +688,73 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
 
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(idi=True))
+    async def otask_task_comment_update(
+        task_slug: str,
+        comment_slug: str | int,
+        ws_slug: str | None = None,
+        comment: str | None = None,
+        text: str | None = None,
+    ) -> dict[str, Any]:
+        """Update a task comment by slug or id."""
+
+        method = "POST"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/{comment_slug}/update"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(
+            ws_slug=resolved_ws,
+            task_slug=task_slug,
+            comment_slug=comment_slug,
+        )
+        body_text = comment
+        if _is_missing(body_text) and text is not None and not _is_missing(text):
+            body_text = text
+        if _is_missing(body_text):
+            return _validation_error(method=method, endpoint=endpoint, error="comment text must not be empty")
+        body = _compact_params({"comment": body_text})
+        client = shared.ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
-    def otask_task_delete(task_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
+    async def otask_task_comment_delete(
+        task_slug: str,
+        comment_slug: str | int,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Delete a task comment permanently."""
+
+        method = "DELETE"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/{comment_slug}/destroy"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(
+            ws_slug=resolved_ws,
+            task_slug=task_slug,
+            comment_slug=comment_slug,
+        )
+        client = shared.ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
+    async def otask_task_delete(task_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
         """Delete an oTask task permanently."""
 
         method = "DELETE"
@@ -642,13 +766,13 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann())
-    def otask_task_duplicate(
+    async def otask_task_duplicate(
         task_slug: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -664,13 +788,13 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
 
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_task_move(
+    async def otask_task_move(
         task_slug: str,
         board_column_id: int | str,
         ws_slug: str | None = None,
@@ -690,21 +814,21 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
 
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, move_endpoint, json=move_body)
+            data = await client.request(method, move_endpoint, json=move_body)
         except OtaskAPIError as exc:
             if exc.status_code != 404:
                 return _normalize_error(exc, method=method, endpoint=move_endpoint)
 
             get_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
             try:
-                current_data = client.request("GET", get_endpoint)
+                current_data = await client.request("GET", get_endpoint)
             except OtaskAPIError as get_exc:
                 return _normalize_error(get_exc, method="GET", endpoint=get_endpoint)
 
             task_obj = extract_task_object(current_data)
             merged_body = build_task_move_update_body(task_obj, board_column_id)
             try:
-                data = client.request("POST", update_endpoint, json=merged_body)
+                data = await client.request("POST", update_endpoint, json=merged_body)
             except OtaskAPIError as update_exc:
                 err = _normalize_error(update_exc, method="POST", endpoint=update_endpoint)
                 err["hint"] = (
@@ -722,7 +846,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         return _normalize_success(method=method, endpoint=move_endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_task_archive(
+    async def otask_task_archive(
         task_slug: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -738,13 +862,13 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
 
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_task_set_parent(
+    async def otask_task_set_parent(
         task_slug: str,
         parent_slug: str | None = None,
         parent_id: int | str | None = None,
@@ -773,7 +897,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
                 lookup_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{parent_slug}"
                 client = shared.ctx.get_client(config)
                 try:
-                    task_data = client.request("GET", lookup_endpoint)
+                    task_data = await client.request("GET", lookup_endpoint)
                 except OtaskAPIError as exc:
                     return _normalize_error(exc, method="GET", endpoint=lookup_endpoint)
                 # API returns the task object — extract id
@@ -790,13 +914,13 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
 
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_task_list_get(
+    async def otask_task_list_get(
         ws_slug: str | None = None,
         page: int | None = None,
         per_page: int | None = None,
@@ -821,13 +945,13 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         body = _compact_params({"page": page, "per_page": per_page})
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body or None)
+            data = await client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_task_list_get_more(
+    async def otask_task_list_get_more(
         ws_slug: str | None = None,
         page: int | None = None,
         per_page: int | None = None,
@@ -850,13 +974,13 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         body = _compact_params({"page": page, "per_page": per_page})
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body or None)
+            data = await client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_task_list_get_children(
+    async def otask_task_list_get_children(
         ws_slug: str | None = None,
         task_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -885,7 +1009,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
 
         client = shared.ctx.get_client(config)
         try:
-            subtasks, _task_obj = fetch_task_subtasks(client, resolved_ws, task_slug)
+            subtasks, _task_obj = await fetch_task_subtasks(client, resolved_ws, task_slug)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
 

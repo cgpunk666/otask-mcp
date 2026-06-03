@@ -12,10 +12,12 @@
 
 ## Коротко о важном
 
-- Версия: **1.5.1**
+- Версия: **1.6.0**
 - Python: **3.11+**
-- Инструментов: **189** (full profile; meta — 6 discovery tools, incl. `otask_call_batch`)
-- Тестов: **684**
+- Инструментов: **224** (full profile; consolidated exposed ~164; meta — 6 discovery tools, incl. `otask_call_batch`)
+- Покрытие каталога API: **~70%** (169/242 endpoints mapped; см. `docs/coverage-matrix.md`)
+- Тестов: **730**
+- **Async:** `httpx.AsyncClient`; `otask_call_batch` — до 5 параллельных вызовов
 - Default профиль инструментов: **`meta`** (минимум tool-noise)
 - Ключевые фичи: batch-вызовы, response compaction (auto-strip метаданных), schema cache, search auto-expand (124-term RU→EN словарь / domain синонимы), bulk workspace cleanup
 - Режимы работы (профили):
@@ -25,11 +27,17 @@
   - `full` — полный каталог инструментов для edge-cases и глубокого админства.
   - scoped-профили — узкие доменные срезы (tasks/crm/projects/finance и т.д.).
 
+### Новое в v1.6.0
+
+- **Async core (WP5):** все инструменты `async def`, общий `httpx.AsyncClient`, retry/login/401 как в sync
+- **`otask_call_batch`:** до **5** параллельных proxied-вызовов (`asyncio.gather`), порядок результатов сохраняется
+- **~34 новых инструмента:** CRM custom fields + tasks board, finance category CRUD/import, clients import/delete, roles/comments CRUD, `otask_task_complete` + guardrail против «✅ в description»
+- **Каталог:** 224 tools (full); endpoint map 169/242 — отложенные gaps в `docs/coverage-matrix.md`
+
 ### Новое в v1.5.1
 
 - **Destructive confirm для `otask_call`:** двухшаговое удаление в **meta** — сначала preview (`entities`, `impact`, `retry`), затем `confirm_destructive=True`; см. [MCP roles & guardrails](docs/mcp-roles-and-guardrails.md#otask_call--otask_call_batch-destructive-confirmation-meta-safe-deletes)
 - **`_destructive_preview.py`:** read-only preview перед delete; `otask_raw_request` по-прежнему заблокирован
-- **Тесты:** `test_otask_call_destructive_confirm.py` — gate, batch, consolidated preview (**684** tests total)
 
 ### Новое в v1.5.0
 
@@ -72,7 +80,7 @@ git clone https://github.com/pafozz/otask-mcp.git
 cd otask-mcp
 ```
 
-Для воспроизводимой установки пиньте тег: `git checkout v1.5.1` (или актуальный из [CHANGELOG.md](CHANGELOG.md)).
+Для воспроизводимой установки пиньте тег: `git checkout v1.6.0` (или актуальный из [CHANGELOG.md](CHANGELOG.md)).
 
 > Старые release zip на GitHub лучше не раздавать клиентам — только clone или pin по тегу.
 

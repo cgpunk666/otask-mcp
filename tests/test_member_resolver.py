@@ -55,8 +55,8 @@ def test_score_candidate_matches_email_and_surname():
     assert score_candidate(candidate, "obukhov")[0] == 2
 
 
-def test_resolve_member_by_email_and_numeric_id(monkeypatch):
-    def fake_fetch(*, config, ws_slug, query=None):
+async def test_resolve_member_by_email_and_numeric_id(monkeypatch):
+    async def fake_fetch(*, config, ws_slug, query=None):
         del config, ws_slug, query
         return [compact_member_candidate(member) for member in MEMBERS_PAYLOAD["data"]["list"]], None
 
@@ -73,16 +73,16 @@ def test_resolve_member_by_email_and_numeric_id(monkeypatch):
         ),
     )
 
-    email_result = resolve_member("a.obukhov@argument.design", "ws-slug", config=object())
+    email_result = await resolve_member("a.obukhov@argument.design", "ws-slug", config=object())
     assert email_result["resolved"]["user_id"] == 10977
     assert email_result["resolved"]["email"] == "a.obukhov@argument.design"
     assert len(email_result["matches"]) == 1
 
-    name_result = resolve_member("Obukhov", "ws-slug", config=object())
+    name_result = await resolve_member("Obukhov", "ws-slug", config=object())
     assert name_result["resolved"]["user_id"] == 10977
     assert name_result["resolved"]["name"] == "Andrey Obukhov"
 
-    id_result = resolve_member("10977", "ws-slug", config=object())
+    id_result = await resolve_member("10977", "ws-slug", config=object())
     assert id_result["resolved"]["user_id"] == 10977
     assert id_result["resolved"]["name"] == "Andrey Obukhov"
     assert id_result["resolved"]["email"] == "a.obukhov@argument.design"

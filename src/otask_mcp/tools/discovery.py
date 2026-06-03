@@ -8,6 +8,7 @@ full 160+ tool catalog.
 
 from __future__ import annotations
 
+import asyncio
 import re
 from typing import Any
 
@@ -163,6 +164,14 @@ _RU_EN: dict[str, str] = {
     "получить": "get",
     "добавить": "add",
     "переместить": "move",
+    "выполнить": "complete",
+    "выполнено": "complete",
+    "выполнен": "complete",
+    "завершить": "complete",
+    "завершено": "complete",
+    "готово": "done",
+    "закрыть": "complete",
+    "отметить": "complete",
     "отчёт": "report",
     "отчет": "report",
     "отчёты": "reports",
@@ -207,6 +216,19 @@ _QUERY_PRIORITY_TOOLS: dict[str, tuple[str, ...]] = {
     "performers": (
         "otask_member_resolve",
         "otask_members_list",
+        "otask_task_patch",
+    ),
+    "complete": (
+        "otask_task_complete",
+        "otask_task_patch",
+        "otask_task_checklist_change_status",
+    ),
+    "done": (
+        "otask_task_complete",
+        "otask_task_patch",
+    ),
+    "completed": (
+        "otask_task_complete",
         "otask_task_patch",
     ),
 }
@@ -366,6 +388,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "Discovery flow: otask_workspace_overview → otask_tool_search(category=...) → otask_call.",
             "For ws_slug details see otask_help(topic='ws_slug').",
             "Use compact list tools when you only need basic task info — saves ~89% tokens (otask_tasks_compact_list vs otask_tasks_list).",
+            "Mark tasks done with otask_task_complete — see otask_help(topic='complete-task').",
         ],
         "next_tool": "otask_teams_list",
     },
@@ -442,15 +465,39 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
     },
     "update-task": {
         "summary": "Safely update task fields without resetting others.",
-        "tools": ["otask_task_patch", "otask_task_update"],
+        "tools": ["otask_task_patch", "otask_task_update", "otask_task_complete"],
         "example": "otask_task_patch(ws_slug='<your-ws-slug>', task_slug='my-task', priority_id=3, merge=True)",
         "tips": [
             "Prefer otask_task_patch with merge=True for partial updates.",
             "otask_task_update requires a full JSON body and may reset unset fields.",
-            "To mark a task done, set board_column_id to the final column on its board.",
+            "To mark done use otask_task_complete or status='done' — not ✅ in description.",
             "priority_id: 1=low, 2=medium, 3=high, 4=critical.",
         ],
         "next_tool": "otask_task_patch",
+    },
+    "complete-task": {
+        "summary": "Mark tasks complete via kanban status (board column), not description text.",
+        "tools": [
+            "otask_task_complete",
+            "otask_task_patch",
+            "otask_task_move",
+            "otask_project_board_columns_list",
+            "otask_task_checklist_change_status",
+            "otask_task_archive",
+        ],
+        "example": (
+            "otask_task_complete(ws_slug='<your-ws-slug>', task_slug='my-task')\n"
+            "# or: otask_task_patch(..., status='done')"
+        ),
+        "tips": [
+            "Use otask_task_complete when the user says «отметить выполненным» / mark done.",
+            "Do NOT put ✅/«Выполнено» only in description or KB article — that is not task status.",
+            "Verify _meta.resolved_board_column_id in the response; if missing, list board columns and set board_column_id.",
+            "Single-column boards cannot show «done» visually — add a completed column or use archive.",
+            "Checklist rows: otask_task_checklist_change_status (per item), not markdown checkmarks.",
+            "Subtasks: call otask_task_complete for each subtask, then the parent.",
+        ],
+        "next_tool": "otask_task_complete",
     },
     "create-project": {
         "summary": "Create a new project with optional board.",
@@ -933,7 +980,7 @@ def register_discovery_tools(
     # ── otask_help ──────────────────────────────────────────────────────
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_help(topic: str = "all") -> dict[str, Any]:
+    async def otask_help(topic: str = "all") -> dict[str, Any]:
         """Get usage guidance for common oTask workflows.
 
         Returns a summary, relevant tool names, example call, tips, and
@@ -1005,7 +1052,7 @@ def register_discovery_tools(
     # ── otask_tool_search ───────────────────────────────────────────────
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_tool_search(
+    async def otask_tool_search(
         query: str,
         domain: str | None = None,
         category: str | None = None,
@@ -1189,7 +1236,7 @@ def register_discovery_tools(
     # ── otask_tool_schema ───────────────────────────────────────────────
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_tool_schema(tool_name: str) -> dict[str, Any]:
+    async def otask_tool_schema(tool_name: str) -> dict[str, Any]:
         """Return the input schema for a given tool.
 
         Returns the JSON Schema of the tool's parameters, including
@@ -1238,7 +1285,7 @@ def register_discovery_tools(
     # ── otask_schema_summary ────────────────────────────────────────────
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_schema_summary(tool_name: str) -> dict[str, Any]:
+    async def otask_schema_summary(tool_name: str) -> dict[str, Any]:
         """Return a human-friendly summary of what a tool does and needs.
 
         Returns a short description: "tool does X, needs params A,B,C,
@@ -1308,7 +1355,7 @@ def register_discovery_tools(
     # ── otask_call ─────────────────────────────────────────────────────
 
     @mcp_server.tool(annotations=_ann())
-    def otask_call(
+    async def otask_call(
         tool_name: str,
         args: dict[str, Any] | None = None,
         compact: bool = True,
@@ -1327,7 +1374,7 @@ def register_discovery_tools(
         ``compact`` (default True): strips verbose metadata from successful responses.
         """
 
-        return _execute_otask_call(
+        return await _execute_otask_call(
             mcp_server,
             tool_name=tool_name,
             args=args,
@@ -1338,8 +1385,10 @@ def register_discovery_tools(
 
     # ── otask_call_batch ───────────────────────────────────────────────
 
+    _BATCH_CONCURRENCY = 5
+
     @mcp_server.tool(annotations=_ann())
-    def otask_call_batch(
+    async def otask_call_batch(
         calls: list[dict[str, Any]],
         compact: bool = True,
         confirm_destructive: bool = False,
@@ -1348,6 +1397,9 @@ def register_discovery_tools(
 
         Accepts a list of ``{tool_name, args}`` dicts. Each call is independent.
         Destructive calls use the same ``confirm_destructive`` gate as ``otask_call``.
+
+        Calls run concurrently (bounded to 5 in-flight) while preserving input order
+        in the ``results`` array.
 
         ``compact`` (default True): same as ``otask_call``.
         """
@@ -1359,47 +1411,46 @@ def register_discovery_tools(
                 error="calls must be a list of {tool_name, args} dicts",
             )
 
-        results: list[dict[str, Any]] = []
-        errors: int = 0
+        semaphore = asyncio.Semaphore(_BATCH_CONCURRENCY)
 
-        for i, call in enumerate(calls):
+        async def _run_one(i: int, call: Any) -> dict[str, Any]:
             if not isinstance(call, dict):
-                results.append({
+                return {
                     "tool_name": f"<invalid call #{i}>",
                     "ok": False,
                     "result": {"error": "Each call must be a dict with 'tool_name' and optional 'args'"},
-                })
-                errors += 1
-                continue
+                }
 
             tool = call.get("tool_name", "")
             cargs = call.get("args")
 
-            # Reuse the otask_call function defined above
-            try:
-                r = otask_call(
-                    tool_name=tool,
-                    args=cargs,
-                    compact=compact,
-                    confirm_destructive=confirm_destructive,
-                )
-                ok = r.get("ok", True)
-                if not ok:
-                    errors += 1
-                results.append({
-                    "tool_name": tool,
-                    "ok": ok,
-                    "result": r,
-                })
-            except Exception as exc:
-                errors += 1
-                results.append({
-                    "tool_name": tool,
-                    "ok": False,
-                    "result": {"error": f"otask_call_batch exception: {exc}"},
-                })
+            async with semaphore:
+                try:
+                    r = await otask_call(
+                        tool_name=tool,
+                        args=cargs,
+                        compact=compact,
+                        confirm_destructive=confirm_destructive,
+                    )
+                    ok = r.get("ok", True)
+                    return {
+                        "tool_name": tool,
+                        "ok": ok,
+                        "result": r,
+                    }
+                except Exception as exc:
+                    return {
+                        "tool_name": tool,
+                        "ok": False,
+                        "result": {"error": f"otask_call_batch exception: {exc}"},
+                    }
+
+        ordered = await asyncio.gather(*(_run_one(i, call) for i, call in enumerate(calls)))
+        results = list(ordered)
+        errors = sum(1 for item in results if not item.get("ok", True))
 
         return {
+            "ok": errors == 0 and len(results) > 0,
             "count": len(results),
             "errors": errors,
             "results": results,

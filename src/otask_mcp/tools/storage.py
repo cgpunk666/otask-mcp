@@ -36,7 +36,7 @@ def register_storage_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_storage_browse(
+    async def otask_storage_browse(
         ws_slug: str | None = None,
         folder_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -60,7 +60,7 @@ def register_storage_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
             return _normalize_success(method=method, endpoint=endpoint, data=data)
         except OtaskAPIError as exc:
             # Backward-compatible fallback for workspaces where /storages root returns 500
@@ -68,14 +68,14 @@ def register_storage_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             if exc.status_code == 500 and normalized_folder_slug is None:
                 fallback_endpoint = f"/api/v1/ws/{resolved_ws}/storages/media"
                 try:
-                    data = client.request(method, fallback_endpoint)
+                    data = await client.request(method, fallback_endpoint)
                     return _normalize_success(method=method, endpoint=fallback_endpoint, data=data)
                 except OtaskAPIError as fallback_exc:
                     return _normalize_error(fallback_exc, method=method, endpoint=fallback_endpoint)
             return _normalize_error(exc, method=method, endpoint=endpoint)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_storage_create_folder(
+    async def otask_storage_create_folder(
         name: str | None = None,
         ws_slug: str | None = None,
         parent_slug: str | None = None,
@@ -107,12 +107,12 @@ def register_storage_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             browse_endpoint = f"/api/v1/ws/{resolved_ws}/storages"
             client = ctx.get_client(config)
             try:
-                browse_data = client.request("GET", browse_endpoint)
+                browse_data = await client.request("GET", browse_endpoint)
             except OtaskAPIError as exc:
                 if exc.status_code == 500:
                     browse_endpoint = f"/api/v1/ws/{resolved_ws}/storages/media"
                     try:
-                        browse_data = client.request("GET", browse_endpoint)
+                        browse_data = await client.request("GET", browse_endpoint)
                     except OtaskAPIError as fallback_exc:
                         return _normalize_error(
                             fallback_exc,
@@ -134,13 +134,13 @@ def register_storage_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann())
-    def otask_storage_upload(
+    async def otask_storage_upload(
         file_path: str | None = None,
         ws_slug: str | None = None,
         folder_slug: str | None = None,
@@ -191,7 +191,7 @@ def register_storage_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         last_error: OtaskAPIError | None = None
         for files in file_variants:
             try:
-                data = client.request(method, endpoint, files=files)
+                data = await client.request(method, endpoint, files=files)
                 return _normalize_success(method=method, endpoint=endpoint, data=data)
             except OtaskAPIError as exc:
                 last_error = exc
@@ -203,7 +203,7 @@ def register_storage_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         return _normalize_error(last_error, method=method, endpoint=endpoint)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_storage_download(
+    async def otask_storage_download(
         media_slug: str | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -225,13 +225,13 @@ def register_storage_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         endpoint = endpoint_template.format(ws_slug=resolved_ws, media_slug=media_slug)
 
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_storage_rename(
+    async def otask_storage_rename(
         media_slug: str | None = None,
         new_name: str | None = None,
         ws_slug: str | None = None,
@@ -265,13 +265,13 @@ def register_storage_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
-    def otask_storage_delete(
+    async def otask_storage_delete(
         media_ids: list[int] | list[str] | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -290,7 +290,7 @@ def register_storage_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json={"lists": media_ids})
+            data = await client.request(method, endpoint, json={"lists": media_ids})
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)

@@ -33,12 +33,12 @@ def meta_profile_view(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     return {"full_tools": full_tools, "exposed_tools": exposed_tools}
 
 
-def test_tool_schema_returns_hidden_tool_from_full_registry(meta_profile_view: dict[str, Any]) -> None:
+async def test_tool_schema_returns_hidden_tool_from_full_registry(meta_profile_view: dict[str, Any]) -> None:
     hidden_tool = "otask_tasks_list"
     assert hidden_tool not in meta_profile_view["exposed_tools"]
     assert hidden_tool in meta_profile_view["full_tools"]
 
-    result = server.otask_tool_schema(tool_name=hidden_tool)
+    result = await server.otask_tool_schema(tool_name=hidden_tool)
 
     assert result.get("ok", True) is not False
     assert result["tool_name"] == hidden_tool
@@ -46,12 +46,12 @@ def test_tool_schema_returns_hidden_tool_from_full_registry(meta_profile_view: d
     assert isinstance(result.get("parameters"), dict)
 
 
-def test_schema_summary_returns_hidden_tool_from_full_registry(meta_profile_view: dict[str, Any]) -> None:
+async def test_schema_summary_returns_hidden_tool_from_full_registry(meta_profile_view: dict[str, Any]) -> None:
     hidden_tool = "otask_payment_create"
     assert hidden_tool not in meta_profile_view["exposed_tools"]
     assert hidden_tool in meta_profile_view["full_tools"]
 
-    result = server.otask_schema_summary(tool_name=hidden_tool)
+    result = await server.otask_schema_summary(tool_name=hidden_tool)
 
     assert result.get("ok", True) is not False
     assert result["tool_name"] == hidden_tool
@@ -60,10 +60,10 @@ def test_schema_summary_returns_hidden_tool_from_full_registry(meta_profile_view
     assert isinstance(result.get("required_params"), list)
 
 
-def test_schema_discovery_unknown_tool_still_errors(meta_profile_view: dict[str, Any]) -> None:
+async def test_schema_discovery_unknown_tool_still_errors(meta_profile_view: dict[str, Any]) -> None:
     del meta_profile_view  # fixture ensures meta view is active
 
-    result = server.otask_tool_schema(tool_name="otask_totally_unknown_xyz")
+    result = await server.otask_tool_schema(tool_name="otask_totally_unknown_xyz")
 
     assert result["ok"] is False
     assert "not found" in result["error"].lower()

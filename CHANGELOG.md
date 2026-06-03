@@ -7,6 +7,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`otask_crm_tasks_bulk_delete`**: bulk CRM board task removal (`DELETE /crm/tasks`)
+- **`tests/test_coverage_matrix_generator.py`**: regression tests for coverage scanner aliases
+- **Coverage matrix scanner v2** (`scripts/generate_coverage_matrix.py`): path-param canonicalization, method/endpoint aliases, `_simple()` scan, `MANUAL_MAPPINGS` for UI-duplicate routes — **230/242 mapped**, **0 Phase 2 gaps**, **12 intentional** (auth/account/onboarding)
+
+### Changed
+
+- **Members**: `otask_members_list` falls back to `GET …/members/list`; `otask_member_cancel_invite` tries `DELETE …/invite` after `…/cancel` 404
+- **`docs/coverage-matrix.md`**: regenerated with scanner notes section
+
+### Added (prior batch)
+
+- **Post-1.6.0 gap closure (~45 tools)**: project manager views/import, media download/upload/rename, notes reorder/pin/PDF, applications widget CRUD, bulk project task/payment ops, task per-field custom-field attach/set/detach, interval CRUD, calendar load-more, task import/temp upload, team invite inbox, workspace lifecycle admin, KB article children, payments member picker, storage bulk download — see `docs/coverage-matrix.md`
+- **`scripts/live_smoke_test_space_2.py`**: async live battery for workspace `test_space_2` (`dffff1cd-53e4-473b-a3d4-4e7b1e7ac93e`)
+- **`docs/PRE-CLIENT-AUDIT.md`**: pre-demo audit (RU/EN) with coverage, smoke results, top-10 improvements, go/no-go
+
+### Changed
+
+- CI token budget `consolidated+short`: **220** tools / **100k** schema chars (was 170 / 85k)
+
+## [1.6.0] - 2026-06-03
+
+Pre-client release: **async core (WP5)**, Phase 2 gap closure, completion guardrails. Full profile **224** tools; catalog endpoint mapping **169/242 (~70%)**.
+
+### Added
+
+- **WP5 async server**: `httpx.AsyncClient`, all tools `async def`, `pytest-asyncio` (`asyncio_mode=auto`); `anyio.sleep` in retry path
+- **`otask_call_batch` concurrency**: up to 5 parallel proxied calls via `asyncio.gather` (order preserved in results)
+- **Phase 2 gap closure (~34 tools)**: CRM company custom fields (list/create/update/delete) with friendly `custom_fields` name→`_{id}` encoding; CRM bulk delete/duplicate, deal complete, funnel get, CRM tasks board; task custom fields list + change-position; payment category get/update/delete + payments import; clients import/delete; role update/delete; task comment update/delete; article duplicate
+- **CRM ergonomics**: `inn` routed into INN/ИНН custom field; `website`↔`url` round-trip on company list/get
+- **`otask_task_complete`**: mark tasks done via kanban `board_column_id` (default `status='done'`), with `completion_warning` when column cannot be resolved
+- **`otask_help(topic='complete-task')`**: agent playbook — status change vs description/KB text
+- **Guardrail**: `otask_task_patch` rejects description-only «done» markers (suggests `otask_task_complete`)
+- **MCP server `instructions`**: global hint for clients that support server instructions
+- **Docs**: `docs/coverage-matrix.md` honesty pass (deferred vs false-positive gaps); regenerated `docs/tool-inventory.md`
+
+### Changed
+
+- Версия: 1.5.1 → **1.6.0** (`pyproject.toml`, `__init__.py`)
+- Tool count: 189 → **224** (full profile); consolidated+short CI budget **170** tools (actual ~164)
+- `otask_tool_search`: RU tokens «выполнено», «готово», «закрыть» → `otask_task_complete` priority
+- `otask_task_patch` docstring: prefer status/`otask_task_complete` over description checkmarks
+- Inventory generator: counts `async def` tools (AST fix)
+
+### Quality
+
+- **730** tests passing (`pytest -q`); `ruff check src tests` and `mypy src/otask_mcp` clean
+
+### Notes
+
+- **Deferred post-1.6.0**: alternate list views (`/all`, `/list`), bulk import (projects/tasks), project applications widget, media bulk-download, workspace lifecycle admin — see `docs/coverage-matrix.md`
+- **Not changed**: destructive-confirm guardrails, `otask_raw_request` block, meta profile default
+
 ## [1.5.1] - 2026-05-31
 
 Destructive confirmation for `otask_call` / `otask_call_batch` — meta-safe deletes with entity preview. **WP5 async httpx is not included.**

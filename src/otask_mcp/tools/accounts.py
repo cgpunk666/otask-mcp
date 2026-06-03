@@ -77,7 +77,7 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_teams_list(compact: bool = False) -> dict[str, Any]:
+    async def otask_teams_list(compact: bool = False) -> dict[str, Any]:
         """List oTask teams/workspaces available to the authenticated user.
 
         Set ``compact=True`` (recommended for agents) to return only ``id``,
@@ -90,7 +90,7 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         endpoint = "/api/v1/teams"
 
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         if compact:
@@ -98,7 +98,7 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_workspace_resolve(
+    async def otask_workspace_resolve(
         query: str,
     ) -> dict[str, Any]:
         """Resolve a workspace slug by human-readable name.
@@ -113,7 +113,7 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         endpoint = "/api/v1/teams"
 
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
 
@@ -166,7 +166,7 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         }
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_roles_list(
+    async def otask_roles_list(
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
         """List roles in a workspace."""
@@ -179,13 +179,13 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann())
-    def otask_role_create(
+    async def otask_role_create(
         name: str,
         ws_slug: str | None = None,
         permissions: list[str] | None = None,
@@ -205,13 +205,59 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
+    @mcp_server.tool(annotations=_ann(idi=True))
+    async def otask_role_update(
+        role_slug: str,
+        ws_slug: str | None = None,
+        name: str | None = None,
+        permissions: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Update a workspace role by slug."""
+
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/roles/{role_slug}/update"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, role_slug=role_slug)
+        body = _compact_params({"name": name, "permissions": permissions})
+        if not body:
+            return _validation_error(method=method, endpoint=endpoint, error="Role update body must not be empty")
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
+    async def otask_role_delete(
+        role_slug: str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Delete a workspace role permanently."""
+
+        method = "DELETE"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/roles/{role_slug}/destroy"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, role_slug=role_slug)
+        client = ctx.get_client(config)
+        data, err = await _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_workspace_statistics(
+    async def otask_workspace_statistics(
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
         """Get workspace statistics.
@@ -229,13 +275,13 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_user_get() -> dict[str, Any]:
+    async def otask_user_get() -> dict[str, Any]:
         """Get current authenticated user profile."""
 
         method = "GET"
@@ -244,13 +290,13 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_user_update_settings(
+    async def otask_user_update_settings(
         settings: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Update current user settings (notification preferences, etc)."""
@@ -262,13 +308,13 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         body = _compact_params(settings or {})
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body or None)
+            data = await client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_user_update(
+    async def otask_user_update(
         name: str | None = None,
         email: str | None = None,
     ) -> dict[str, Any]:
@@ -292,7 +338,7 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -302,6 +348,8 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         "otask_workspace_resolve": otask_workspace_resolve,
         "otask_roles_list": otask_roles_list,
         "otask_role_create": otask_role_create,
+        "otask_role_update": otask_role_update,
+        "otask_role_delete": otask_role_delete,
         "otask_workspace_statistics": otask_workspace_statistics,
         "otask_user_get": otask_user_get,
         "otask_user_update_settings": otask_user_update_settings,

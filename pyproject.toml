@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "otask-mcp"
-version = "1.5.1"
-description = "oTask API MCP — MCP-обёртка над oTask REST API: задачи, CRM, проекты, финансы, хранилище. 189 tools (full profile), batch/cache, ~85% API coverage."
+version = "1.6.0"
+description = "oTask API MCP — MCP-обёртка над oTask REST API: задачи, CRM, проекты, финансы, хранилище. 224 tools (full profile), async httpx + concurrent batch, ~70% catalog endpoint coverage."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -17,6 +17,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
+    "pytest-asyncio>=0.24",
     "pytest-cov>=5.0",
     "ruff>=0.6.0",
     "mypy>=1.10",
@@ -35,6 +36,7 @@ otask_mcp = ["otask_endpoints.json"]
 addopts = "-q --ignore=tests/test_meta_integration.py"
 testpaths = ["tests"]
 pythonpath = ["."]
+asyncio_mode = "auto"
 
 [tool.ruff]
 line-length = 100
@@ -62,6 +64,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["B011", "B009", "E402", "RUF001", "RUF003", "B007", "B018", "B021", "SIM118", "RUF015", "UP037"]
+"tests/test_meta_integration.py" = ["F704"]
 "scripts/**" = ["E402", "SIM118"]
 
 [tool.mypy]

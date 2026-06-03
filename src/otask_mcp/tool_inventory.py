@@ -71,6 +71,7 @@ _CORE_TOOLS: frozenset[str] = frozenset({
     "otask_task_create",
     "otask_task_create_subtask",
     "otask_task_patch",
+    "otask_task_complete",
     "otask_task_update",
     "otask_task_delete",
     "otask_task_move",
@@ -174,7 +175,7 @@ class InventoryRow:
     profiles: tuple[str, ...]
 
 
-def _is_tool_function(node: ast.FunctionDef) -> bool:
+def _is_tool_function(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
     return any(
         isinstance(dec, ast.Call) and isinstance(dec.func, ast.Attribute) and dec.func.attr == "tool"
         for dec in node.decorator_list
@@ -187,7 +188,7 @@ def extract_tool_names(server_source: str) -> list[str]:
     tree = ast.parse(server_source)
     names: list[str] = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef) and _is_tool_function(node):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and _is_tool_function(node):
             names.append(node.name)
     return names
 

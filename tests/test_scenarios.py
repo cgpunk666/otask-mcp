@@ -39,13 +39,13 @@ class FakeClient:
         self.login_called = False
         self.closed = False
 
-    def login(self) -> dict[str, Any]:
+    async def login(self) -> dict[str, Any]:
         self.login_called = True
         if self._error:
             raise self._error
         return self._login_response
 
-    def request(
+    async def request(
         self,
         method: str,
         path: str,
@@ -185,10 +185,10 @@ def _sample_projects() -> list[dict[str, Any]]:
 # ── Tests: otask_task_resolve ─────────────────────────────────────────────
 
 
-def test_task_resolve_returns_ranked_candidates(setup: dict[str, Any]) -> None:
+async def test_task_resolve_returns_ranked_candidates(setup: dict[str, Any]) -> None:
     setup["response"] = {"data": {"tasks": _sample_tasks()}}
 
-    result = server.otask_task_resolve(query="login")
+    result = await server.otask_task_resolve(query="login")
 
     assert result["ok"] is True
     data = result["data"]
@@ -205,26 +205,26 @@ def test_task_resolve_returns_ranked_candidates(setup: dict[str, Any]) -> None:
     assert req["params"]["search"] == "login"
 
 
-def test_task_resolve_respects_max_candidates(setup: dict[str, Any]) -> None:
+async def test_task_resolve_respects_max_candidates(setup: dict[str, Any]) -> None:
     setup["response"] = {"data": {"tasks": _sample_tasks()}}
 
-    result = server.otask_task_resolve(query="task", max_candidates=3)
+    result = await server.otask_task_resolve(query="task", max_candidates=3)
 
     assert result["ok"] is True
     assert result["data"]["count"] == 3
 
 
-def test_task_resolve_rejects_empty_query(setup: dict[str, Any]) -> None:
-    result = server.otask_task_resolve(query="   ")
+async def test_task_resolve_rejects_empty_query(setup: dict[str, Any]) -> None:
+    result = await server.otask_task_resolve(query="   ")
 
     assert result["ok"] is False
     assert "query" in result["error"].casefold()
 
 
-def test_task_resolve_scopes_by_project_and_performer(setup: dict[str, Any]) -> None:
+async def test_task_resolve_scopes_by_project_and_performer(setup: dict[str, Any]) -> None:
     setup["response"] = {"data": {"tasks": _sample_tasks()}}
 
-    result = server.otask_task_resolve(query="fix", project="10", performer=100)
+    result = await server.otask_task_resolve(query="fix", project="10", performer=100)
 
     assert result["ok"] is True
     req = setup["clients"][-1].requests[-1]
@@ -232,12 +232,12 @@ def test_task_resolve_scopes_by_project_and_performer(setup: dict[str, Any]) -> 
     assert req["params"]["performer"] == 100
 
 
-def test_task_resolve_handles_api_error(setup: dict[str, Any]) -> None:
+async def test_task_resolve_handles_api_error(setup: dict[str, Any]) -> None:
     setup["error"] = OtaskAPIError(
         status_code=500, method="GET", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks", message="Server error"
     )
 
-    result = server.otask_task_resolve(query="test")
+    result = await server.otask_task_resolve(query="test")
 
     assert result["ok"] is False
     assert "Server error" in result["error"]
@@ -246,12 +246,12 @@ def test_task_resolve_handles_api_error(setup: dict[str, Any]) -> None:
 # ── Tests: otask_project_health ───────────────────────────────────────────
 
 
-def test_project_health_returns_snapshot(setup: dict[str, Any]) -> None:
+async def test_project_health_returns_snapshot(setup: dict[str, Any]) -> None:
     setup["response"] = {
         "data": {"tasks": _sample_tasks(), "projects": _sample_projects()}
     }
 
-    result = server.otask_project_health(project="10")
+    result = await server.otask_project_health(project="10")
 
     assert result["ok"] is True
     data = result["data"]
@@ -271,19 +271,19 @@ def test_project_health_returns_snapshot(setup: dict[str, Any]) -> None:
     assert tasks_section["blocked"] >= 1
 
 
-def test_project_health_rejects_missing_project(setup: dict[str, Any]) -> None:
-    result = server.otask_project_health(project="   ")
+async def test_project_health_rejects_missing_project(setup: dict[str, Any]) -> None:
+    result = await server.otask_project_health(project="   ")
 
     assert result["ok"] is False
     assert "project" in result["error"].casefold()
 
 
-def test_project_health_handles_api_error(setup: dict[str, Any]) -> None:
+async def test_project_health_handles_api_error(setup: dict[str, Any]) -> None:
     setup["error"] = OtaskAPIError(
         status_code=404, method="GET", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks", message="Not found"
     )
 
-    result = server.otask_project_health(project="10")
+    result = await server.otask_project_health(project="10")
 
     assert result["ok"] is False
 
@@ -291,7 +291,7 @@ def test_project_health_handles_api_error(setup: dict[str, Any]) -> None:
 # ── Tests: otask_workload ─────────────────────────────────────────────────
 
 
-def test_workload_resolves_member_by_name(setup: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_workload_resolves_member_by_name(setup: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     members_resp = {"data": {"members": _sample_members()}}
     tasks_resp = {"data": {"tasks": _sample_tasks()}}
 
@@ -302,11 +302,11 @@ def test_workload_resolves_member_by_name(setup: dict[str, Any], monkeypatch: py
             self.login_called = False
             self.token = "tok"
 
-        def login(self):
+        async def login(self):
             self.login_called = True
             return {"token": "tok", "refresh_token": "rt", "status_join_team": True}
 
-        def request(self, method, path, **kwargs):
+        async def request(self, method, path, **kwargs):
             calls.append(path)
             if "/members" in path:
                 return members_resp
@@ -315,7 +315,7 @@ def test_workload_resolves_member_by_name(setup: dict[str, Any], monkeypatch: py
     monkeypatch.setattr(server, "_client_factory", SeqClient)
     server._reset_shared_client()
 
-    result = server.otask_workload(member_or_team="Alice")
+    result = await server.otask_workload(member_or_team="Alice")
 
     assert result["ok"] is True
     data = result["data"]
@@ -328,7 +328,7 @@ def test_workload_resolves_member_by_name(setup: dict[str, Any], monkeypatch: py
     server._reset_shared_client()
 
 
-def test_workload_resolves_member_by_id(setup: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_workload_resolves_member_by_id(setup: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     members_resp = {"data": {"members": _sample_members()}}
     tasks_resp = {"data": {"tasks": _sample_tasks()}}
 
@@ -339,11 +339,11 @@ def test_workload_resolves_member_by_id(setup: dict[str, Any], monkeypatch: pyte
             self.token = "tok"
             self.login_called = False
 
-        def login(self):
+        async def login(self):
             self.login_called = True
             return {"token": "tok", "refresh_token": "rt", "status_join_team": True}
 
-        def request(self, method, path, **kwargs):
+        async def request(self, method, path, **kwargs):
             calls.append(path)
             if "/members" in path:
                 return members_resp
@@ -352,7 +352,7 @@ def test_workload_resolves_member_by_id(setup: dict[str, Any], monkeypatch: pyte
     monkeypatch.setattr(server, "_client_factory", MemberClient)
     server._reset_shared_client()
 
-    result = server.otask_workload(member_or_team="200")
+    result = await server.otask_workload(member_or_team="200")
 
     assert result["ok"] is True
     assert result["data"]["member"]["name"] == "Bob"
@@ -361,10 +361,10 @@ def test_workload_resolves_member_by_id(setup: dict[str, Any], monkeypatch: pyte
     server._reset_shared_client()
 
 
-def test_workload_member_not_found(setup: dict[str, Any]) -> None:
+async def test_workload_member_not_found(setup: dict[str, Any]) -> None:
     setup["response"] = {"data": {"members": _sample_members()}}
 
-    result = server.otask_workload(member_or_team="UnknownPerson")
+    result = await server.otask_workload(member_or_team="UnknownPerson")
 
     assert result["ok"] is False
     assert "not found" in result["error"].casefold()
@@ -373,10 +373,10 @@ def test_workload_member_not_found(setup: dict[str, Any]) -> None:
 # ── Tests: otask_changes_since ─────────────────────────────────────────────
 
 
-def test_changes_since_returns_changelog(setup: dict[str, Any]) -> None:
+async def test_changes_since_returns_changelog(setup: dict[str, Any]) -> None:
     setup["response"] = {"data": {"tasks": _sample_tasks()}}
 
-    result = server.otask_changes_since(since="1d")
+    result = await server.otask_changes_since(since="1d")
 
     assert result["ok"] is True
     data = result["data"]
@@ -387,29 +387,29 @@ def test_changes_since_returns_changelog(setup: dict[str, Any]) -> None:
     assert data["summary"]["total_scanned"] > 0
 
 
-def test_changes_since_rejects_invalid_time(setup: dict[str, Any]) -> None:
-    result = server.otask_changes_since(since="invalid")
+async def test_changes_since_rejects_invalid_time(setup: dict[str, Any]) -> None:
+    result = await server.otask_changes_since(since="invalid")
 
     assert result["ok"] is False
     assert "since" in result["error"].casefold()
 
 
-def test_changes_since_scopes_by_project(setup: dict[str, Any]) -> None:
+async def test_changes_since_scopes_by_project(setup: dict[str, Any]) -> None:
     setup["response"] = {"data": {"tasks": _sample_tasks()}}
 
-    result = server.otask_changes_since(since="7d", project="10")
+    result = await server.otask_changes_since(since="7d", project="10")
 
     assert result["ok"] is True
     req = setup["clients"][-1].requests[-1]
     assert req["params"]["project"] == "10"
 
 
-def test_changes_since_handles_api_error(setup: dict[str, Any]) -> None:
+async def test_changes_since_handles_api_error(setup: dict[str, Any]) -> None:
     setup["error"] = OtaskAPIError(
         status_code=502, method="GET", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks", message="Gateway error"
     )
 
-    result = server.otask_changes_since(since="1d")
+    result = await server.otask_changes_since(since="1d")
 
     assert result["ok"] is False
     assert "Gateway error" in result["error"]
@@ -418,10 +418,10 @@ def test_changes_since_handles_api_error(setup: dict[str, Any]) -> None:
 # ── Tests: otask_review_queue ─────────────────────────────────────────────
 
 
-def test_review_queue_returns_grouped_sections(setup: dict[str, Any]) -> None:
+async def test_review_queue_returns_grouped_sections(setup: dict[str, Any]) -> None:
     setup["response"] = {"data": {"tasks": _sample_tasks()}}
 
-    result = server.otask_review_queue()
+    result = await server.otask_review_queue()
 
     assert result["ok"] is True
     data = result["data"]
@@ -435,22 +435,22 @@ def test_review_queue_returns_grouped_sections(setup: dict[str, Any]) -> None:
     assert data["unassigned"]["count"] >= 1
 
 
-def test_review_queue_scopes_by_project(setup: dict[str, Any]) -> None:
+async def test_review_queue_scopes_by_project(setup: dict[str, Any]) -> None:
     setup["response"] = {"data": {"tasks": _sample_tasks()}}
 
-    result = server.otask_review_queue(project="11")
+    result = await server.otask_review_queue(project="11")
 
     assert result["ok"] is True
     req = setup["clients"][-1].requests[-1]
     assert req["params"]["project"] == "11"
 
 
-def test_review_queue_handles_api_error(setup: dict[str, Any]) -> None:
+async def test_review_queue_handles_api_error(setup: dict[str, Any]) -> None:
     setup["error"] = OtaskAPIError(
         status_code=503, method="GET", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks", message="Service unavailable"
     )
 
-    result = server.otask_review_queue()
+    result = await server.otask_review_queue()
 
     assert result["ok"] is False
     assert "Service unavailable" in result["error"]
@@ -459,7 +459,7 @@ def test_review_queue_handles_api_error(setup: dict[str, Any]) -> None:
 # ── Tests: missing ws_slug ────────────────────────────────────────────────
 
 
-def test_resolve_missing_workspace(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_resolve_missing_workspace(monkeypatch: pytest.MonkeyPatch) -> None:
     config = OtaskConfig(
         user="user",
         password="pw",
@@ -468,13 +468,13 @@ def test_resolve_missing_workspace(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     monkeypatch.setattr(server, "_config_factory", lambda: config)
 
-    result = server.otask_task_resolve(query="test")
+    result = await server.otask_task_resolve(query="test")
 
     assert result["ok"] is False
     assert "ws_slug" in result["error"]
 
 
-def test_health_missing_workspace(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_health_missing_workspace(monkeypatch: pytest.MonkeyPatch) -> None:
     config = OtaskConfig(
         user="user",
         password="pw",
@@ -483,7 +483,7 @@ def test_health_missing_workspace(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     monkeypatch.setattr(server, "_config_factory", lambda: config)
 
-    result = server.otask_project_health(project="10")
+    result = await server.otask_project_health(project="10")
 
     assert result["ok"] is False
     assert "ws_slug" in result["error"]

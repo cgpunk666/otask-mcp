@@ -8,6 +8,7 @@ from mcp.server.fastmcp import FastMCP
 
 from ..context import ToolContext
 from ._tasks_helpers import TaskToolsShared
+from .post160_gaps import register_post160_task_tools
 from .tasks_columns import register_tasks_columns_tools
 from .tasks_kanban import register_tasks_kanban_tools
 from .tasks_list import register_tasks_list_tools
@@ -28,6 +29,7 @@ def register_task_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
         register_tasks_timers_files_tools,
         register_tasks_columns_tools,
         register_tasks_kanban_tools,
+        register_post160_task_tools,
     ):
         exported.update(register(mcp_server, shared=shared))
     return exported

@@ -16,7 +16,11 @@ if str(SRC) not in sys.path:
 from otask_mcp import server
 from otask_mcp.client import OtaskAPIError
 from otask_mcp.config import OtaskConfig
-from otask_mcp.tools._envelopes import build_task_reminder_body, build_task_reminder_body_variants, looks_like_task_uuid
+from otask_mcp.tools._envelopes import (
+    build_task_reminder_body,
+    build_task_reminder_body_variants,
+    looks_like_task_uuid,
+)
 
 
 class FakeClient:
@@ -25,7 +29,7 @@ class FakeClient:
         self.error = error
         self.requests: list[dict[str, Any]] = []
 
-    def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+    async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
         self.requests.append({"method": method, "path": path, "params": params, **kwargs})
         if self.error is not None:
             raise self.error
@@ -78,7 +82,7 @@ def test_looks_like_task_uuid() -> None:
     assert looks_like_task_uuid("598773") is False
 
 
-def test_task_calendar_falls_back_to_month_calendar(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_task_calendar_falls_back_to_month_calendar(monkeypatch: pytest.MonkeyPatch) -> None:
     calendar_error = OtaskAPIError(
         status_code=404,
         method="GET",
@@ -88,7 +92,7 @@ def test_task_calendar_falls_back_to_month_calendar(monkeypatch: pytest.MonkeyPa
     month_response = {"days": [{"date": "2026-05-01"}]}
 
     class CalendarClient(FakeClient):
-        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+        async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
             self.requests.append({"method": method, "path": path, "params": params, **kwargs})
             if path.endswith("/tasks/calendar"):
                 raise calendar_error
@@ -105,7 +109,7 @@ def test_task_calendar_falls_back_to_month_calendar(monkeypatch: pytest.MonkeyPa
         lambda config=None: clients.append(CalendarClient()) or clients[-1],
     )
 
-    result = server.otask_task_calendar(date_from="2026-05-19", date_to="2026-05-25")
+    result = await server.otask_task_calendar(date_from="2026-05-19", date_to="2026-05-25")
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/month-calendar"
@@ -117,7 +121,7 @@ def test_task_calendar_falls_back_to_month_calendar(monkeypatch: pytest.MonkeyPa
     assert requests[1]["params"] == {"month": "2026-05"}
 
 
-def test_task_patch_status_done_uses_project_board_when_workspace_board_empty(
+async def test_task_patch_status_done_uses_project_board_when_workspace_board_empty(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     responses: dict[str, Any] = {
@@ -149,7 +153,7 @@ def test_task_patch_status_done_uses_project_board_when_workspace_board_empty(
     }
 
     class RoutingClient(FakeClient):
-        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+        async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
             self.requests.append({"method": method, "path": path, "params": params, **kwargs})
             if path.endswith("/tasks") and method == "GET":
                 return responses["list"]
@@ -170,13 +174,13 @@ def test_task_patch_status_done_uses_project_board_when_workspace_board_empty(
         lambda config=None: clients.append(RoutingClient()) or clients[-1],
     )
 
-    result = server.otask_task_patch(task_slug="task-7", status="done")
+    result = await server.otask_task_patch(task_slug="task-7", status="done")
 
     assert result["ok"] is True
     assert result["_meta"]["resolved_board_column_id"] == 102
 
 
-def test_task_patch_status_done_prefers_completed_column_type(
+async def test_task_patch_status_done_prefers_completed_column_type(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     responses: dict[str, Any] = {
@@ -202,7 +206,7 @@ def test_task_patch_status_done_prefers_completed_column_type(
     }
 
     class RoutingClient(FakeClient):
-        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+        async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
             self.requests.append({"method": method, "path": path, "params": params, **kwargs})
             if path.endswith("/boards"):
                 return responses["boards"]
@@ -219,14 +223,14 @@ def test_task_patch_status_done_prefers_completed_column_type(
         lambda config=None: clients.append(RoutingClient()) or clients[-1],
     )
 
-    result = server.otask_task_patch(task_slug="task-7", status="done")
+    result = await server.otask_task_patch(task_slug="task-7", status="done")
 
     assert result["ok"] is True
     assert result["_meta"]["resolved_board_column_id"] == 300613
     assert clients[-1].requests[-1]["json"]["board_column_id"] == 300613
 
 
-def test_task_patch_status_done_uses_calendar_status_fallback(
+async def test_task_patch_status_done_uses_calendar_status_fallback(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     responses: dict[str, Any] = {
@@ -263,7 +267,7 @@ def test_task_patch_status_done_uses_calendar_status_fallback(
     }
 
     class RoutingClient(FakeClient):
-        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+        async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
             self.requests.append({"method": method, "path": path, "params": params, **kwargs})
             if path.endswith("/boards"):
                 raise OtaskAPIError(status_code=404, method=method, path=path, message="not found")
@@ -284,7 +288,7 @@ def test_task_patch_status_done_uses_calendar_status_fallback(
         lambda config=None: clients.append(RoutingClient()) or clients[-1],
     )
 
-    result = server.otask_task_patch(task_slug="task-7", status="done")
+    result = await server.otask_task_patch(task_slug="task-7", status="done")
 
     assert result["ok"] is True
     assert result["_meta"]["resolved_board_column_id"] == 300613

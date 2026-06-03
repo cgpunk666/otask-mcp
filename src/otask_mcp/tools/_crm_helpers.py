@@ -30,11 +30,173 @@ def build_crm_company_api_body(
         body["url"] = website
     if address is not None:
         body["address"] = address
-    if inn is not None:
-        body["inn"] = inn
+    # ``inn`` is routed via CRM custom fields in ``prepare_crm_company_write_body`` (API rejects native ``inn``).
     if description is not None:
         body["description"] = description
     return body
+
+
+_INN_FIELD_ALIASES = frozenset({"inn", "инн"})
+
+
+def extract_crm_custom_field_items(payload: Any) -> list[dict[str, Any]]:
+    """Extract custom-field definition rows from list API envelopes."""
+
+    from otask_mcp.tools._envelopes import unwrap_list
+
+    if isinstance(payload, list):
+        return [item for item in payload if isinstance(item, dict)]
+
+    if not isinstance(payload, dict):
+        return []
+
+    for key in ("custom_fields", "fields", "data", "items", "records"):
+        items = unwrap_list(payload, keys=(key,))
+        if items:
+            return [item for item in items if isinstance(item, dict)]
+    return []
+
+
+def build_crm_custom_field_maps(
+    fields: list[dict[str, Any]],
+) -> tuple[dict[str, Any], dict[Any, str]]:
+    """Build ``name_lower -> id`` and ``id -> display name`` maps."""
+
+    name_to_id: dict[str, Any] = {}
+    id_to_name: dict[Any, str] = {}
+    for field in fields:
+        field_id = field.get("id")
+        name = field.get("name") or field.get("title") or field.get("label")
+        if field_id is None or not name:
+            continue
+        normalized = str(name).strip().lower()
+        name_to_id[normalized] = field_id
+        id_to_name[field_id] = str(name)
+        id_to_name[str(field_id)] = str(name)
+    return name_to_id, id_to_name
+
+
+def encode_named_custom_fields(
+    custom_fields: dict[str, Any] | None,
+    *,
+    name_to_id: dict[str, Any],
+) -> tuple[dict[str, Any], list[str]]:
+    """Map ``{"Tier": "A"}`` → ``{"_42": "A"}`` for the CRM companies API."""
+
+    if not custom_fields:
+        return {}, []
+
+    encoded: dict[str, Any] = {}
+    unknown: list[str] = []
+    for key, value in custom_fields.items():
+        if isinstance(key, str) and key.startswith("_"):
+            encoded[key] = value
+            continue
+        lookup = str(key).strip().lower()
+        field_id = name_to_id.get(lookup)
+        if field_id is None:
+            unknown.append(str(key))
+            continue
+        encoded[f"_{field_id}"] = value
+    return encoded, unknown
+
+
+def find_inn_custom_field_id(name_to_id: dict[str, Any]) -> Any | None:
+    for alias in _INN_FIELD_ALIASES:
+        if alias in name_to_id:
+            return name_to_id[alias]
+    return None
+
+
+def decode_company_custom_fields(
+    company: dict[str, Any],
+    *,
+    id_to_name: dict[Any, str],
+) -> dict[str, Any]:
+    """Decode ``_{field_id}`` keys on a company record into a friendly ``custom_fields`` dict."""
+
+    decoded: dict[str, Any] = {}
+    for key, value in company.items():
+        if not isinstance(key, str) or not key.startswith("_"):
+            continue
+        raw_id = key[1:]
+        field_id: Any = int(raw_id) if raw_id.isdigit() else raw_id
+        name = id_to_name.get(field_id) or id_to_name.get(raw_id)
+        if name:
+            decoded[name] = value
+    return decoded
+
+
+def enrich_crm_company_record(
+    company: dict[str, Any],
+    *,
+    id_to_name: dict[Any, str] | None = None,
+) -> dict[str, Any]:
+    """Add ``website`` alias and decoded ``custom_fields`` to a company payload."""
+
+    enriched = dict(company)
+    url_value = enriched.get("url") or enriched.get("website") or enriched.get("link")
+    if url_value is not None:
+        enriched["url"] = url_value
+        enriched["website"] = url_value
+    if id_to_name:
+        custom_fields = decode_company_custom_fields(enriched, id_to_name=id_to_name)
+        if custom_fields:
+            enriched["custom_fields"] = custom_fields
+    return enriched
+
+
+async def fetch_crm_company_custom_field_definitions(
+    client: Any,
+    ws_slug: str,
+) -> list[dict[str, Any]]:
+    data = await client.request("GET", f"/api/v1/ws/{ws_slug}/crm/companies/custom-fields")
+    return extract_crm_custom_field_items(data)
+
+
+async def prepare_crm_company_write_body(
+    client: Any,
+    ws_slug: str,
+    base_body: dict[str, Any],
+    *,
+    custom_fields: dict[str, Any] | None = None,
+    inn: str | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Encode friendly custom fields / INN into API ``_{id}`` keys; never send native ``inn``."""
+
+    meta: dict[str, Any] = {}
+    body = dict(base_body)
+    body.pop("inn", None)
+
+    definitions: list[dict[str, Any]] = []
+    try:
+        definitions = await fetch_crm_company_custom_field_definitions(client, ws_slug)
+    except Exception:
+        meta["custom_fields_warning"] = (
+            "Could not load CRM company custom field definitions; "
+            "custom_fields and inn were not encoded"
+        )
+        return body, meta
+
+    name_to_id, id_to_name = build_crm_custom_field_maps(definitions)
+    merged_custom_fields = dict(custom_fields) if custom_fields else {}
+
+    if inn is not None and str(inn).strip():
+        inn_field_id = find_inn_custom_field_id(name_to_id)
+        if inn_field_id is not None:
+            inn_name = id_to_name.get(inn_field_id) or "INN"
+            merged_custom_fields.setdefault(inn_name, inn)
+        else:
+            meta["inn_warning"] = (
+                "inn was omitted from the native API body (upstream rejects it); "
+                "create an INN/ИНН custom field or pass inn inside custom_fields"
+            )
+
+    encoded, unknown = encode_named_custom_fields(merged_custom_fields, name_to_id=name_to_id)
+    body.update(encoded)
+    if unknown:
+        meta["unknown_custom_fields"] = unknown
+    return body, meta
 
 
 def extract_first_entity_id(
@@ -52,7 +214,7 @@ def extract_first_entity_id(
     return None
 
 
-def resolve_deal_funnel_and_status(
+async def resolve_deal_funnel_and_status(
     client: Any,
     ws_slug: str,
     funnel_id: int | str | None,
@@ -69,7 +231,7 @@ def resolve_deal_funnel_and_status(
 
     resolved_funnel = funnel_id if has_funnel else None
     if resolved_funnel is None:
-        funnels_data = client.request("GET", f"/api/v1/ws/{ws_slug}/crm/funnels")
+        funnels_data = await client.request("GET", f"/api/v1/ws/{ws_slug}/crm/funnels")
         resolved_funnel = extract_first_entity_id(
             funnels_data,
             list_keys=("funnels", "data", "items", "records"),
@@ -79,7 +241,7 @@ def resolve_deal_funnel_and_status(
 
     resolved_status = status_id if has_status else None
     if resolved_status is None:
-        statuses_data = client.request(
+        statuses_data = await client.request(
             "POST",
             f"/api/v1/ws/{ws_slug}/crm/funnels/statuses",
             json={"funnel_id": resolved_funnel},

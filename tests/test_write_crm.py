@@ -14,8 +14,8 @@ from tests.conftest_tools import FakeClient, last_request
 # ---------------------------------------------------------------------------
 
 
-def test_crm_contact_create_posts_required_and_optional_fields(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_contact_create(
+async def test_crm_contact_create_posts_required_and_optional_fields(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_contact_create(
         name="Иван Петров",
         email="ivan@example.test",
         phone="+799****0000",
@@ -38,8 +38,8 @@ def test_crm_contact_create_posts_required_and_optional_fields(fake_setup: dict[
     }
 
 
-def test_crm_contact_create_with_only_name(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_contact_create(name="Елена")
+async def test_crm_contact_create_with_only_name(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_contact_create(name="Елена")
 
     assert result["ok"] is True
     json_body = last_request(fake_setup)["json"]
@@ -47,8 +47,8 @@ def test_crm_contact_create_with_only_name(fake_setup: dict[str, Any]) -> None:
 
 
 @pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
-def test_crm_contact_create_validates_name_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
-    result = server.otask_crm_contact_create(**kwargs)
+async def test_crm_contact_create_validates_name_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = await server.otask_crm_contact_create(**kwargs)
 
     assert result["ok"] is False
     assert result["method"] == "POST"
@@ -58,8 +58,8 @@ def test_crm_contact_create_validates_name_required(fake_setup: dict[str, Any], 
     assert fake_setup["clients"] == []
 
 
-def test_crm_contact_update_patches_body_omitting_none(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_contact_update(
+async def test_crm_contact_update_patches_body_omitting_none(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_contact_update(
         "contact-42",
         name="Пётр",
         email="petr@example.test",
@@ -76,14 +76,14 @@ def test_crm_contact_update_patches_body_omitting_none(fake_setup: dict[str, Any
     }
 
 
-def test_crm_contact_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_contact_update("contact-1", ws_slug="00000000-0000-0000-0000-000000000012", name="New Name")
+async def test_crm_contact_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_contact_update("contact-1", ws_slug="00000000-0000-0000-0000-000000000012", name="New Name")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000012/crm/contacts/contact-1"
 
 
-def test_crm_contact_update_rejects_empty_body(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_contact_update("contact-1")
+async def test_crm_contact_update_rejects_empty_body(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_contact_update("contact-1")
 
     assert result["ok"] is False
     assert result["error"] == "CRM contact update body must not be empty"
@@ -92,8 +92,8 @@ def test_crm_contact_update_rejects_empty_body(fake_setup: dict[str, Any]) -> No
     assert fake_setup["clients"] == []
 
 
-def test_crm_company_create_posts_required_and_optional_fields(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_company_create(
+async def test_crm_company_create_posts_required_and_optional_fields(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_company_create(
         name="ООО Ромашка",
         email="info@romashka.test",
         phone="+74950000000",
@@ -120,8 +120,8 @@ def test_crm_company_create_posts_required_and_optional_fields(fake_setup: dict[
     }
 
 
-def test_crm_company_create_with_only_name(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_company_create(name="Simple Corp")
+async def test_crm_company_create_with_only_name(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_company_create(name="Simple Corp")
 
     assert result["ok"] is True
     json_body = last_request(fake_setup)["json"]
@@ -129,8 +129,8 @@ def test_crm_company_create_with_only_name(fake_setup: dict[str, Any]) -> None:
 
 
 @pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
-def test_crm_company_create_validates_name_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
-    result = server.otask_crm_company_create(**kwargs)
+async def test_crm_company_create_validates_name_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = await server.otask_crm_company_create(**kwargs)
 
     assert result["ok"] is False
     assert result["missing_fields"] == ["name"]
@@ -138,8 +138,8 @@ def test_crm_company_create_validates_name_required(fake_setup: dict[str, Any], 
     assert fake_setup["clients"] == []
 
 
-def test_crm_deal_create_posts_required_and_optional_fields(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_deal_create(
+async def test_crm_deal_create_posts_required_and_optional_fields(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_deal_create(
         name="Enterprise licence",
         funnel_id=7,
         status_id=3,
@@ -168,9 +168,9 @@ def test_crm_deal_create_posts_required_and_optional_fields(fake_setup: dict[str
     }
 
 
-def test_crm_deal_create_with_only_name(fake_setup: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_crm_deal_create_with_only_name(fake_setup: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     class RoutingClient(FakeClient):
-        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+        async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
             self.requests.append({"method": method, "path": path, "params": params, **kwargs})
             if self.error:
                 raise self.error
@@ -187,20 +187,20 @@ def test_crm_deal_create_with_only_name(fake_setup: dict[str, Any], monkeypatch:
         lambda config=None: clients.append(RoutingClient(response=fake_setup.get("response"))) or clients[-1],
     )
 
-    result = server.otask_crm_deal_create(name="Simple deal")
+    result = await server.otask_crm_deal_create(name="Simple deal")
 
     assert result["ok"] is True
     deal_request = next(req for req in clients[-1].requests if req["path"].endswith("/crm/deals"))
     assert deal_request["json"] == {"name": "Simple deal", "funnel_id": 1, "status_id": 2}
 
 
-def test_crm_deal_create_exposes_deal_id_when_slug_null(fake_setup: dict[str, Any]) -> None:
+async def test_crm_deal_create_exposes_deal_id_when_slug_null(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {
         "success": True,
         "data": {"id": 66210, "slug": None, "name": "Orphan deal", "funnel_id": 1},
     }
 
-    result = server.otask_crm_deal_create(name="Orphan deal", funnel_id=1, status_id=2)
+    result = await server.otask_crm_deal_create(name="Orphan deal", funnel_id=1, status_id=2)
 
     assert result["ok"] is True
     assert result["deal_id"] == 66210
@@ -209,8 +209,8 @@ def test_crm_deal_create_exposes_deal_id_when_slug_null(fake_setup: dict[str, An
 
 
 @pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
-def test_crm_deal_create_validates_name_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
-    result = server.otask_crm_deal_create(**kwargs)
+async def test_crm_deal_create_validates_name_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = await server.otask_crm_deal_create(**kwargs)
 
     assert result["ok"] is False
     assert result["missing_fields"] == ["name"]
@@ -218,7 +218,7 @@ def test_crm_deal_create_validates_name_required(fake_setup: dict[str, Any], kwa
     assert fake_setup["clients"] == []
 
 
-def test_crm_deal_create_returns_helpful_error_on_invalid_status_id(fake_setup: dict[str, Any]) -> None:
+async def test_crm_deal_create_returns_helpful_error_on_invalid_status_id(fake_setup: dict[str, Any]) -> None:
     fake_setup["error"] = OtaskAPIError(
         status_code=404,
         method="POST",
@@ -226,14 +226,14 @@ def test_crm_deal_create_returns_helpful_error_on_invalid_status_id(fake_setup: 
         path="/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/deals",
         body={},
     )
-    result = server.otask_crm_deal_create(name="Bad deal", funnel_id=1, status_id=999)
+    result = await server.otask_crm_deal_create(name="Bad deal", funnel_id=1, status_id=999)
 
     assert result["ok"] is False
     assert "status_id belongs to the specified funnel_id" in result["error"]
 
 
-def test_crm_deal_update_patches_body_omitting_none(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_deal_update(
+async def test_crm_deal_update_patches_body_omitting_none(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_deal_update(
         "deal-42",
         name="Updated deal",
         budget=200000,
@@ -250,14 +250,14 @@ def test_crm_deal_update_patches_body_omitting_none(fake_setup: dict[str, Any]) 
     }
 
 
-def test_crm_deal_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_deal_update("deal-1", ws_slug="00000000-0000-0000-0000-000000000012", status_id=5)
+async def test_crm_deal_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_deal_update("deal-1", ws_slug="00000000-0000-0000-0000-000000000012", status_id=5)
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000012/crm/deals/deal-1"
 
 
-def test_crm_deal_update_rejects_empty_body(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_deal_update("deal-1")
+async def test_crm_deal_update_rejects_empty_body(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_deal_update("deal-1")
 
     assert result["ok"] is False
     assert result["error"] == "CRM deal update body must not be empty"
@@ -279,12 +279,12 @@ def test_crm_deal_update_rejects_empty_body(fake_setup: dict[str, Any]) -> None:
         (server.otask_crm_deal_update, {"deal_slug": "d-1", "name": "Test"}, "/api/v1/ws/{ws_slug}/crm/deals/{deal_slug}"),
     ],
 )
-def test_crm_write_tools_return_safe_error_when_ws_missing(
+async def test_crm_write_tools_return_safe_error_when_ws_missing(
     fake_setup: dict[str, Any], tool: Any, args: dict[str, Any], endpoint: str
 ) -> None:
     fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
 
-    result = tool(**args)
+    result = await tool(**args)
 
     assert result["ok"] is False
     assert result["error"] == "ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured"
@@ -298,10 +298,10 @@ def test_crm_write_tools_return_safe_error_when_ws_missing(
 # ---------------------------------------------------------------------------
 
 
-def test_crm_contact_create_propagates_api_error(fake_setup: dict[str, Any]) -> None:
+async def test_crm_contact_create_propagates_api_error(fake_setup: dict[str, Any]) -> None:
     fake_setup["error"] = OtaskAPIError(status_code=422, method="POST", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/contacts/create", body={"message": "duplicate"})
 
-    result = server.otask_crm_contact_create(name="Test")
+    result = await server.otask_crm_contact_create(name="Test")
 
     assert result["ok"] is False
     assert result["status_code"] == 422
@@ -309,20 +309,20 @@ def test_crm_contact_create_propagates_api_error(fake_setup: dict[str, Any]) -> 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/contacts/create"
 
 
-def test_crm_deal_create_propagates_api_error(fake_setup: dict[str, Any]) -> None:
+async def test_crm_deal_create_propagates_api_error(fake_setup: dict[str, Any]) -> None:
     fake_setup["error"] = OtaskAPIError(status_code=400, method="POST", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/deals", body={"message": "bad"})
 
-    result = server.otask_crm_deal_create(name="Test")
+    result = await server.otask_crm_deal_create(name="Test")
 
     assert result["ok"] is False
     assert result["status_code"] == 400
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/deals"
 
 
-def test_client_create_propagates_api_error(fake_setup: dict[str, Any]) -> None:
+async def test_client_create_propagates_api_error(fake_setup: dict[str, Any]) -> None:
     fake_setup["error"] = OtaskAPIError(status_code=500, method="POST", path="/api/v1/ws/00000000-0000-0000-0000-000000000001/clients/create", body={"message": "server error"})
 
-    result = server.otask_client_create(name="Test")
+    result = await server.otask_client_create(name="Test")
 
     assert result["ok"] is False
     assert result["status_code"] == 500
@@ -334,8 +334,8 @@ def test_client_create_propagates_api_error(fake_setup: dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_crm_funnel_create_posts_name(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_funnel_create(name="Sales Pipeline")
+async def test_crm_funnel_create_posts_name(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_funnel_create(name="Sales Pipeline")
 
     assert result["ok"] is True
     assert result["method"] == "POST"
@@ -348,15 +348,15 @@ def test_crm_funnel_create_posts_name(fake_setup: dict[str, Any]) -> None:
     }
 
 
-def test_crm_funnel_create_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_funnel_create(name="Funnel", ws_slug="00000000-0000-0000-0000-000000000016")
+async def test_crm_funnel_create_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_funnel_create(name="Funnel", ws_slug="00000000-0000-0000-0000-000000000016")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000016/crm/funnels"
 
 
 @pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
-def test_crm_funnel_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
-    result = server.otask_crm_funnel_create(**kwargs)
+async def test_crm_funnel_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = await server.otask_crm_funnel_create(**kwargs)
 
     assert result["ok"] is False
     assert result["method"] == "POST"
@@ -366,8 +366,8 @@ def test_crm_funnel_create_validates_name_is_required(fake_setup: dict[str, Any]
     assert fake_setup["clients"] == []
 
 
-def test_crm_funnel_update_patches_name(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_funnel_update(funnel=5, name="Renamed Funnel")
+async def test_crm_funnel_update_patches_name(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_funnel_update(funnel=5, name="Renamed Funnel")
 
     assert result["ok"] is True
     assert result["method"] == "PATCH"
@@ -380,15 +380,15 @@ def test_crm_funnel_update_patches_name(fake_setup: dict[str, Any]) -> None:
     }
 
 
-def test_crm_funnel_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_funnel_update(funnel=5, ws_slug="00000000-0000-0000-0000-000000000014", name="New")
+async def test_crm_funnel_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_funnel_update(funnel=5, ws_slug="00000000-0000-0000-0000-000000000014", name="New")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/crm/funnels/5"
 
 
 @pytest.mark.parametrize("body_kwargs", [{}, {"name": None}])
-def test_crm_funnel_update_rejects_empty_body(fake_setup: dict[str, Any], body_kwargs: dict[str, Any]) -> None:
-    result = server.otask_crm_funnel_update(funnel=5, **body_kwargs)
+async def test_crm_funnel_update_rejects_empty_body(fake_setup: dict[str, Any], body_kwargs: dict[str, Any]) -> None:
+    result = await server.otask_crm_funnel_update(funnel=5, **body_kwargs)
 
     assert result["ok"] is False
     assert result["error"] == "CRM funnel update body must not be empty"
@@ -397,8 +397,8 @@ def test_crm_funnel_update_rejects_empty_body(fake_setup: dict[str, Any], body_k
     assert fake_setup["clients"] == []
 
 
-def test_crm_funnel_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_funnel_delete(funnel=7)
+async def test_crm_funnel_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_funnel_delete(funnel=7)
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
@@ -410,8 +410,8 @@ def test_crm_funnel_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) ->
     }
 
 
-def test_crm_funnel_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_funnel_delete(funnel=7, ws_slug="00000000-0000-0000-0000-000000000015")
+async def test_crm_funnel_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_funnel_delete(funnel=7, ws_slug="00000000-0000-0000-0000-000000000015")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/crm/funnels/7"
 
@@ -421,8 +421,8 @@ def test_crm_funnel_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -
 # ---------------------------------------------------------------------------
 
 
-def test_crm_funnel_status_create_posts_name_and_color(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_funnel_status_create(funnel=3, name="New Lead", color="#ff0000")
+async def test_crm_funnel_status_create_posts_name_and_color(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_funnel_status_create(funnel=3, name="New Lead", color="#ff0000")
 
     assert result["ok"] is True
     assert result["method"] == "POST"
@@ -435,23 +435,23 @@ def test_crm_funnel_status_create_posts_name_and_color(fake_setup: dict[str, Any
     }
 
 
-def test_crm_funnel_status_create_omits_none_color(fake_setup: dict[str, Any]) -> None:
-    server.otask_crm_funnel_status_create(funnel=3, name="Status")
+async def test_crm_funnel_status_create_omits_none_color(fake_setup: dict[str, Any]) -> None:
+    await server.otask_crm_funnel_status_create(funnel=3, name="Status")
 
     assert last_request(fake_setup)["json"] == {"name": "Status"}
 
 
 @pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
-def test_crm_funnel_status_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
-    result = server.otask_crm_funnel_status_create(funnel=3, **kwargs)
+async def test_crm_funnel_status_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = await server.otask_crm_funnel_status_create(funnel=3, **kwargs)
 
     assert result["ok"] is False
     assert result["missing_fields"] == ["name"]
     assert fake_setup["clients"] == []
 
 
-def test_crm_funnel_status_update_patches_name_and_color(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_funnel_status_update(funnel=3, status=10, name="Renamed", color="#00ff00")
+async def test_crm_funnel_status_update_patches_name_and_color(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_funnel_status_update(funnel=3, status=10, name="Renamed", color="#00ff00")
 
     assert result["ok"] is True
     assert result["method"] == "PATCH"
@@ -464,23 +464,23 @@ def test_crm_funnel_status_update_patches_name_and_color(fake_setup: dict[str, A
     }
 
 
-def test_crm_funnel_status_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_funnel_status_update(funnel=3, status=10, ws_slug="00000000-0000-0000-0000-000000000014", name="X")
+async def test_crm_funnel_status_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_funnel_status_update(funnel=3, status=10, ws_slug="00000000-0000-0000-0000-000000000014", name="X")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/crm/funnels/3/statuses/10"
 
 
 @pytest.mark.parametrize("body_kwargs", [{}, {"name": None, "color": None}])
-def test_crm_funnel_status_update_rejects_empty_body(fake_setup: dict[str, Any], body_kwargs: dict[str, Any]) -> None:
-    result = server.otask_crm_funnel_status_update(funnel=3, status=10, **body_kwargs)
+async def test_crm_funnel_status_update_rejects_empty_body(fake_setup: dict[str, Any], body_kwargs: dict[str, Any]) -> None:
+    result = await server.otask_crm_funnel_status_update(funnel=3, status=10, **body_kwargs)
 
     assert result["ok"] is False
     assert result["error"] == "CRM funnel status update body must not be empty"
     assert fake_setup["clients"] == []
 
 
-def test_crm_funnel_status_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_funnel_status_delete(funnel=3, status=10)
+async def test_crm_funnel_status_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_funnel_status_delete(funnel=3, status=10)
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
@@ -492,8 +492,8 @@ def test_crm_funnel_status_delete_uses_expected_endpoint(fake_setup: dict[str, A
     }
 
 
-def test_crm_funnel_status_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_funnel_status_delete(funnel=3, status=10, ws_slug="00000000-0000-0000-0000-000000000015")
+async def test_crm_funnel_status_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_funnel_status_delete(funnel=3, status=10, ws_slug="00000000-0000-0000-0000-000000000015")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/crm/funnels/3/statuses/10"
 

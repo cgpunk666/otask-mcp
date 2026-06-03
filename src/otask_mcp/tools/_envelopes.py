@@ -925,7 +925,7 @@ def _project_list_meta(payload: Any) -> dict[str, Any]:
     return {}
 
 
-def lookup_project_id_by_slug(
+async def lookup_project_id_by_slug(
     client: Any,
     ws_slug: str,
     project_ref: str,
@@ -943,7 +943,7 @@ def lookup_project_id_by_slug(
     last_page = 1
     for page in range(1, 6):
         try:
-            data = client.request("GET", endpoint, params={"page": page, "per_page": 100})
+            data = await client.request("GET", endpoint, params={"page": page, "per_page": 100})
         except OtaskAPIError:
             return None
 
@@ -975,7 +975,7 @@ def lookup_project_id_by_slug(
     return None
 
 
-def lookup_task_slug_by_id(
+async def lookup_task_slug_by_id(
     client: Any,
     ws_slug: str,
     task_id: int | str,
@@ -990,7 +990,7 @@ def lookup_task_slug_by_id(
     last_page = 1
     for page in range(1, 6):
         try:
-            data = client.request("GET", endpoint, params={"page": page, "per_page": 100})
+            data = await client.request("GET", endpoint, params={"page": page, "per_page": 100})
         except OtaskAPIError:
             return None
 
@@ -1012,7 +1012,7 @@ def lookup_task_slug_by_id(
     return None
 
 
-def lookup_payment_slug_by_id(
+async def lookup_payment_slug_by_id(
     client: Any,
     ws_slug: str,
     payment_id: int | str,
@@ -1024,7 +1024,7 @@ def lookup_payment_slug_by_id(
     last_page = 1
     for page in range(1, 6):
         try:
-            data = client.request("GET", endpoint, params={"page": page, "per_page": 100})
+            data = await client.request("GET", endpoint, params={"page": page, "per_page": 100})
         except OtaskAPIError:
             return None
 

@@ -13,8 +13,8 @@ from tests.conftest_tools import last_request
 # ---------------------------------------------------------------------------
 
 
-def test_storage_create_folder_posts_name_and_optional_parent(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_storage_create_folder(name="Documents", parent_slug="parent-1")
+async def test_storage_create_folder_posts_name_and_optional_parent(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_storage_create_folder(name="Documents", parent_slug="parent-1")
 
     assert result["ok"] is True
     assert result["method"] == "POST"
@@ -27,11 +27,11 @@ def test_storage_create_folder_posts_name_and_optional_parent(fake_setup: dict[s
     }
 
 
-def test_storage_create_folder_without_parent(fake_setup: dict[str, Any]) -> None:
+async def test_storage_create_folder_without_parent(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {
         "meta": {"folder": {"slug": "root-folder-slug"}},
     }
-    result = server.otask_storage_create_folder(name="Root Folder")
+    result = await server.otask_storage_create_folder(name="Root Folder")
 
     assert result["ok"] is True
     all_requests = [req for client in fake_setup["clients"] for req in client.requests]
@@ -45,8 +45,8 @@ def test_storage_create_folder_without_parent(fake_setup: dict[str, Any]) -> Non
 
 
 @pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
-def test_storage_create_folder_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
-    result = server.otask_storage_create_folder(**kwargs)
+async def test_storage_create_folder_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = await server.otask_storage_create_folder(**kwargs)
 
     assert result["ok"] is False
     assert result["method"] == "POST"
@@ -56,11 +56,11 @@ def test_storage_create_folder_validates_name_is_required(fake_setup: dict[str, 
     assert fake_setup["clients"] == []
 
 
-def test_storage_upload_uses_media_upload_endpoint(fake_setup: dict[str, Any], tmp_path: Any) -> None:
+async def test_storage_upload_uses_media_upload_endpoint(fake_setup: dict[str, Any], tmp_path: Any) -> None:
     test_file = tmp_path / "report.pdf"
     test_file.write_bytes(b"%PDF-1.4 test content")
 
-    result = server.otask_storage_upload(file_path=str(test_file))
+    result = await server.otask_storage_upload(file_path=str(test_file))
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media/upload"
@@ -71,11 +71,11 @@ def test_storage_upload_uses_media_upload_endpoint(fake_setup: dict[str, Any], t
     assert req.get("files") is not None
 
 
-def test_storage_upload_uses_folder_endpoint_when_folder_slug_provided(fake_setup: dict[str, Any], tmp_path: Any) -> None:
+async def test_storage_upload_uses_folder_endpoint_when_folder_slug_provided(fake_setup: dict[str, Any], tmp_path: Any) -> None:
     test_file = tmp_path / "doc.txt"
     test_file.write_text("hello")
 
-    result = server.otask_storage_upload(file_path=str(test_file), folder_slug="folder-5")
+    result = await server.otask_storage_upload(file_path=str(test_file), folder_slug="folder-5")
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/folder-5/upload"
@@ -84,23 +84,23 @@ def test_storage_upload_uses_folder_endpoint_when_folder_slug_provided(fake_setu
 
 
 @pytest.mark.parametrize("file_path", [None, "", "   "])
-def test_storage_upload_validates_file_path_required(fake_setup: dict[str, Any], file_path: str | None) -> None:
-    result = server.otask_storage_upload(file_path=file_path)
+async def test_storage_upload_validates_file_path_required(fake_setup: dict[str, Any], file_path: str | None) -> None:
+    result = await server.otask_storage_upload(file_path=file_path)
 
     assert result["ok"] is False
     assert "file_path" in result["error"]
     assert result["missing_fields"] == ["file_path"]
 
 
-def test_storage_upload_validates_file_exists(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_storage_upload(file_path="/nonexistent/file.txt")
+async def test_storage_upload_validates_file_exists(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_storage_upload(file_path="/nonexistent/file.txt")
 
     assert result["ok"] is False
     assert "File not found" in result["error"]
 
 
-def test_storage_rename_posts_new_name(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_storage_rename(media_slug="media-7", new_name="Updated Name")
+async def test_storage_rename_posts_new_name(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_storage_rename(media_slug="media-7", new_name="Updated Name")
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media/media-7/editname"
@@ -112,8 +112,8 @@ def test_storage_rename_posts_new_name(fake_setup: dict[str, Any]) -> None:
     }
 
 
-def test_storage_rename_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_storage_rename(media_slug="m1", new_name="New", ws_slug="00000000-0000-0000-0000-000000000011")
+async def test_storage_rename_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_storage_rename(media_slug="m1", new_name="New", ws_slug="00000000-0000-0000-0000-000000000011")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000011/storages/media/m1/editname"
 
@@ -128,16 +128,16 @@ def test_storage_rename_uses_explicit_workspace(fake_setup: dict[str, Any]) -> N
         {"media_slug": "m1", "new_name": ""},  # blank new_name
     ],
 )
-def test_storage_rename_validates_required_fields(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
-    result = server.otask_storage_rename(**kwargs)
+async def test_storage_rename_validates_required_fields(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = await server.otask_storage_rename(**kwargs)
 
     assert result["ok"] is False
     assert "Missing required" in result["error"]
     assert fake_setup["clients"] == []
 
 
-def test_storage_delete_sends_ids_in_json_body(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_storage_delete(media_ids=[10, 20, 30])
+async def test_storage_delete_sends_ids_in_json_body(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_storage_delete(media_ids=[10, 20, 30])
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
@@ -150,15 +150,15 @@ def test_storage_delete_sends_ids_in_json_body(fake_setup: dict[str, Any]) -> No
     }
 
 
-def test_storage_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_storage_delete(media_ids=[5], ws_slug="00000000-0000-0000-0000-000000000011")
+async def test_storage_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_storage_delete(media_ids=[5], ws_slug="00000000-0000-0000-0000-000000000011")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000011/storages/media/destroy"
 
 
 @pytest.mark.parametrize("media_ids", [None, []])
-def test_storage_delete_rejects_empty_ids(fake_setup: dict[str, Any], media_ids: list[int] | None) -> None:
-    result = server.otask_storage_delete(media_ids=media_ids)
+async def test_storage_delete_rejects_empty_ids(fake_setup: dict[str, Any], media_ids: list[int] | None) -> None:
+    result = await server.otask_storage_delete(media_ids=media_ids)
 
     assert result["ok"] is False
     assert result["error"] == "media_ids must not be empty"
@@ -179,12 +179,12 @@ def test_storage_delete_rejects_empty_ids(fake_setup: dict[str, Any], media_ids:
         (server.otask_storage_delete, {"media_ids": [1]}, "/api/v1/ws/{ws_slug}/storages/media/destroy"),
     ],
 )
-def test_storage_write_tools_return_safe_error_when_ws_missing(
+async def test_storage_write_tools_return_safe_error_when_ws_missing(
     fake_setup: dict[str, Any], tool: Any, args: dict[str, Any], endpoint: str
 ) -> None:
     fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
 
-    result = tool(**args)
+    result = await tool(**args)
 
     assert result["ok"] is False
     assert result["error"] == "ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured"

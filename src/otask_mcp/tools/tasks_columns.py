@@ -29,8 +29,55 @@ from ._tasks_helpers import (
 def register_tasks_columns_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -> dict[str, Any]:
     """Register tools; ``shared`` holds ctx and registration-time caches."""
 
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    async def otask_custom_fields_list(ws_slug: str | None = None) -> dict[str, Any]:
+        """List task custom field definitions."""
+
+        method = "GET"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/custom-fields"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        client = shared.ctx.get_client(config)
+        data, err = await _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(idi=True))
+    async def otask_custom_field_change_position(
+        field_id: int | str,
+        position: int | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Change sort position of a task custom field."""
+
+        method = "POST"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/custom-fields/change-position"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        body = _compact_params({"field_id": field_id, "position": position})
+        if "field_id" not in body:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="field_id is required",
+                missing_fields=["field_id"],
+            )
+        client = shared.ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
     @mcp_server.tool(annotations=_ann())
-    def otask_custom_fields_create(
+    async def otask_custom_fields_create(
         name: str | None = None,
         type: str | None = None,
         ws_slug: str | None = None,
@@ -80,13 +127,13 @@ def register_tasks_columns_tools(mcp_server: FastMCP, *, shared: TaskToolsShared
             body["always_show_in_task"] = always_show_in_task
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_custom_field_update(
+    async def otask_custom_field_update(
         field_id: int | str,
         ws_slug: str | None = None,
         name: str | None = None,
@@ -111,13 +158,13 @@ def register_tasks_columns_tools(mcp_server: FastMCP, *, shared: TaskToolsShared
 
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
-    def otask_custom_field_delete(
+    async def otask_custom_field_delete(
         field_id: int | str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -132,13 +179,13 @@ def register_tasks_columns_tools(mcp_server: FastMCP, *, shared: TaskToolsShared
         endpoint = endpoint_template.format(ws_slug=resolved_ws, field_id=field_id)
 
         client = shared.ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann())
-    def otask_custom_field_option_create(
+    async def otask_custom_field_option_create(
         field_id: int | str,
         value: str | None = None,
         ws_slug: str | None = None,
@@ -165,13 +212,13 @@ def register_tasks_columns_tools(mcp_server: FastMCP, *, shared: TaskToolsShared
         body = _compact_params({"value": value, "color": color})
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
-    def otask_custom_field_option_delete(
+    async def otask_custom_field_option_delete(
         field_id: int | str,
         option_id: int | str,
         ws_slug: str | None = None,
@@ -189,13 +236,13 @@ def register_tasks_columns_tools(mcp_server: FastMCP, *, shared: TaskToolsShared
         )
 
         client = shared.ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_task_columns(
+    async def otask_task_columns(
         action: str = "list",
         task_column_id: int | str | None = None,
         ws_slug: str | None = None,
@@ -227,7 +274,7 @@ def register_tasks_columns_tools(mcp_server: FastMCP, *, shared: TaskToolsShared
             endpoint = f"/api/v1/ws/{resolved_ws}/tasks/columns/{task_column_id}"
             client = shared.ctx.get_client(config)
             try:
-                data = client.request(method, endpoint)
+                data = await client.request(method, endpoint)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -237,7 +284,7 @@ def register_tasks_columns_tools(mcp_server: FastMCP, *, shared: TaskToolsShared
         endpoint = base_template.format(ws_slug=resolved_ws)
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             if exc.status_code not in (404, 405):
                 return _normalize_error(exc, method=method, endpoint=endpoint)
@@ -251,7 +298,7 @@ def register_tasks_columns_tools(mcp_server: FastMCP, *, shared: TaskToolsShared
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann())
-    def otask_task_column_create(
+    async def otask_task_column_create(
         name: str | None = None,
         ws_slug: str | None = None,
         color: str | None = None,
@@ -273,13 +320,13 @@ def register_tasks_columns_tools(mcp_server: FastMCP, *, shared: TaskToolsShared
         body = _compact_params({"name": name, "color": color, "board_id": board_id})
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_task_column_update(
+    async def otask_task_column_update(
         task_column_id: int | str,
         ws_slug: str | None = None,
         name: str | None = None,
@@ -301,13 +348,13 @@ def register_tasks_columns_tools(mcp_server: FastMCP, *, shared: TaskToolsShared
 
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
-    def otask_task_column_delete(
+    async def otask_task_column_delete(
         task_column_id: int | str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -323,13 +370,13 @@ def register_tasks_columns_tools(mcp_server: FastMCP, *, shared: TaskToolsShared
 
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_task_checklist_change_status(
+    async def otask_task_checklist_change_status(
         task_slug: str,
         checklist_item_id: int | str,
         ws_slug: str | None = None,
@@ -346,13 +393,13 @@ def register_tasks_columns_tools(mcp_server: FastMCP, *, shared: TaskToolsShared
 
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_task_update_recurring(
+    async def otask_task_update_recurring(
         task_slug: str,
         ws_slug: str | None = None,
         recurring: dict[str, Any] | None = None,
@@ -381,13 +428,13 @@ def register_tasks_columns_tools(mcp_server: FastMCP, *, shared: TaskToolsShared
             return _validation_error(method=method, endpoint=endpoint, error="recurring body must not be empty")
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body or None)
+            data = await client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_task_disable_recurring(
+    async def otask_task_disable_recurring(
         task_slug: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -403,7 +450,7 @@ def register_tasks_columns_tools(mcp_server: FastMCP, *, shared: TaskToolsShared
 
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)

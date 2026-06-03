@@ -38,21 +38,28 @@ def _build_enhanced_inventory(server_path: Path) -> dict:
     # Add profile summary section
     profiles = report.get("profiles", {})
 
-    # Budget reference (from Phase 0 audit)
+    # Budget reference (v1.6.0 — see tests/test_budget.py)
+    try:
+        from otask_mcp.server import _CONSOLIDATED_REPLACED
+
+        consolidated_exposed = profiles.get("consolidated", 0) - len(_CONSOLIDATED_REPLACED)
+    except Exception:
+        consolidated_exposed = profiles.get("consolidated", 0)
+
     report["budget"] = {
         "profiles": {
             "core+short": {
                 "tools": profiles.get("core", 0),
-                "note": "Core profile with OTASK_SHORT_DESCRIPTIONS=1. Max 30 tools.",
+                "note": "Core profile with OTASK_SHORT_DESCRIPTIONS=1. CI max 33 tools (v1.6.0).",
             },
             "consolidated+short": {
-                "tools": profiles.get("consolidated", 0),
-                "note": "Consolidated profile with OTASK_SHORT_DESCRIPTIONS=1. Max 115 tools.",
+                "tools": consolidated_exposed,
+                "note": "Consolidated profile (minus replaced CRUD). CI max 170 tools (v1.6.0).",
             },
         },
         "thresholds": {
-            "core+short": {"max_tools": 30, "max_schema_chars": 35000},
-            "consolidated+short": {"max_tools": 120, "max_schema_chars": 95000},
+            "core+short": {"max_tools": 33, "max_schema_chars": 28000},
+            "consolidated+short": {"max_tools": 170, "max_schema_chars": 85000},
         },
     }
 
@@ -71,9 +78,10 @@ def _render_enhanced_markdown(report: dict) -> str:
     lines.append("## Summary")
     lines.append("")
     lines.append(f"- Total tools (full profile): {totals['tools']}")
-    lines.append(
-        f"- Total tools (consolidated profile): {report['profiles'].get('consolidated', 'N/A')}"
+    cons_exposed = report.get("budget", {}).get("profiles", {}).get("consolidated+short", {}).get(
+        "tools", report["profiles"].get("consolidated", "N/A")
     )
+    lines.append(f"- Total tools (consolidated profile, exposed): {cons_exposed}")
     lines.append(f"- Domain buckets: {totals['domains']}")
     lines.append(
         "- Consolidated action-tools: 9 (replacing 52 individual CRUD tools)"

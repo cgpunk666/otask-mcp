@@ -28,10 +28,10 @@ class FakeClient:
     def __exit__(self, *exc_info: object) -> None:
         return None
 
-    def login(self) -> dict[str, Any]:
+    async def login(self) -> dict[str, Any]:
         return {"token": "t"}
 
-    def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+    async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
         self.requests.append({"method": method, "path": path, "params": params, **kwargs})
         return self.response
 
@@ -66,7 +66,7 @@ def fake_setup(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     return state
 
 
-def test_tasks_list_maps_search_to_query(fake_setup: dict[str, Any]) -> None:
+async def test_tasks_list_maps_search_to_query(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {
         "data": [
             {"id": 1, "slug": "task-a", "name": "urgent bug fix"},
@@ -74,7 +74,7 @@ def test_tasks_list_maps_search_to_query(fake_setup: dict[str, Any]) -> None:
         ],
         "meta": {"total": 2},
     }
-    result = server.otask_tasks_list(search="urgent bug")
+    result = await server.otask_tasks_list(search="urgent bug")
 
     assert result["ok"] is True
     req = fake_setup["clients"][-1].requests[0]
@@ -85,7 +85,7 @@ def test_tasks_list_maps_search_to_query(fake_setup: dict[str, Any]) -> None:
     assert len(result["data"]["data"]) == 1
 
 
-def test_task_tree_accepts_task_id(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_task_tree_accepts_task_id(monkeypatch: pytest.MonkeyPatch) -> None:
     list_response = {
         "tasks": [{"id": 99, "slug": "resolved-slug", "name": "Root"}],
         "meta": {"last_page": 1},
@@ -93,7 +93,7 @@ def test_task_tree_accepts_task_id(monkeypatch: pytest.MonkeyPatch) -> None:
     root_response = {"id": 99, "slug": "resolved-slug", "name": "Root"}
 
     class RoutingClient(FakeClient):
-        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+        async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
             self.requests.append({"method": method, "path": path, "params": params, **kwargs})
             if path.endswith("/tasks") and method == "GET":
                 return list_response
@@ -107,7 +107,7 @@ def test_task_tree_accepts_task_id(monkeypatch: pytest.MonkeyPatch) -> None:
         "_client_factory",
         lambda config=None: clients.append(RoutingClient()) or clients[-1],
     )
-    result = server.otask_task_tree(task_id=99, depth=1)
+    result = await server.otask_task_tree(task_id=99, depth=1)
 
     assert result["ok"] is True
     paths = [req["path"] for req in clients[-1].requests]
@@ -115,7 +115,7 @@ def test_task_tree_accepts_task_id(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/99" not in paths
 
 
-def test_task_patch_accepts_task_id(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_task_patch_accepts_task_id(monkeypatch: pytest.MonkeyPatch) -> None:
     list_response = {
         "tasks": [{"id": 5, "slug": "task-5", "name": "Original"}],
         "meta": {"last_page": 1},
@@ -128,7 +128,7 @@ def test_task_patch_accepts_task_id(monkeypatch: pytest.MonkeyPatch) -> None:
     }
 
     class RoutingClient(FakeClient):
-        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+        async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
             self.requests.append({"method": method, "path": path, "params": params, **kwargs})
             if path.endswith("/tasks") and method == "GET":
                 return list_response
@@ -142,7 +142,7 @@ def test_task_patch_accepts_task_id(monkeypatch: pytest.MonkeyPatch) -> None:
         "_client_factory",
         lambda config=None: clients.append(RoutingClient()) or clients[-1],
     )
-    result = server.otask_task_patch(task_id=5, name="Renamed")
+    result = await server.otask_task_patch(task_id=5, name="Renamed")
 
     assert result["ok"] is True
     paths = [req["path"] for req in clients[-1].requests]
@@ -151,7 +151,7 @@ def test_task_patch_accepts_task_id(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/task-5/update" in paths
 
 
-def test_task_patch_status_done_resolves_board_column(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_task_patch_status_done_resolves_board_column(monkeypatch: pytest.MonkeyPatch) -> None:
     responses: dict[str, Any] = {
         "task": {
             "id": 7,
@@ -175,7 +175,7 @@ def test_task_patch_status_done_resolves_board_column(monkeypatch: pytest.Monkey
     }
 
     class RoutingClient(FakeClient):
-        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+        async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
             self.requests.append({"method": method, "path": path, "params": params, **kwargs})
             if path.endswith("/boards"):
                 return responses["boards"]
@@ -190,7 +190,7 @@ def test_task_patch_status_done_resolves_board_column(monkeypatch: pytest.Monkey
         lambda config=None: clients.append(RoutingClient()) or clients[-1],
     )
 
-    result = server.otask_task_patch(task_slug="task-7", status="done")
+    result = await server.otask_task_patch(task_slug="task-7", status="done")
 
     assert result["ok"] is True
     assert result["_meta"]["status"] == "done"

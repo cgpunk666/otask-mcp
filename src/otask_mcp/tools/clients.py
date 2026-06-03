@@ -32,7 +32,7 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_clients_list(
+    async def otask_clients_list(
         ws_slug: str | None = None,
         page: int | None = None,
         limit: int | None = None,
@@ -60,7 +60,7 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             }
         )
         client = ctx.get_client(config)
-        data, err = _do_request(
+        data, err = await _do_request(
             client,
             config,
             method,
@@ -72,7 +72,7 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             # Legacy workspaces can return 404 for /clients while /clients/all works.
             if err.get("status_code") == 404:
                 fallback_endpoint = f"/api/v1/ws/{resolved_ws}/clients/all"
-                fallback_data, fallback_err = _do_request(
+                fallback_data, fallback_err = await _do_request(
                     client,
                     config,
                     method,
@@ -89,7 +89,7 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann())
-    def otask_client_create(
+    async def otask_client_create(
         name: str | None = None,
         email: str | None = None,
         phone: str | None = None,
@@ -127,13 +127,13 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_client_update(
+    async def otask_client_update(
         client_slug: str,
         ws_slug: str | None = None,
         name: str | None = None,
@@ -165,13 +165,13 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_clients_export(
+    async def otask_clients_export(
         ws_slug: str | None = None,
         format: str | None = None,
     ) -> dict[str, Any]:
@@ -188,9 +188,83 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         body = _compact_params({"format": format})
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body or None)
+            data = await client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    return {"otask_clients_list": otask_clients_list, "otask_client_create": otask_client_create, "otask_client_update": otask_client_update, "otask_clients_export": otask_clients_export}
+    @mcp_server.tool(annotations=_ann())
+    async def otask_clients_import(
+        file_content: str | None = None,
+        format: str | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Import clients from CSV/spreadsheet payload."""
+
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/clients/import"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        body = _compact_params({"file": file_content, "format": format, "content": file_content})
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json=body or None)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    async def otask_clients_import_example(ws_slug: str | None = None) -> dict[str, Any]:
+        """Download an example file for client import."""
+
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/clients/example-import"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
+    async def otask_clients_delete(
+        client_ids: list[int | str] | None = None,
+        ids: list[int | str] | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Bulk-delete clients."""
+
+        method = "DELETE"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/clients/destroy"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        effective_ids = client_ids or ids
+        if not effective_ids:
+            return _validation_error(method=method, endpoint=endpoint, error="client_ids must not be empty")
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json={"lists": effective_ids})
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    return {
+        "otask_clients_list": otask_clients_list,
+        "otask_client_create": otask_client_create,
+        "otask_client_update": otask_client_update,
+        "otask_clients_export": otask_clients_export,
+        "otask_clients_import": otask_clients_import,
+        "otask_clients_import_example": otask_clients_import_example,
+        "otask_clients_delete": otask_clients_delete,
+    }

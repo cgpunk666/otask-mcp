@@ -41,7 +41,7 @@ class TagRoutingFakeClient:
             }
         }
 
-    def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+    async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
         self.requests.append({"method": method, "path": path, "params": params, **kwargs})
         if path.endswith("/kanbans/tags") and method == "GET":
             return self.catalog
@@ -89,8 +89,8 @@ def test_build_task_tags_update_body() -> None:
     assert body["name"] == "Demo"
 
 
-def test_tags_list_returns_catalog(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_tags_list(model_type="Task")
+async def test_tags_list_returns_catalog(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_tags_list(model_type="Task")
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/kanbans/tags"
@@ -98,16 +98,16 @@ def test_tags_list_returns_catalog(fake_setup: dict[str, Any]) -> None:
     assert fake_setup["clients"][-1].requests[0]["path"].endswith("/kanbans/tags")
 
 
-def test_task_tags_list_reads_task_tags(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_tags_list("task-1")
+async def test_task_tags_list_reads_task_tags(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_tags_list("task-1")
 
     assert result["ok"] is True
     assert result["data"]["tag_ids"] == [1]
     assert result["data"]["count"] == 1
 
 
-def test_task_tag_add_merges_and_updates(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_tag_add("task-1", tag_ids=[2])
+async def test_task_tag_add_merges_and_updates(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_tag_add("task-1", tag_ids=[2])
 
     assert result["ok"] is True
     assert result["tag_ids"] == [1, 2]
@@ -116,15 +116,15 @@ def test_task_tag_add_merges_and_updates(fake_setup: dict[str, Any]) -> None:
     assert update_req["json"]["tags"] == [1, 2]
 
 
-def test_task_tag_add_resolves_tag_names(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_tag_add("task-1", tag_names=["frontend"])
+async def test_task_tag_add_resolves_tag_names(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_tag_add("task-1", tag_names=["frontend"])
 
     assert result["ok"] is True
     assert result["tag_ids"] == [1, 2]
 
 
-def test_task_tag_remove_updates_remaining_tags(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_tag_remove("task-1", tag_ids=[1])
+async def test_task_tag_remove_updates_remaining_tags(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_tag_remove("task-1", tag_ids=[1])
 
     assert result["ok"] is True
     assert result["tag_ids"] == []
@@ -132,8 +132,8 @@ def test_task_tag_remove_updates_remaining_tags(fake_setup: dict[str, Any]) -> N
     assert update_req["json"]["tags"] == []
 
 
-def test_task_tag_add_requires_identifiers(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_task_tag_add("task-1")
+async def test_task_tag_add_requires_identifiers(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_task_tag_add("task-1")
 
     assert result["ok"] is False
     assert "tag_ids" in result["error"] or "tag_names" in result["error"]

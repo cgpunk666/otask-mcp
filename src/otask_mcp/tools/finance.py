@@ -50,7 +50,7 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
 
 
-    def _fetch_payment_object(
+    async def _fetch_payment_object(
         client: Any,
         config: Any,
         *,
@@ -62,7 +62,7 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         get_endpoint = f"/api/v1/ws/{resolved_ws}/payments/{payment_slug}"
         payment_obj: dict[str, Any] | None = None
         try:
-            current_data = client.request("GET", get_endpoint)
+            current_data = await client.request("GET", get_endpoint)
             payment_obj = extract_payment_object(current_data)
         except OtaskAPIError:
             payment_obj = None
@@ -70,7 +70,7 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             return payment_obj, None
 
         list_endpoint = f"/api/v1/ws/{resolved_ws}/payments"
-        list_data, list_err = _do_request(
+        list_data, list_err = await _do_request(
             client,
             config,
             "GET",
@@ -94,7 +94,7 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             error=f"Payment not found for slug: {payment_slug}",
         )
 
-    def _resolve_payment_identifier(
+    async def _resolve_payment_identifier(
         payment_slug: str | int | None,
         payment_id: int | str | None,
         *,
@@ -112,7 +112,7 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             if looks_like_uuid(payment_id_text):
                 return payment_id_text, None
             if client is not None and ws_slug:
-                resolved_slug = lookup_payment_slug_by_id(client, ws_slug, payment_id)
+                resolved_slug = await lookup_payment_slug_by_id(client, ws_slug, payment_id)
                 if resolved_slug:
                     return resolved_slug, None
             return payment_id_text, None
@@ -127,7 +127,7 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         return flatten_category_tree(extract_category_list(cat_data))
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_payments_list(
+    async def otask_payments_list(
         ws_slug: str | None = None,
         project_id: int | str | None = None,
         member_id: int | str | None = None,
@@ -183,7 +183,7 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             )
             effective_page_size = per_page if isinstance(per_page, int) and per_page > 0 else 50
 
-            pag_result, pag_err = _paginate_all(
+            pag_result, pag_err = await _paginate_all(
                 _do_request,
                 client,
                 config,
@@ -218,7 +218,7 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             result["params"] = _compact_params({**params, "auto_paginate": True})
             return result
 
-        data, err = _do_request(
+        data, err = await _do_request(
             client,
             config,
             method,
@@ -236,7 +236,7 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         if include_category_name:
             cat_endpoint = f"/api/v1/ws/{resolved_ws}/payments/categories"
             cat_client = ctx.get_client(config)
-            cat_data, cat_err = _do_request(cat_client, config, method, cat_endpoint)
+            cat_data, cat_err = await _do_request(cat_client, config, method, cat_endpoint)
             if cat_err is None and cat_data is not None:
                 category_map = _build_category_map(cat_data)
                 category_names_resolved = bool(category_map)
@@ -269,7 +269,7 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         return result
 
     @mcp_server.tool(annotations=_ann())
-    def otask_payment_create(
+    async def otask_payment_create(
         name: str | None = None,
         date: str | None = None,
         type: str | None = None,
@@ -353,13 +353,13 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_payment_update(
+    async def otask_payment_update(
         payment_slug: str | int | None = None,
         payment_id: int | str | None = None,
         ws_slug: str | None = None,
@@ -404,7 +404,7 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             return _validation_error(method=method, endpoint=endpoint, error="Payment update body must not be empty")
 
         client = ctx.get_client(config)
-        resolved_payment, id_err = _resolve_payment_identifier(
+        resolved_payment, id_err = await _resolve_payment_identifier(
             payment_slug,
             payment_id,
             method=method,
@@ -417,7 +417,7 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         endpoint = endpoint_template.format(ws_slug=resolved_ws, payment_slug=resolved_payment)
 
-        current_payment, fetch_err = _fetch_payment_object(
+        current_payment, fetch_err = await _fetch_payment_object(
             client,
             config,
             resolved_ws=resolved_ws,
@@ -428,13 +428,13 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         body = merge_payment_update_body(current_payment, overrides)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
-    def otask_payments_delete(
+    async def otask_payments_delete(
         payment_ids: list[int] | list[str] | None = None,
         ids: list[int] | list[str] | None = None,
         ws_slug: str | None = None,
@@ -455,13 +455,13 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json={"lists": effective_ids})
+            data = await client.request(method, endpoint, json={"lists": effective_ids})
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_payment_categories_list(
+    async def otask_payment_categories_list(
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
         """List payment categories."""
@@ -474,13 +474,13 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann())
-    def otask_payment_category_create(
+    async def otask_payment_category_create(
         name: str | None = None,
         type: str | None = None,
         ws_slug: str | None = None,
@@ -507,13 +507,124 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_payment_analytics(
+    async def otask_payment_category_get(
+        category: int | str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Fetch a single payment category by id."""
+
+        method = "GET"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/payments/categories/{category}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, category=category)
+        client = ctx.get_client(config)
+        data, err = await _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(idi=True))
+    async def otask_payment_category_update(
+        category: int | str,
+        ws_slug: str | None = None,
+        name: str | None = None,
+        type: str | None = None,
+    ) -> dict[str, Any]:
+        """Update a payment category."""
+
+        method = "PATCH"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/payments/categories/{category}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, category=category)
+        body = build_category_create_body(name=name, type=type, compact_params=_compact_params)
+        if not body:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Payment category update body must not be empty",
+            )
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
+    async def otask_payment_category_delete(
+        category: int | str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Delete a payment category permanently."""
+
+        method = "DELETE"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/payments/categories/{category}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, category=category)
+        client = ctx.get_client(config)
+        data, err = await _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann())
+    async def otask_payments_import(
+        file_content: str | None = None,
+        format: str | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Import payments from CSV/spreadsheet payload."""
+
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/payments/import"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        body = _compact_params({"file": file_content, "format": format, "content": file_content})
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json=body or None)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    async def otask_payments_import_example(ws_slug: str | None = None) -> dict[str, Any]:
+        """Download an example file for payment import."""
+
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/payments/example-import"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    async def otask_payment_analytics(
         ws_slug: str | None = None,
         date_from: str | None = None,
         date_to: str | None = None,
@@ -536,7 +647,7 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             }
         )
         client = ctx.get_client(config)
-        data, err = _do_request(
+        data, err = await _do_request(
             client,
             config,
             method,
@@ -549,7 +660,7 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_payments_export(
+    async def otask_payments_export(
         ws_slug: str | None = None,
         format: str | None = None,
     ) -> dict[str, Any]:
@@ -570,13 +681,13 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         body = _compact_params({"format": normalized_format})
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body or None)
+            data = await client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_payments_summary(
+    async def otask_payments_summary(
         ws_slug: str | None = None,
         date_from: str | None = None,
         date_to: str | None = None,
@@ -610,7 +721,7 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             compact_params=_compact_params,
         )
         client = ctx.get_client(config)
-        data, err = _do_request(
+        data, err = await _do_request(
             client, config, method, endpoint, params=params,
             ws_slug=_extract_ws_slug_from_endpoint(endpoint),
         )
@@ -624,7 +735,7 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         # 2. Fetch categories
         cat_endpoint = f"/api/v1/ws/{resolved_ws}/payments/categories"
         cat_client = ctx.get_client(config)
-        cat_data, cat_err = _do_request(cat_client, config, method, cat_endpoint)
+        cat_data, cat_err = await _do_request(cat_client, config, method, cat_endpoint)
 
         cat_map: dict[int | str, dict[str, Any]] = {}
         if cat_err is None and cat_data is not None:
@@ -692,6 +803,11 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         "otask_payments_delete": otask_payments_delete,
         "otask_payment_categories_list": otask_payment_categories_list,
         "otask_payment_category_create": otask_payment_category_create,
+        "otask_payment_category_get": otask_payment_category_get,
+        "otask_payment_category_update": otask_payment_category_update,
+        "otask_payment_category_delete": otask_payment_category_delete,
+        "otask_payments_import": otask_payments_import,
+        "otask_payments_import_example": otask_payments_import_example,
         "otask_payment_analytics": otask_payment_analytics,
         "otask_payments_export": otask_payments_export,
         "otask_payments_summary": otask_payments_summary,

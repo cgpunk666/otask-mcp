@@ -42,13 +42,13 @@ class FakeClient:
     def __exit__(self, *exc_info: object) -> None:
         return None
 
-    def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+    async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
         self.requests.append({"method": method, "path": path, "params": params, **kwargs})
         return self.response
 
 
 class RoutingFakeClient(FakeClient):
-    def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+    async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
         self.requests.append({"method": method, "path": path, "params": params, **kwargs})
         if path.endswith("/crm/funnels") and method == "GET":
             return {"funnels": [{"id": 7, "name": "Main funnel"}]}
@@ -84,13 +84,22 @@ def fake_setup(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     return state
 
 
-def test_company_api_body_maps_inn_and_phone() -> None:
+def test_company_api_body_maps_phone_not_native_inn() -> None:
     body = build_crm_company_api_body(name="Acme", phone="79001234567", inn="7701234567")
-    assert body == {"name": "Acme", "phone": "79001234567", "inn": "7701234567"}
+    assert body == {"name": "Acme", "phone": "79001234567"}
+    assert "inn" not in body
 
 
-def test_crm_company_update_accepts_phone_email_address_inn(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_company_update(
+async def test_crm_company_update_accepts_phone_email_address_inn(
+    fake_setup: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tests.test_phase2_gap_closure import RoutingFakeClient
+
+    client = RoutingFakeClient()
+    monkeypatch.setattr(server, "_get_client", lambda config=None: client)
+
+    result = await server.otask_crm_company_update(
         company_id=31570,
         phone="79001234567",
         email="info@acme.test",
@@ -99,21 +108,21 @@ def test_crm_company_update_accepts_phone_email_address_inn(fake_setup: dict[str
     )
 
     assert result["ok"] is True
-    assert fake_setup["clients"][-1].requests[-1]["json"] == {
+    assert client.requests[-1]["json"] == {
         "phone": "79001234567",
         "email": "info@acme.test",
         "address": "Moscow",
-        "inn": "7701234567",
+        "_7": "7701234567",
     }
 
 
-def test_resolve_deal_funnel_and_status_auto_selects_first() -> None:
+async def test_resolve_deal_funnel_and_status_auto_selects_first() -> None:
     client = RoutingFakeClient()
 
     def _is_missing(value: Any) -> bool:
         return value is None or (isinstance(value, str) and not value.strip())
 
-    funnel_id, status_id, error = resolve_deal_funnel_and_status(
+    funnel_id, status_id, error = await resolve_deal_funnel_and_status(
         client,
         "main",
         None,
@@ -126,7 +135,7 @@ def test_resolve_deal_funnel_and_status_auto_selects_first() -> None:
     assert status_id == 3
 
 
-def test_crm_deal_create_auto_resolves_funnel_status(monkeypatch: pytest.MonkeyPatch, fake_setup: dict[str, Any]) -> None:
+async def test_crm_deal_create_auto_resolves_funnel_status(monkeypatch: pytest.MonkeyPatch, fake_setup: dict[str, Any]) -> None:
     clients: list[RoutingFakeClient] = []
 
     def routing_factory() -> RoutingFakeClient:
@@ -136,7 +145,7 @@ def test_crm_deal_create_auto_resolves_funnel_status(monkeypatch: pytest.MonkeyP
 
     monkeypatch.setattr(server, "_client_factory", lambda config=None: routing_factory())
 
-    result = server.otask_crm_deal_create(name="Simple deal", funnel_id=7)
+    result = await server.otask_crm_deal_create(name="Simple deal", funnel_id=7)
 
     assert result["ok"] is True
     assert result["auto_resolved"] == {"funnel_id": 7, "status_id": 3}
@@ -148,7 +157,7 @@ def test_crm_deal_create_auto_resolves_funnel_status(monkeypatch: pytest.MonkeyP
     }
 
 
-def test_workspace_cleanup_finds_payments_by_description(monkeypatch: pytest.MonkeyPatch, fake_setup: dict[str, Any]) -> None:
+async def test_workspace_cleanup_finds_payments_by_description(monkeypatch: pytest.MonkeyPatch, fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {
         "items": [
             {"id": 10, "slug": "pay-10", "description": "FullSim Invoice #1"},
@@ -157,7 +166,7 @@ def test_workspace_cleanup_finds_payments_by_description(monkeypatch: pytest.Mon
         "meta": {"total": 2, "last_page": 1},
     }
 
-    result = server.otask_workspace_cleanup(
+    result = await server.otask_workspace_cleanup(
         ws_slug="00000000-0000-0000-0000-000000000001",
         prefix="FullSim",
         entity_types=["payments"],
@@ -170,7 +179,7 @@ def test_workspace_cleanup_finds_payments_by_description(monkeypatch: pytest.Mon
     ]
 
 
-def test_workspace_cleanup_finds_projects_and_crm(monkeypatch: pytest.MonkeyPatch, fake_setup: dict[str, Any]) -> None:
+async def test_workspace_cleanup_finds_projects_and_crm(monkeypatch: pytest.MonkeyPatch, fake_setup: dict[str, Any]) -> None:
     responses: dict[tuple[str, str], Any] = {
         ("GET", "/api/v1/ws/00000000-0000-0000-0000-000000000001/panel/projects"): {
             "items": [{"id": 46787, "slug": "proj-slug", "name": "FullSim Sprint"}],
@@ -188,7 +197,7 @@ def test_workspace_cleanup_finds_projects_and_crm(monkeypatch: pytest.MonkeyPatc
     }
 
     class MultiFakeClient(FakeClient):
-        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+        async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
             self.requests.append({"method": method, "path": path, "params": params, **kwargs})
             return responses.get((method, path), {"items": [], "meta": {"last_page": 1}})
 
@@ -199,7 +208,7 @@ def test_workspace_cleanup_finds_projects_and_crm(monkeypatch: pytest.MonkeyPatc
         lambda config=None: clients.append(MultiFakeClient()) or clients[-1],
     )
 
-    result = server.otask_workspace_cleanup(
+    result = await server.otask_workspace_cleanup(
         ws_slug="00000000-0000-0000-0000-000000000001",
         prefix="FullSim",
         entity_types=["projects", "crm_companies", "crm_deals"],

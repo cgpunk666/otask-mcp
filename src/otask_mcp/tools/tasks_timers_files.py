@@ -39,7 +39,7 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
     """Register tools; ``shared`` holds ctx and registration-time caches."""
 
     @mcp_server.tool(annotations=_ann())
-    def otask_task_timer_start(task_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
+    async def otask_task_timer_start(task_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
         """Start the timer on an oTask task."""
 
         method = "POST"
@@ -51,13 +51,13 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_task_timer_stop(task_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
+    async def otask_task_timer_stop(task_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
         """Stop the timer on an oTask task."""
 
         method = "POST"
@@ -69,13 +69,13 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_task_intervals(task_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
+    async def otask_task_intervals(task_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
         """Get time tracking intervals for an oTask task."""
 
         method = "POST"
@@ -87,13 +87,13 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann())
-    def otask_task_interval_add(
+    async def otask_task_interval_add(
         task_slug: str,
         start_at: str | None = None,
         end_at: str | None = None,
@@ -123,7 +123,7 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
             get_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
             client = shared.ctx.get_client(config)
             try:
-                current_data = client.request("GET", get_endpoint)
+                current_data = await client.request("GET", get_endpoint)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method="GET", endpoint=get_endpoint)
             task_obj = extract_task_object(current_data)
@@ -155,13 +155,13 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
             )
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_task_files_list(task_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
+    async def otask_task_files_list(task_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
         """List files attached to an oTask task."""
 
         method = "POST"
@@ -173,13 +173,13 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann())
-    def otask_task_file_upload(
+    async def otask_task_file_upload(
         task_slug: str,
         file_path: str,
         ws_slug: str | None = None,
@@ -211,7 +211,7 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
 
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(
+            data = await client.request(
                 method,
                 endpoint,
                 files={"file": (filename, file_bytes, content_type)},
@@ -221,7 +221,7 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_task_calendar(
+    async def otask_task_calendar(
         ws_slug: str | None = None,
         date_from: str | None = None,
         date_to: str | None = None,
@@ -244,7 +244,7 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
         params = _compact_params({"date_from": date_from, "date_to": date_to}) or None
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, params=params)
+            data = await client.request(method, endpoint, params=params)
         except OtaskAPIError as exc:
             if exc.status_code != 404:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
@@ -258,7 +258,7 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
             fallback_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/month-calendar"
             fallback_params = {"month": month}
             try:
-                data = client.request("GET", fallback_endpoint, params=fallback_params)
+                data = await client.request("GET", fallback_endpoint, params=fallback_params)
             except OtaskAPIError as fallback_exc:
                 err = _normalize_error(fallback_exc, method="GET", endpoint=fallback_endpoint)
                 err["alternative_tool"] = "otask_task_month_calendar"
@@ -279,7 +279,7 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_task_set_reminder(
+    async def otask_task_set_reminder(
         task_slug: str,
         remind_at: str | None = None,
         date: str | None = None,
@@ -321,9 +321,11 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
         attempts: list[dict[str, Any]] = []
         last_date_exc: OtaskAPIError | None = None
         for transport, fmt, body in strategies:
-            request_kwargs = {"data": body} if transport == "form" else {"json": body}
             try:
-                data = client.request(method, endpoint, **request_kwargs)
+                if transport == "form":
+                    data = await client.request(method, endpoint, data=body)
+                else:
+                    data = await client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
                 attempts.append(
                     {
@@ -365,7 +367,7 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
         )
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_task_remove_reminder(
+    async def otask_task_remove_reminder(
         task_slug: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -381,13 +383,13 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
 
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_task_month_calendar(
+    async def otask_task_month_calendar(
         month: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -404,13 +406,13 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
 
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, params=params or None)
+            data = await client.request(method, endpoint, params=params or None)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_task_search_within(
+    async def otask_task_search_within(
         task_slug: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -429,7 +431,7 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
 
         client = shared.ctx.get_client(config)
         try:
-            subtasks, _task_obj = fetch_task_subtasks(client, resolved_ws, task_slug)
+            subtasks, _task_obj = await fetch_task_subtasks(client, resolved_ws, task_slug)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
 
@@ -439,7 +441,7 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
         return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_task_media_download(
+    async def otask_task_media_download(
         task_slug: str,
         media_slug: str,
         ws_slug: str | None = None,
@@ -455,13 +457,13 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug, media_slug=media_slug)
 
         client = shared.ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_task_update_picture(
+    async def otask_task_update_picture(
         task_slug: str,
         type: str,
         file_path: str,
@@ -494,7 +496,7 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
 
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(
+            data = await client.request(
                 method,
                 endpoint,
                 data={"type": type},
@@ -505,7 +507,7 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_task_move_calendar(
+    async def otask_task_move_calendar(
         task_slug: str,
         ws_slug: str | None = None,
         date: str | None = None,
@@ -523,7 +525,7 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
         body = _compact_params({"date": date})
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body or None)
+            data = await client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)

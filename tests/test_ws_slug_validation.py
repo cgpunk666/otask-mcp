@@ -27,7 +27,7 @@ def test_validate_ws_slug_accepts_uuid() -> None:
     assert validate_ws_slug("866076a5-0711-4045-8b42-00d5b1e6f70c") is None
 
 
-def test_articles_list_invalid_ws_slug_no_api_call(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_articles_list_invalid_ws_slug_no_api_call(monkeypatch: pytest.MonkeyPatch) -> None:
     """Human workspace name → invalid_ws_slug locally; client.request never runs."""
 
     config = OtaskConfig(user="user", password="pw", base_url="https://api.test")
@@ -40,10 +40,10 @@ def test_articles_list_invalid_ws_slug_no_api_call(monkeypatch: pytest.MonkeyPat
         def __exit__(self, *exc: object) -> None:
             pass
 
-        def login(self) -> dict[str, str]:
+        async def login(self) -> dict[str, str]:
             return {"token": "t", "refresh_token": "r", "status_join_team": True}
 
-        def request(self, method: str, path: str, **kwargs: object) -> dict[str, object]:
+        async def request(self, method: str, path: str, **kwargs: object) -> dict[str, object]:
             requests_log.append({"method": method, "path": path, **kwargs})
             return {"data": []}
 
@@ -54,7 +54,7 @@ def test_articles_list_invalid_ws_slug_no_api_call(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(server, "_client_factory", lambda _c=None: TrackingClient())
     monkeypatch.setattr(server, "_get_client", lambda _c=None: TrackingClient())
 
-    result = server.otask_articles_list(ws_slug="test workspace")
+    result = await server.otask_articles_list(ws_slug="test workspace")
 
     assert result["ok"] is False
     assert result.get("error_code") == "invalid_ws_slug"

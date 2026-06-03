@@ -49,10 +49,10 @@ def fake_setup(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     return state
 
 
-def test_task_set_reminder_maps_remind_at_to_date(fake_setup: dict[str, Any]) -> None:
+async def test_task_set_reminder_maps_remind_at_to_date(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {"ok": True}
 
-    result = server.otask_task_set_reminder(
+    result = await server.otask_task_set_reminder(
         task_slug="abc-1",
         remind_at="2026-06-01T10:00:00",
     )
@@ -63,16 +63,16 @@ def test_task_set_reminder_maps_remind_at_to_date(fake_setup: dict[str, Any]) ->
     assert req["data"] == {"date": "01.06.2026", "time": "10:00"}
 
 
-def test_task_set_reminder_accepts_date_alias(fake_setup: dict[str, Any]) -> None:
+async def test_task_set_reminder_accepts_date_alias(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {"ok": True}
 
-    result = server.otask_task_set_reminder(task_slug="abc-1", date="2026-06-02")
+    result = await server.otask_task_set_reminder(task_slug="abc-1", date="2026-06-02")
 
     assert result["ok"] is True
     assert last_request(fake_setup)["data"] == {"date": "02.06.2026"}
 
 
-def test_task_set_reminder_upstream_422_includes_meta(fake_setup: dict[str, Any]) -> None:
+async def test_task_set_reminder_upstream_422_includes_meta(fake_setup: dict[str, Any]) -> None:
     reminder_error = OtaskAPIError(
         status_code=422,
         method="POST",
@@ -85,7 +85,7 @@ def test_task_set_reminder_upstream_422_includes_meta(fake_setup: dict[str, Any]
     )
     fake_setup["error"] = reminder_error
 
-    result = server.otask_task_set_reminder(
+    result = await server.otask_task_set_reminder(
         task_slug="abc-1",
         remind_at="2026-06-01T10:00:00",
     )

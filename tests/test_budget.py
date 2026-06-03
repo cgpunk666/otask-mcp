@@ -19,22 +19,22 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 # ---------------------------------------------------------------------------
-# Thresholds (from Phase 0 audit)
-# core+short:   30  tools / ~25k total chars
-# consolidated+short: 115 tools / ~79k total chars
+# Thresholds — recalibrated post-1.6.0 gaps (measured 2026-06-03, ~269 tools)
+# core+short:          30 tools / ~21k schema chars
+# consolidated+short: ~215 tools / schema budget raised for gap-closure batch
 # ---------------------------------------------------------------------------
 BUDGET = {
     "core+short": {
-        "max_tools": 30,
-        "max_schema_chars": 35_000,   # generous ~40% headroom over ~25k
-        "max_desc_chars": 12_000,    # short descs are compact
+        "max_tools": 33,  # v1.6.0: actual 30 + headroom for core allowlist growth
+        "max_schema_chars": 28_000,
+        "max_desc_chars": 12_000,
         "max_param_chars": 12_000,
     },
     "consolidated+short": {
-        "max_tools": 131,
-        "max_schema_chars": 95_000,   # generous ~20% headroom over ~81k
-        "max_desc_chars": 35_000,
-        "max_param_chars": 35_000,
+        "max_tools": 222,  # post-coverage push: ~218 actual + headroom
+        "max_schema_chars": 100_000,
+        "max_desc_chars": 14_000,
+        "max_param_chars": 10_000,
     },
 }
 

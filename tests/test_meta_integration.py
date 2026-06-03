@@ -54,7 +54,7 @@ print("\n─── otask_help tests ───")
 
 # Test 1a: exact topic match
 try:
-    result = server.otask_help(topic="tasks-overview")
+    result = await server.otask_help(topic="tasks-overview")
     assert result["topic"] == "tasks-overview"
     assert "guide" in result
     assert "summary" in result["guide"]
@@ -65,7 +65,7 @@ except Exception as e:
 
 # Test 1b: all topics
 try:
-    result = server.otask_help(topic="all")
+    result = await server.otask_help(topic="all")
     assert result["topic"] == "all"
     assert len(result["guide"]) >= 12
     # Check next_tool is present in all entries
@@ -83,7 +83,7 @@ except Exception as e:
 
 # Test 1c: verify all 12 topics
 try:
-    result = server.otask_help(topic="all")
+    result = await server.otask_help(topic="all")
     expected = {
         "assign-performer", "create-subtask", "update-task", "create-project",
         "manage-priorities", "payments", "articles", "crm-deal", "boards",
@@ -101,7 +101,7 @@ except Exception as e:
 # Test 1d: individual topics have next_tool
 try:
     for topic in ("payments", "members", "workspace-setup", "tasks-overview", "boards"):
-        result = server.otask_help(topic=topic)
+        result = await server.otask_help(topic=topic)
         nt = result["guide"].get("next_tool")
         if nt is None:
             record(f"help_individual_next_tool_{topic}", False,
@@ -124,7 +124,7 @@ print("\n─── otask_tool_search tests ───")
 
 # Test 2a: basic query
 try:
-    result = server.otask_tool_search(query="task create")
+    result = await server.otask_tool_search(query="task create")
     assert result["count"] > 0
     assert all("relevance_score" in t for t in result["tools"])
     assert all("relevance_kind" in t for t in result["tools"])
@@ -141,7 +141,7 @@ except Exception as e:
 
 # Test 2b: domain + action filters
 try:
-    result = server.otask_tool_search(query="member", domain="members", action="read")
+    result = await server.otask_tool_search(query="member", domain="members", action="read")
     assert result["count"] > 0
     for t in result["tools"]:
         assert t["domain"] == "members", f"Wrong domain: {t['name']} -> {t['domain']}"
@@ -153,7 +153,7 @@ except Exception as e:
 
 # Test 2c: relevance scoring
 try:
-    result = server.otask_tool_search(query="otask_health")
+    result = await server.otask_tool_search(query="otask_health")
     health = [t for t in result["tools"] if t["name"] == "otask_health"]
     if health and health[0]["relevance_score"] == 1.0:
         record("tool_search_relevance", True, "Exact name match scores 1.0")
@@ -165,7 +165,7 @@ except Exception as e:
 
 # Test 2d: related tools
 try:
-    result = server.otask_tool_search(query="otask_task_get")
+    result = await server.otask_tool_search(query="otask_task_get")
     tg = [t for t in result["tools"] if t["name"] == "otask_task_get"]
     if tg and "related_tools" in tg[0] and len(tg[0]["related_tools"]) > 0:
         record("tool_search_related", True,
@@ -177,7 +177,7 @@ except Exception as e:
 
 # Test 2e: example_args
 try:
-    result = server.otask_tool_search(query="otask_task_create")
+    result = await server.otask_tool_search(query="otask_task_create")
     tc = [t for t in result["tools"] if t["name"] == "otask_task_create"]
     if tc and "example_args" in tc[0] and "name" in tc[0]["example_args"]:
         record("tool_search_example_args", True,
@@ -196,7 +196,7 @@ except Exception as e:
 print("\n─── otask_tool_schema tests ───")
 
 try:
-    result = server.otask_tool_schema(tool_name="otask_task_create")
+    result = await server.otask_tool_schema(tool_name="otask_task_create")
     assert result["tool_name"] == "otask_task_create"
     assert "parameters" in result
     assert "description" in result
@@ -212,7 +212,7 @@ except Exception as e:
     record("tool_schema_known", False, "", str(e))
 
 try:
-    result = server.otask_tool_schema(tool_name="nonexistent_tool_xyz")
+    result = await server.otask_tool_schema(tool_name="nonexistent_tool_xyz")
     assert result.get("exposed") is False
     assert result.get("domain") is not None
     assert "remediation" in result
@@ -228,7 +228,7 @@ except Exception as e:
 print("\n─── otask_schema_summary tests ───")
 
 try:
-    result = server.otask_schema_summary(tool_name="otask_task_create")
+    result = await server.otask_schema_summary(tool_name="otask_task_create")
     assert result["tool_name"] == "otask_task_create"
     assert "summary" in result
     assert isinstance(result["summary"], str)
@@ -242,7 +242,7 @@ except Exception as e:
     record("schema_summary_known", False, "", str(e))
 
 try:
-    result = server.otask_schema_summary(tool_name="otask_health")
+    result = await server.otask_schema_summary(tool_name="otask_health")
     assert result["required_params"] == []
     assert "takes no required parameters" in result["summary"]
     record("schema_summary_no_required", True, "No-required-params case")
@@ -250,7 +250,7 @@ except Exception as e:
     record("schema_summary_no_required", False, "", str(e))
 
 try:
-    result = server.otask_schema_summary(tool_name="nonexistent_xyz")
+    result = await server.otask_schema_summary(tool_name="nonexistent_xyz")
     assert result.get("exposed") is False
     assert "remediation" in result
     record("schema_summary_unknown", True, "Returns basic info with exposed=false for unknown tool")
@@ -266,7 +266,7 @@ print("\n─── otask_call tests ───")
 
 # Test 5a: call health
 try:
-    result = server.otask_call(tool_name="otask_health", args={})
+    result = await server.otask_call(tool_name="otask_health", args={})
     assert result.get("_called_via") == "otask_call"
     assert result.get("_called_tool") == "otask_health"
     record("call_health", True, "otask_health called via otask_call")
@@ -275,7 +275,7 @@ except Exception as e:
 
 # Test 5b: call help
 try:
-    result = server.otask_call(tool_name="otask_help", args={"topic": "payments"})
+    result = await server.otask_call(tool_name="otask_help", args={"topic": "payments"})
     assert result.get("_called_via") == "otask_call"
     assert result["topic"] == "payments"
     record("call_help", True, "otask_help('payments') called via otask_call")
@@ -284,7 +284,7 @@ except Exception as e:
 
 # Test 5c: block raw_request
 try:
-    result = server.otask_call(tool_name="otask_raw_request",
+    result = await server.otask_call(tool_name="otask_raw_request",
                                args={"method": "GET", "path": "/api/v1/test"})
     assert result["ok"] is False
     assert "otask_raw_request" in result["error"]
@@ -297,7 +297,7 @@ try:
     blocked = 0
     for tn in ("otask_project_delete", "otask_member_destroy",
                "otask_crm_deal_delete"):  # only destructiveHint-marked tools
-        result = server.otask_call(tool_name=tn, args={})
+        result = await server.otask_call(tool_name=tn, args={})
         if result["ok"] is False and "destructive" in result.get("error", "").lower():
             blocked += 1
     record("call_block_destructive", blocked >= 1,
@@ -314,7 +314,7 @@ print("\n─── otask_call integration (real API) ───")
 
 # Test 6a: workspace_overview via otask_call
 try:
-    result = server.otask_call(
+    result = await server.otask_call(
         tool_name="otask_workspace_overview",
         args={"ws_slug": WS_SLUG}
     )
@@ -330,7 +330,7 @@ except Exception as e:
 # Test 6b: create test project via otask_call
 created_slug = None
 try:
-    result = server.otask_call(
+    result = await server.otask_call(
         tool_name="otask_project_create",
         args={"name": TEST_PROJECT_NAME, "ws_slug": WS_SLUG}
     )
@@ -358,7 +358,7 @@ except Exception as e:
 # Test 6c: delete test project
 if created_slug:
     try:
-        result = server.otask_call(
+        result = await server.otask_call(
             tool_name="otask_project_delete",
             args={"project_slug": created_slug, "ws_slug": WS_SLUG},
         )
@@ -372,7 +372,7 @@ if created_slug:
 if created_slug:
     print(f"\n  WARNING: Failed to delete project '{created_slug}', attempting cleanup...")
     try:
-        result = server.otask_call(
+        result = await server.otask_call(
             tool_name="otask_project_delete",
             args={"project_slug": created_slug, "ws_slug": WS_SLUG},
         )
@@ -391,7 +391,7 @@ print("\n─── Schema summary self-tests ───")
 for tn in ("otask_help", "otask_tool_search", "otask_tool_schema",
            "otask_schema_summary", "otask_call"):
     try:
-        result = server.otask_schema_summary(tool_name=tn)
+        result = await server.otask_schema_summary(tool_name=tn)
         assert result["tool_name"] == tn
         assert "summary" in result
         record(f"self_schema_{tn}", True, f"Summary: {result['summary'][:60]}...")
@@ -407,7 +407,7 @@ print("\n─── meta-profile new behavior tests ───")
 
 # Test N1: Exposed field in search results
 try:
-    result = server.otask_tool_search(query="otask_help")
+    result = await server.otask_tool_search(query="otask_help")
     tools = result["tools"]
     assert len(tools) >= 1
     for t in tools:
@@ -418,7 +418,7 @@ except Exception as e:
 
 # Test N2: Schema for hidden (non-existent) tool gives remediation
 try:
-    result = server.otask_tool_schema(tool_name="otask_fake_hidden_create")
+    result = await server.otask_tool_schema(tool_name="otask_fake_hidden_create")
     # In meta profile, this tool is not exposed/registered
     assert result.get("exposed") is False, f"Expected exposed=False, got {result}"
     assert "remediation" in result
@@ -429,7 +429,7 @@ except Exception as e:
 
 # Test N3: Summary for hidden (non-existent) tool gives remediation
 try:
-    result = server.otask_schema_summary(tool_name="otask_fake_hidden_list")
+    result = await server.otask_schema_summary(tool_name="otask_fake_hidden_list")
     assert result.get("exposed") is False
     assert "remediation" in result
     record("summary_hidden_remediation", True, "Returns remediation for hidden tool")
@@ -438,7 +438,7 @@ except Exception as e:
 
 # Test N4: otask_call gives actionable error for genuinely non-existent tool
 try:
-    result = server.otask_call(tool_name="otask_fake_hidden_queue")
+    result = await server.otask_call(tool_name="otask_fake_hidden_queue")
     assert result.get("ok") is False
     assert "not found" in str(result).lower()
     record("call_unknown_tool", True, "Returns 'not found' for genuinely unknown tool")
@@ -451,7 +451,7 @@ try:
     server._FULL_TOOL_REGISTRY = dict(server.mcp._tool_manager._tools)
     server.apply_tool_profile(server.mcp, profile_name="meta")
     # Now otask_tasks_list is hidden but exists in _FULL_TOOL_REGISTRY
-    result = server.otask_call(tool_name="otask_tasks_list", args={"project_id": None})
+    result = await server.otask_call(tool_name="otask_tasks_list", args={"project_id": None})
     # It should succeed (or fail with a real API error, not "not found"/"not exposed")
     is_proxied = (
         result.get("ok") is not None  # got a real response
@@ -464,7 +464,7 @@ except Exception as e:
 
 # Test N5: otask_help has profile awareness
 try:
-    result = server.otask_help(topic="all")
+    result = await server.otask_help(topic="all")
     assert "profile_warning" in result, "Missing profile_warning in 'all' response"
     guide = result.get("guide", {})
     # Check at least one topic has tools_status
@@ -475,7 +475,7 @@ except Exception as e:
     record("help_profile_aware", False, "", str(e))
 
 try:
-    result = server.otask_help(topic="tasks-overview")
+    result = await server.otask_help(topic="tasks-overview")
     assert "next_tool_callable" in result
     assert "profile_warning" in result
     record("help_next_tool_callable", True, "Single-topic help has next_tool_callable")

@@ -10,10 +10,14 @@ from mcp.types import ToolAnnotations as _TA
 from otask_mcp.tools._crm_helpers import (
     build_crm_company_api_body,
     build_crm_contact_api_body,
+    build_crm_custom_field_maps,
     build_crm_deal_api_body,
     build_deal_list_lookups,
     compact_crm_deal,
+    enrich_crm_company_record,
     extract_crm_deal_identity,
+    fetch_crm_company_custom_field_definitions,
+    prepare_crm_company_write_body,
     resolve_deal_funnel_and_status,
 )
 from otask_mcp.tools._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
@@ -81,6 +85,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             "created_at": company.get("created_at"),
             "updated_at": company.get("updated_at"),
             "url": company.get("url") or company.get("website") or company.get("link"),
+            "website": company.get("website") or company.get("url") or company.get("link"),
         }
 
     def _compact_crm_deal(
@@ -171,7 +176,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
     # ------------------------------------------------------------------
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_crm_funnels_list(ws_slug: str | None = None) -> dict[str, Any]:
+    async def otask_crm_funnels_list(ws_slug: str | None = None) -> dict[str, Any]:
         """List CRM funnels in a workspace."""
 
         method = "GET"
@@ -182,13 +187,13 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_crm_funnel_statuses_list(
+    async def otask_crm_funnel_statuses_list(
         ws_slug: str | None = None,
         funnel_id: int | str | None = None,
         funnel: int | str | None = None,
@@ -205,13 +210,13 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         body = _compact_params({"funnel_id": funnel_id, "funnel": funnel, "include_archive": include_archive})
 
-        result = _post_json(endpoint, body=body)
+        result = await _post_json(endpoint, body=body)
         if result.get("ok") is True:
             result["params"] = body
         return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_crm_deals_list(
+    async def otask_crm_deals_list(
         funnel: int | str,
         ws_slug: str | None = None,
         page: int | None = None,
@@ -235,13 +240,13 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
         body = _compact_params({"page": page, "per_page": per_page, "query": query, "status_id": status_id})
 
-        result = _post_json(endpoint, body=body)
+        result = await _post_json(endpoint, body=body)
         if result.get("ok") is True:
             result["params"] = body
         return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_crm_deals_compact_list(
+    async def otask_crm_deals_compact_list(
         funnel: int | str,
         ws_slug: str | None = None,
         page: int | None = None,
@@ -274,7 +279,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             pag_body = {k: v for k, v in body.items() if k not in ("page", "per_page")}
             effective_page_size = per_page if isinstance(per_page, int) and per_page > 0 else 50
 
-            pag_result, pag_err = _paginate_all(
+            pag_result, pag_err = await _paginate_all(
                 _do_request,
                 client,
                 config,
@@ -309,7 +314,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
 
         # Standard single-page path
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
 
@@ -327,7 +332,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_crm_contacts_list(
+    async def otask_crm_contacts_list(
         ws_slug: str | None = None,
         page: int | None = None,
         limit: int | None = None,
@@ -352,7 +357,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
 
@@ -362,7 +367,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_crm_companies_list(
+    async def otask_crm_companies_list(
         ws_slug: str | None = None,
         page: int | None = None,
         limit: int | None = None,
@@ -387,7 +392,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
 
@@ -397,7 +402,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_crm_company_get(
+    async def otask_crm_company_get(
         company_slug: str | int | None = None,
         company_id: int | str | None = None,
         ws_slug: str | None = None,
@@ -425,13 +430,27 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
 
         endpoint = endpoint_template.format(ws_slug=resolved_ws, company=resolved_company)
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
+
+        id_to_name: dict[Any, str] = {}
+        try:
+            definitions = await fetch_crm_company_custom_field_definitions(client, resolved_ws)
+            _, id_to_name = build_crm_custom_field_maps(definitions)
+        except OtaskAPIError:
+            pass
+
+        if isinstance(data, dict):
+            payload = data.get("data", data)
+            if isinstance(payload, dict):
+                data["data"] = enrich_crm_company_record(payload, id_to_name=id_to_name or None)
+            else:
+                data = enrich_crm_company_record(data, id_to_name=id_to_name or None)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_crm_contact_get(
+    async def otask_crm_contact_get(
         contact_slug: str | int | None = None,
         contact_id: int | str | None = None,
         ws_slug: str | None = None,
@@ -459,7 +478,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
 
         endpoint = endpoint_template.format(ws_slug=resolved_ws, contact=resolved_contact)
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -469,7 +488,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
     # ------------------------------------------------------------------
 
     @mcp_server.tool(annotations=_ann())
-    def otask_crm_contact_create(
+    async def otask_crm_contact_create(
         name: str | None = None,
         email: str | None = None,
         phone: str | None = None,
@@ -506,13 +525,13 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_crm_contact_update(
+    async def otask_crm_contact_update(
         contact_slug: str | int | None = None,
         contact_id: int | str | None = None,
         ws_slug: str | None = None,
@@ -556,13 +575,13 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann())
-    def otask_crm_company_create(
+    async def otask_crm_company_create(
         name: str | None = None,
         email: str | None = None,
         phone: str | None = None,
@@ -570,9 +589,14 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         address: str | None = None,
         inn: str | None = None,
         description: str | None = None,
+        custom_fields: dict[str, Any] | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Create a CRM company. Only ``name`` is required."""
+        """Create a CRM company. Only ``name`` is required.
+
+        ``custom_fields``: map of field display names to values (encoded as ``_{id}`` for the API).
+        ``inn``: routed into an INN/ИНН custom field when defined (not sent as a native API field).
+        """
 
         method = "POST"
         config = ctx.config_factory()
@@ -596,19 +620,28 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             phone=phone,
             website=website,
             address=address,
-            inn=inn,
             description=description,
         )
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            body, write_meta = await prepare_crm_company_write_body(
+                client,
+                resolved_ws,
+                body,
+                custom_fields=custom_fields,
+                inn=inn,
+            )
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        if write_meta:
+            result["_meta"] = {**result.get("_meta", {}), **write_meta}
+        return result
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_crm_company_update(
+    async def otask_crm_company_update(
         company_slug: str | int | None = None,
         company_id: int | str | None = None,
         ws_slug: str | None = None,
@@ -619,10 +652,12 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         address: str | None = None,
         inn: str | None = None,
         description: str | None = None,
+        custom_fields: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Update a CRM company by slug or id.
 
         ``company_id`` (int) can be used as alternative to ``company_slug``.
+        ``custom_fields`` / ``inn``: same semantics as ``otask_crm_company_create``.
         """
 
         method = "PATCH"
@@ -648,10 +683,9 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             phone=phone,
             website=website,
             address=address,
-            inn=inn,
             description=description,
         )
-        if not body:
+        if not body and custom_fields is None and inn is None:
             return _validation_error(
                 method=method,
                 endpoint=endpoint,
@@ -660,13 +694,29 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            body, write_meta = await prepare_crm_company_write_body(
+                client,
+                resolved_ws,
+                body,
+                custom_fields=custom_fields,
+                inn=inn,
+            )
+            if not body:
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint,
+                    error="CRM company update body must not be empty",
+                )
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        if write_meta:
+            result["_meta"] = {**result.get("_meta", {}), **write_meta}
+        return result
 
     @mcp_server.tool(annotations=_ann())
-    def otask_crm_deal_create(
+    async def otask_crm_deal_create(
         name: str | None = None,
         funnel_id: int | str | None = None,
         status_id: int | str | None = None,
@@ -701,7 +751,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
 
         client = ctx.get_client(config)
         try:
-            resolved_funnel_id, resolved_status_id, resolve_error = resolve_deal_funnel_and_status(
+            resolved_funnel_id, resolved_status_id, resolve_error = await resolve_deal_funnel_and_status(
                 client,
                 resolved_ws,
                 funnel_id,
@@ -724,7 +774,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         )
 
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             err = _normalize_error(exc, method=method, endpoint=endpoint)
             # Provide a helpful hint when status_id does not belong to funnel_id.
@@ -749,7 +799,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_crm_deal_get(
+    async def otask_crm_deal_get(
         deal_slug: str | int | None = None,
         deal_id: int | str | None = None,
         ws_slug: str | None = None,
@@ -777,13 +827,13 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
 
         endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=resolved_deal)
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_crm_deal_update(
+    async def otask_crm_deal_update(
         deal_slug: str | int | None = None,
         deal_id: int | str | None = None,
         ws_slug: str | None = None,
@@ -831,13 +881,13 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
-    def otask_crm_deal_delete(
+    async def otask_crm_deal_delete(
         deal_slug: str | int | None = None,
         deal_id: int | str | None = None,
         ws_slug: str | None = None,
@@ -867,7 +917,513 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=resolved_deal)
 
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    # ------------------------------------------------------------------
+    # CRM company custom fields
+    # ------------------------------------------------------------------
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    async def otask_crm_company_custom_fields_list(ws_slug: str | None = None) -> dict[str, Any]:
+        """List CRM company custom field definitions."""
+
+        method = "GET"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/companies/custom-fields"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann())
+    async def otask_crm_company_custom_field_create(
+        name: str | None = None,
+        type: str | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Create a CRM company custom field definition."""
+
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/companies/custom-fields"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        if _is_missing(name):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Missing required field: name",
+                missing_fields=["name"],
+            )
+        body = _compact_params({"name": name, "type": type})
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(idi=True))
+    async def otask_crm_company_custom_field_update(
+        field_id: int | str,
+        ws_slug: str | None = None,
+        name: str | None = None,
+        type: str | None = None,
+    ) -> dict[str, Any]:
+        """Update a CRM company custom field definition."""
+
+        method = "PATCH"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/companies/custom-fields/{field_id}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, field_id=field_id)
+        body = _compact_params({"name": name, "type": type})
+        if not body:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="CRM company custom field update body must not be empty",
+            )
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
+    async def otask_crm_company_custom_field_delete(
+        field_id: int | str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Delete a CRM company custom field definition permanently."""
+
+        method = "DELETE"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/companies/custom-fields/{field_id}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, field_id=field_id)
+        client = ctx.get_client(config)
+        data, err = await _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    # ------------------------------------------------------------------
+    # CRM deletes / duplicates / lifecycle
+    # ------------------------------------------------------------------
+
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
+    async def otask_crm_company_delete(
+        company_ids: list[int | str] | None = None,
+        ids: list[int | str] | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Bulk-delete CRM companies (``lists`` body)."""
+
+        method = "DELETE"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/companies"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        effective_ids = company_ids or ids
+        if not effective_ids:
+            return _validation_error(method=method, endpoint=endpoint, error="company_ids must not be empty")
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json={"lists": effective_ids})
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
+    async def otask_crm_contact_delete(
+        contact_ids: list[int | str] | None = None,
+        ids: list[int | str] | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Bulk-delete CRM contacts (``lists`` body)."""
+
+        method = "DELETE"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/contacts"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        effective_ids = contact_ids or ids
+        if not effective_ids:
+            return _validation_error(method=method, endpoint=endpoint, error="contact_ids must not be empty")
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json={"lists": effective_ids})
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann())
+    async def otask_crm_company_duplicate(
+        company_ids: list[int | str] | None = None,
+        ids: list[int | str] | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Duplicate one or more CRM companies."""
+
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/companies/duplicate"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        effective_ids = company_ids or ids
+        if not effective_ids:
+            return _validation_error(method=method, endpoint=endpoint, error="company_ids must not be empty")
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json={"lists": effective_ids})
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann())
+    async def otask_crm_contact_duplicate(
+        contact_ids: list[int | str] | None = None,
+        ids: list[int | str] | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Duplicate one or more CRM contacts."""
+
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/contacts/duplicate"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        effective_ids = contact_ids or ids
+        if not effective_ids:
+            return _validation_error(method=method, endpoint=endpoint, error="contact_ids must not be empty")
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json={"lists": effective_ids})
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann())
+    async def otask_crm_deal_duplicate(
+        deal_slug: str | int | None = None,
+        deal_id: int | str | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Duplicate a CRM deal."""
+
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals/{deal}/duplicate"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        resolved_deal, id_err = _resolve_deal_identifier(
+            deal_slug,
+            deal_id,
+            method=method,
+            endpoint=endpoint_template,
+        )
+        if id_err is not None:
+            return id_err
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, deal=resolved_deal)
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann())
+    async def otask_crm_funnel_duplicate(
+        funnel: int | str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Duplicate a CRM funnel."""
+
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/duplicate"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    async def otask_crm_funnel_get(
+        funnel: int | str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Fetch a single CRM funnel by id."""
+
+        method = "GET"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
+        client = ctx.get_client(config)
+        data, err = await _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(idi=True))
+    async def otask_crm_deal_complete(
+        deal_slug: str | int | None = None,
+        deal_id: int | str | None = None,
+        ws_slug: str | None = None,
+        completed: bool | int | None = None,
+    ) -> dict[str, Any]:
+        """Mark a CRM deal complete or reopen it (``PATCH .../complete``)."""
+
+        method = "PATCH"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals/{deal}/complete"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        resolved_deal, id_err = _resolve_deal_identifier(
+            deal_slug,
+            deal_id,
+            method=method,
+            endpoint=endpoint_template,
+        )
+        if id_err is not None:
+            return id_err
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, deal=resolved_deal)
+        body = _compact_params({"completed": completed})
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json=body or None)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
+    async def otask_crm_deals_bulk_delete(
+        deal_ids: list[int | str] | None = None,
+        ids: list[int | str] | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Bulk-delete CRM deals via ``DELETE /crm/deals``."""
+
+        method = "DELETE"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        effective_ids = deal_ids or ids
+        if not effective_ids:
+            return _validation_error(method=method, endpoint=endpoint, error="deal_ids must not be empty")
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json={"lists": effective_ids})
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
+    async def otask_crm_tasks_bulk_delete(
+        task_ids: list[int | str] | None = None,
+        ids: list[int | str] | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Bulk-delete CRM board tasks via ``DELETE /crm/tasks``."""
+
+        method = "DELETE"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/tasks"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        effective_ids = task_ids or ids
+        if not effective_ids:
+            return _validation_error(method=method, endpoint=endpoint, error="task_ids must not be empty")
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json={"lists": effective_ids})
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    # ------------------------------------------------------------------
+    # CRM tasks board
+    # ------------------------------------------------------------------
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    async def otask_crm_tasks_list(
+        ws_slug: str | None = None,
+        page: int | None = None,
+        limit: int | None = None,
+        per_page: int | None = None,
+        query: str | None = None,
+    ) -> dict[str, Any]:
+        f"""List CRM board tasks (list view). {LIST_PAGINATION_DOC}"""
+
+        page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/tasks/list"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        body = _compact_params({"page": page, "per_page": per_page, "query": query})
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        result["params"] = body
+        return result
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    async def otask_crm_tasks_columns(
+        ws_slug: str | None = None,
+        page: int | None = None,
+        limit: int | None = None,
+        per_page: int | None = None,
+    ) -> dict[str, Any]:
+        f"""List CRM board tasks grouped by columns. {LIST_PAGINATION_DOC}"""
+
+        page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/tasks"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        body = _compact_params({"page": page, "per_page": per_page})
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        result["params"] = body
+        return result
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    async def otask_crm_task_get(
+        task: str | int,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Fetch a single CRM board task."""
+
+        method = "GET"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/tasks/{task}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task=task)
+        client = ctx.get_client(config)
+        data, err = await _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(idi=True))
+    async def otask_crm_task_update(
+        task: str | int,
+        ws_slug: str | None = None,
+        name: str | None = None,
+        description: str | None = None,
+        status_id: int | str | None = None,
+    ) -> dict[str, Any]:
+        """Update a CRM board task."""
+
+        method = "PATCH"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/tasks/{task}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task=task)
+        body = _compact_params({"name": name, "description": description, "status_id": status_id})
+        if not body:
+            return _validation_error(method=method, endpoint=endpoint, error="CRM task update body must not be empty")
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann())
+    async def otask_crm_task_duplicate(
+        task: str | int,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Duplicate a CRM board task."""
+
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/tasks/{task}/duplicate"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task=task)
+        client = ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
+    async def otask_crm_task_delete(
+        task: str | int,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Delete a CRM board task permanently."""
+
+        method = "DELETE"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/tasks/{task}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task=task)
+        client = ctx.get_client(config)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -877,7 +1433,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
     # ------------------------------------------------------------------
 
     @mcp_server.tool(annotations=_ann())
-    def otask_crm_funnel_create(
+    async def otask_crm_funnel_create(
         name: str | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -902,13 +1458,13 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         body = {"name": name}
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_crm_funnel_update(
+    async def otask_crm_funnel_update(
         funnel: int | str,
         ws_slug: str | None = None,
         name: str | None = None,
@@ -933,13 +1489,13 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
-    def otask_crm_funnel_delete(
+    async def otask_crm_funnel_delete(
         funnel: int | str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -954,7 +1510,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
 
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -964,7 +1520,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
     # ------------------------------------------------------------------
 
     @mcp_server.tool(annotations=_ann())
-    def otask_crm_funnel_status_create(
+    async def otask_crm_funnel_status_create(
         funnel: int | str,
         name: str | None = None,
         ws_slug: str | None = None,
@@ -991,13 +1547,13 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         body = _compact_params({"name": name, "color": color})
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_crm_funnel_status_update(
+    async def otask_crm_funnel_status_update(
         funnel: int | str,
         status: int | str,
         ws_slug: str | None = None,
@@ -1026,13 +1582,13 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
-    def otask_crm_funnel_status_delete(
+    async def otask_crm_funnel_status_delete(
         funnel: int | str,
         status: int | str,
         ws_slug: str | None = None,
@@ -1050,7 +1606,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         )
 
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)

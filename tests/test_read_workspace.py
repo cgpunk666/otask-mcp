@@ -17,9 +17,9 @@ _WORKSPACE_FIXTURES = {
 }
 
 
-def test_workspace_resolve_exact(fake_setup: dict[str, Any]) -> None:
+async def test_workspace_resolve_exact(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = _WORKSPACE_FIXTURES
-    result = server.otask_workspace_resolve(query="My Workspace")
+    result = await server.otask_workspace_resolve(query="My Workspace")
 
     assert result["ok"] is True
     assert result["resolved"]["slug"] == "097dae87-aaaa-bbbb-cccc-111111111111"
@@ -28,36 +28,36 @@ def test_workspace_resolve_exact(fake_setup: dict[str, Any]) -> None:
     assert result["ambiguous"] is False
 
 
-def test_workspace_resolve_prefix(fake_setup: dict[str, Any]) -> None:
+async def test_workspace_resolve_prefix(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = _WORKSPACE_FIXTURES
-    result = server.otask_workspace_resolve(query="my work")
+    result = await server.otask_workspace_resolve(query="my work")
 
     assert result["ok"] is True
     assert result["resolved"]["slug"] == "097dae87-aaaa-bbbb-cccc-111111111111"
     assert result["resolved"]["matched_by"] == "prefix"
 
 
-def test_workspace_resolve_contains(fake_setup: dict[str, Any]) -> None:
+async def test_workspace_resolve_contains(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = _WORKSPACE_FIXTURES
-    result = server.otask_workspace_resolve(query="other")
+    result = await server.otask_workspace_resolve(query="other")
 
     assert result["ok"] is True
     assert result["resolved"]["slug"] == "097dae87-aaaa-bbbb-cccc-222222222222"
     assert result["resolved"]["matched_by"] == "contains"
 
 
-def test_workspace_resolve_no_match(fake_setup: dict[str, Any]) -> None:
+async def test_workspace_resolve_no_match(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = _WORKSPACE_FIXTURES
-    result = server.otask_workspace_resolve(query="nonexistent")
+    result = await server.otask_workspace_resolve(query="nonexistent")
 
     assert result["ok"] is False
     assert "No workspace matching" in result["error"]
     assert len(result["available"]) == 3
 
 
-def test_workspace_resolve_ambiguous(fake_setup: dict[str, Any]) -> None:
+async def test_workspace_resolve_ambiguous(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = _WORKSPACE_FIXTURES
-    result = server.otask_workspace_resolve(query="my")
+    result = await server.otask_workspace_resolve(query="my")
 
     assert result["ok"] is True
     assert result["ambiguous"] is True
@@ -88,7 +88,7 @@ def _setup_payments_response(
         responses.append(categories)
 
     class _MultiResponseClient(FakeClient):
-        def request(self, method: str, path: str, **kwargs: Any) -> Any:
+        async def request(self, method: str, path: str, **kwargs: Any) -> Any:
             idx = call_index["n"]
             call_index["n"] += 1
             if idx < len(responses):
@@ -108,7 +108,7 @@ def _setup_payments_response(
     srv._client_factory = _factory
 
 
-def test_payments_summary_basic(fake_setup: dict[str, Any]) -> None:
+async def test_payments_summary_basic(fake_setup: dict[str, Any]) -> None:
     _setup_payments_response(
         fake_setup,
         payments=[
@@ -119,7 +119,7 @@ def test_payments_summary_basic(fake_setup: dict[str, Any]) -> None:
         categories=[],
     )
 
-    result = server.otask_payments_summary()
+    result = await server.otask_payments_summary()
 
     assert result["ok"] is True
     assert result["total_income"] == 1000.0
@@ -131,7 +131,7 @@ def test_payments_summary_basic(fake_setup: dict[str, Any]) -> None:
     assert result["_meta"]["categories_fetched"] == 0
 
 
-def test_payments_summary_with_categories(fake_setup: dict[str, Any]) -> None:
+async def test_payments_summary_with_categories(fake_setup: dict[str, Any]) -> None:
     _setup_payments_response(
         fake_setup,
         payments=[
@@ -147,7 +147,7 @@ def test_payments_summary_with_categories(fake_setup: dict[str, Any]) -> None:
         ],
     )
 
-    result = server.otask_payments_summary(
+    result = await server.otask_payments_summary(
         date_from="2026-01-01",
         date_to="2026-01-31",
     )
@@ -172,7 +172,7 @@ def test_payments_summary_with_categories(fake_setup: dict[str, Any]) -> None:
     assert result["_meta"]["categories_fetched"] == 3
 
 
-def test_payments_list_with_category_name(fake_setup: dict[str, Any]) -> None:
+async def test_payments_list_with_category_name(fake_setup: dict[str, Any]) -> None:
     _setup_payments_response(
         fake_setup,
         payments={
@@ -187,7 +187,7 @@ def test_payments_list_with_category_name(fake_setup: dict[str, Any]) -> None:
         ],
     )
 
-    result = server.otask_payments_list(include_category_name=True)
+    result = await server.otask_payments_list(include_category_name=True)
 
     assert result["ok"] is True
     assert result["_meta"]["category_names_resolved"] is True
@@ -197,7 +197,7 @@ def test_payments_list_with_category_name(fake_setup: dict[str, Any]) -> None:
     assert items[1]["category_name"] == "Consulting"
 
 
-def test_payments_list_max_items(fake_setup: dict[str, Any]) -> None:
+async def test_payments_list_max_items(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {
         "data": [
             {"id": 1, "amount": 100},
@@ -208,7 +208,7 @@ def test_payments_list_max_items(fake_setup: dict[str, Any]) -> None:
         ]
     }
 
-    result = server.otask_payments_list(max_items=3)
+    result = await server.otask_payments_list(max_items=3)
 
     assert result["ok"] is True
     items = result["data"]["data"]

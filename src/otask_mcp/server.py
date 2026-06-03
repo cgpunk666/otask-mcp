@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+from contextlib import asynccontextmanager
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
@@ -19,6 +20,7 @@ from .server_core import (
 from .tool_inventory import classify_domain, expand_domains
 from .tool_inventory import domain_tag as _domain_tag
 from .tools._pagination import paginate_all as _paginate_all  # noqa: F401 — accessed via globals()
+from .tools._task_completion import SERVER_INSTRUCTIONS_TASK_COMPLETION
 from .tools.accounts import register_accounts_tools
 from .tools.articles import register_articles_tools
 from .tools.clients import register_clients_tools
@@ -33,13 +35,25 @@ from .tools.discovery import register_discovery_tools
 from .tools.finance import register_finance_tools
 from .tools.members import register_members_tools
 from .tools.misc import register_misc_tools
+from .tools.post160_gaps import register_post160_ctx_tools
 from .tools.projects import register_projects_tools
 from .tools.scenarios import register_scenarios_tools
 from .tools.storage import register_storage_tools
 from .tools.tasks import register_task_tools
 from .tools.workspace_tools import register_workspace_tools
 
-mcp = FastMCP("otask")
+
+@asynccontextmanager
+async def _otask_lifespan(_app: FastMCP):
+    """Close the shared HTTP client when the MCP server shuts down."""
+
+    try:
+        yield
+    finally:
+        await _reset_shared_client_async()
+
+
+mcp = FastMCP("otask", instructions=SERVER_INSTRUCTIONS_TASK_COMPLETION, lifespan=_otask_lifespan)
 _TOOL_CTX: ToolContext = build_tool_context(runtime_module=sys.modules[__name__])
 
 _TOOL_PROFILE_PREFIXES: dict[str, tuple[str, ...]] = {
@@ -150,7 +164,9 @@ _CONSOLIDATED_REPLACED: frozenset[str] = frozenset({
     "otask_member_remove", "otask_member_destroy", "otask_member_update", "otask_members_export", "otask_member_resolve",
     # crm
     "otask_crm_companies_list", "otask_crm_company_get", "otask_crm_company_create", "otask_crm_company_update",
+    "otask_crm_company_delete",
     "otask_crm_contacts_list", "otask_crm_contact_get", "otask_crm_contact_create", "otask_crm_contact_update",
+    "otask_crm_contact_delete",
     "otask_crm_deals_list", "otask_crm_deals_compact_list", "otask_crm_deal_get", "otask_crm_deal_create", "otask_crm_deal_update", "otask_crm_deal_delete",
     "otask_crm_funnels_list", "otask_crm_funnel_create", "otask_crm_funnel_update", "otask_crm_funnel_delete",
     "otask_crm_funnel_statuses_list", "otask_crm_funnel_status_create", "otask_crm_funnel_status_update", "otask_crm_funnel_status_delete",
@@ -299,18 +315,37 @@ def _client_cache_key(config: OtaskConfig) -> tuple[Any, ...]:
         config.enable_raw_request,
     )
 
-def _reset_shared_client() -> None:
-    """Close and clear the shared oTask client.
-
-    This is intentionally public-within-module so tests can reset shared state
-    without exposing credentials or tokens.
-    """
+async def _reset_shared_client_async() -> None:
+    """Close and clear the shared oTask client (async)."""
 
     global _shared_client, _shared_client_key
     if _shared_client is not None:
-        _shared_client.close()
+        await _shared_client.close()
     _shared_client = None
     _shared_client_key = None
+
+
+def _reset_shared_client() -> None:
+    """Sync test helper — schedules async client teardown when a loop is running."""
+
+    global _shared_client, _shared_client_key
+    if _shared_client is None:
+        _shared_client_key = None
+        return
+    client = _shared_client
+    _shared_client = None
+    _shared_client_key = None
+    import asyncio
+    import inspect
+
+    close_result = client.close()
+    if inspect.isawaitable(close_result):
+        try:
+            loop = asyncio.get_running_loop()
+            _close_task = loop.create_task(close_result)
+            _close_task.add_done_callback(lambda _task: None)
+        except RuntimeError:
+            asyncio.run(close_result)
 
 def _get_client(config: OtaskConfig | None = None) -> OtaskClient:
     """Return a process-shared oTask client for default runtime usage.
@@ -333,12 +368,12 @@ def _get_client(config: OtaskConfig | None = None) -> OtaskClient:
     return _shared_client
 
 
-def _get_json(method: str, endpoint: str, *, params: dict[str, Any] | None = None) -> dict[str, Any]:
+async def _get_json(method: str, endpoint: str, *, params: dict[str, Any] | None = None) -> dict[str, Any]:
     """Perform a GET request and return a normalized MCP tool result."""
 
     config = _config_factory()
     client = _get_client(config)
-    data, err = _do_request(
+    data, err = await _do_request(
         client,
         config,
         method,
@@ -413,6 +448,9 @@ globals().update(_STORAGE_TOOL_EXPORTS)
 
 _WORKSPACE_TOOL_EXPORTS = register_workspace_tools(mcp, ctx=_TOOL_CTX)
 globals().update(_WORKSPACE_TOOL_EXPORTS)
+
+_POST160_CTX_EXPORTS = register_post160_ctx_tools(mcp, ctx=_TOOL_CTX)
+globals().update(_POST160_CTX_EXPORTS)
 
 register_consolidated_crm_tools(mcp, ctx=_TOOL_CTX)
 register_consolidated_simple_tools(mcp, ctx=_TOOL_CTX)

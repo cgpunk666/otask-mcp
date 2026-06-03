@@ -38,7 +38,7 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
     """Register tools; ``shared`` holds ctx and registration-time caches."""
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_tags_list(
+    async def otask_tags_list(
         ws_slug: str | None = None,
         model_type: str | None = None,
     ) -> dict[str, Any]:
@@ -58,7 +58,7 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
         client = shared.ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
 
@@ -86,7 +86,7 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_task_tags_list(
+    async def otask_task_tags_list(
         task_slug: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -108,7 +108,7 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
 
         client = shared.ctx.get_client(config)
-        task_obj, _, task_err = load_task_for_tags(client, resolved_ws, task_slug)
+        task_obj, _, task_err = await load_task_for_tags(client, resolved_ws, task_slug)
         if task_err is not None:
             return task_err
 
@@ -124,7 +124,7 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         return result
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_task_tag_add(
+    async def otask_task_tag_add(
         task_slug: str,
         ws_slug: str | None = None,
         tag_ids: list[int] | list[str] | None = None,
@@ -151,7 +151,7 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
 
         client = shared.ctx.get_client(config)
-        requested_ids, resolve_err = resolve_requested_tag_ids(
+        requested_ids, resolve_err = await resolve_requested_tag_ids(
             client,
             resolved_ws,
             tag_ids=tag_ids,
@@ -162,7 +162,7 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         if resolve_err is not None:
             return resolve_err
 
-        task_obj, _, task_err = load_task_for_tags(client, resolved_ws, task_slug)
+        task_obj, _, task_err = await load_task_for_tags(client, resolved_ws, task_slug)
         if task_err is not None:
             return task_err
 
@@ -171,10 +171,10 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         for tag_id in requested_ids:
             if tag_id not in merged_ids:
                 merged_ids.append(tag_id)
-        return update_task_tags(shared.ctx, client, resolved_ws, task_slug, merged_ids)
+        return await update_task_tags(shared.ctx, client, resolved_ws, task_slug, merged_ids)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_task_tag_remove(
+    async def otask_task_tag_remove(
         task_slug: str,
         ws_slug: str | None = None,
         tag_ids: list[int] | list[str] | None = None,
@@ -201,7 +201,7 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
 
         client = shared.ctx.get_client(config)
-        requested_ids, resolve_err = resolve_requested_tag_ids(
+        requested_ids, resolve_err = await resolve_requested_tag_ids(
             client,
             resolved_ws,
             tag_ids=tag_ids,
@@ -212,17 +212,17 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         if resolve_err is not None:
             return resolve_err
 
-        task_obj, _, task_err = load_task_for_tags(client, resolved_ws, task_slug)
+        task_obj, _, task_err = await load_task_for_tags(client, resolved_ws, task_slug)
         if task_err is not None:
             return task_err
 
         remaining_ids = [
             tag_id for tag_id in extract_tag_ids_from_task(task_obj) if tag_id not in requested_ids
         ]
-        return update_task_tags(shared.ctx, client, resolved_ws, task_slug, remaining_ids)
+        return await update_task_tags(shared.ctx, client, resolved_ws, task_slug, remaining_ids)
 
     @mcp_server.tool(annotations=_ann())
-    def otask_tag_create(
+    async def otask_tag_create(
         name: str | None = None,
         ws_slug: str | None = None,
         color: str | None = None,
@@ -278,13 +278,13 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         )
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_tag_update(
+    async def otask_tag_update(
         tag_id: int | str,
         ws_slug: str | None = None,
         name: str | None = None,
@@ -310,13 +310,13 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
 
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
-    def otask_tag_delete(
+    async def otask_tag_delete(
         tag_id: int | str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -331,13 +331,13 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, tag_id=tag_id)
 
         client = shared.ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_kanban_list(
+    async def otask_kanban_list(
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
         """List kanban columns/stages for an oTask workspace."""
@@ -351,13 +351,13 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
         client = shared.ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_kanban_tags(ws_slug: str | None = None) -> dict[str, Any]:
+    async def otask_kanban_tags(ws_slug: str | None = None) -> dict[str, Any]:
         """List tags available on kanban boards in a workspace."""
 
         method = "GET"
@@ -369,13 +369,13 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
         client = shared.ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_kanban_tasks(
+    async def otask_kanban_tasks(
         ws_slug: str | None = None,
         project_slug: str | None = None,
         board_slug: str | None = None,
@@ -393,13 +393,13 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         body = _compact_params({"project_slug": project_slug, "board_slug": board_slug})
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body or None)
+            data = await client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_tag_change_position(
+    async def otask_tag_change_position(
         tag_id: int | str,
         position: float | int | str,
         ws_slug: str | None = None,
@@ -417,13 +417,13 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         body = {"position": position}
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_tasks_export(
+    async def otask_tasks_export(
         ws_slug: str | None = None,
         project_slug: str | None = None,
         format: str | None = None,
@@ -441,13 +441,13 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         body = _compact_params({"project_slug": project_slug, "format": format})
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body or None)
+            data = await client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_tasks_import_example(ws_slug: str | None = None) -> dict[str, Any]:
+    async def otask_tasks_import_example(ws_slug: str | None = None) -> dict[str, Any]:
         """Download an example CSV for task import."""
 
         method = "POST"
@@ -460,7 +460,7 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
 
         client = shared.ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)

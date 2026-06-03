@@ -508,7 +508,7 @@ def _first_present(mapping: dict[str, Any], keys: tuple[str, ...]) -> Any:
             return mapping[key]
     return None
 
-def _do_request(
+async def _do_request(
     client: OtaskClient,
     config: OtaskConfig,
     method: str,
@@ -539,7 +539,7 @@ def _do_request(
 
     started_at = time.perf_counter()
     try:
-        data = client.request(method, endpoint, **request_kwargs)
+        data = await client.request(method, endpoint, **request_kwargs)
     except OtaskAPIError as exc:
         duration_ms = int((time.perf_counter() - started_at) * 1000)
         normalized = _normalize_error(exc, method=method, endpoint=endpoint)
@@ -600,7 +600,7 @@ def _do_request(
     )
     return data, None
 
-def _post_json(endpoint: str, *, body: dict[str, Any] | None = None) -> dict[str, Any]:
+async def _post_json(endpoint: str, *, body: dict[str, Any] | None = None) -> dict[str, Any]:
     """Perform a POST request with a JSON body and return a normalized tool result."""
 
     from otask_mcp import server as _runtime
@@ -608,7 +608,7 @@ def _post_json(endpoint: str, *, body: dict[str, Any] | None = None) -> dict[str
     method = "POST"
     config = _runtime._config_factory()
     client = _runtime._get_client(config)
-    data, err = _do_request(
+    data, err = await _do_request(
         client,
         config,
         method,

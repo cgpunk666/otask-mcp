@@ -79,7 +79,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         }
 
 
-    def _boards_from_project_sources(
+    async def _boards_from_project_sources(
         client: Any,
         config: Any,
         ws_slug: str,
@@ -93,14 +93,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             return boards, False
 
         summary_endpoint = f"/api/v1/ws/{ws_slug}/projects/{project_slug}/summary"
-        summary_data, summary_err = _do_request(client, config, "GET", summary_endpoint)
+        summary_data, summary_err = await _do_request(client, config, "GET", summary_endpoint)
         if summary_err is None:
             boards = extract_boards_from_payload(summary_data)
             if boards:
                 return boards, True
 
         tasks_endpoint = f"/api/v1/ws/{ws_slug}/projects/{project_slug}/tasks"
-        tasks_data, tasks_err = _do_request(client, config, "GET", tasks_endpoint)
+        tasks_data, tasks_err = await _do_request(client, config, "GET", tasks_endpoint)
         if tasks_err is None:
             boards = extract_boards_from_payload(tasks_data)
             if boards:
@@ -140,7 +140,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
     # ------------------------------------------------------------------
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_projects_list(
+    async def otask_projects_list(
         ws_slug: str | None = None,
         status_id: int | str | None = None,
         sort_field: str | None = None,
@@ -216,7 +216,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             effective_page_size = per_page if isinstance(per_page, int) and per_page > 0 else 50
             effective_max_pages = max_pages if isinstance(max_pages, int) and max_pages > 0 else 20
 
-            pag_result, pag_err = _paginate_all(
+            pag_result, pag_err = await _paginate_all(
                 _do_request,
                 client,
                 config,
@@ -246,7 +246,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             return _apply_compact_output(result, format=format, fields=fields, max_items=max_items)
 
         # --- single-page path ---
-        data, err = _do_request(
+        data, err = await _do_request(
             client,
             config,
             method,
@@ -261,7 +261,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_project_get(project_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
+    async def otask_project_get(project_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
         """Fetch an oTask project summary by slug."""
 
         method = "GET"
@@ -272,14 +272,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_project_boards_list(project_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
+    async def otask_project_boards_list(project_slug: str, ws_slug: str | None = None) -> dict[str, Any]:
         """List boards for a project using the catalog-backed read-only endpoint."""
 
         method = "GET"
@@ -290,9 +290,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         primary_data = None if err is not None else data
-        boards, used_fallback = _boards_from_project_sources(
+        boards, used_fallback = await _boards_from_project_sources(
             client,
             config,
             resolved_ws,
@@ -309,7 +309,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_project_boards_compact_list(project_slug: str, ws_slug: str | None = None, include_raw: bool = False) -> dict[str, Any]:
+    async def otask_project_boards_compact_list(project_slug: str, ws_slug: str | None = None, include_raw: bool = False) -> dict[str, Any]:
         """List project boards and compact any embedded columns/statuses.
 
         Use this before ``otask_task_create`` to discover ``board_id`` and, when
@@ -325,9 +325,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         primary_data = None if err is not None else data
-        boards, used_fallback = _boards_from_project_sources(
+        boards, used_fallback = await _boards_from_project_sources(
             client,
             config,
             resolved_ws,
@@ -367,7 +367,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_project_board_columns_list(
+    async def otask_project_board_columns_list(
         project_slug: str,
         board_slug: str | None = None,
         ws_slug: str | None = None,
@@ -391,9 +391,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         primary_data = None if err is not None else data
-        boards, used_fallback = _boards_from_project_sources(
+        boards, used_fallback = await _boards_from_project_sources(
             client,
             config,
             resolved_ws,
@@ -429,7 +429,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_project_board_tasks_list(
+    async def otask_project_board_tasks_list(
         project_slug: str,
         board_slug: str,
         ws_slug: str | None = None,
@@ -452,7 +452,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug, board_slug=board_slug)
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
 
@@ -487,7 +487,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_board_snapshot(
+    async def otask_board_snapshot(
         project: str | None = None,
         board: str | None = None,
         project_slug: str | None = None,
@@ -533,7 +533,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             )
 
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
 
@@ -606,7 +606,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_report_members(
+    async def otask_report_members(
         date_from: str | None = None,
         date_to: str | None = None,
         member_ids: list[int | str] | None = None,
@@ -632,14 +632,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_report_projects(
+    async def otask_report_projects(
         date_from: str | None = None,
         date_to: str | None = None,
         project_ids: list[int | str] | None = None,
@@ -665,14 +665,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_report_tasks(
+    async def otask_report_tasks(
         date_from: str | None = None,
         date_to: str | None = None,
         project_ids: list[int | str] | None = None,
@@ -700,14 +700,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_report_subtasks(
+    async def otask_report_subtasks(
         task_slug: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -723,7 +723,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json={})
+            data = await client.request(method, endpoint, json={})
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -759,7 +759,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
 
     @mcp_server.tool(annotations=_ann())
-    def otask_project_create(
+    async def otask_project_create(
         name: str | None = None,
         description: str | None = None,
         status_id: int | str | None = None,
@@ -821,13 +821,13 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             if exc.status_code == 500:
                 retry_body = _compact_params({"name": name, "description": description})
                 if retry_body != body:
                     try:
-                        data = client.request(method, endpoint, json=retry_body)
+                        data = await client.request(method, endpoint, json=retry_body)
                         result = _normalize_success(method=method, endpoint=endpoint, data=data)
                         result["fallback"] = True
                         result["fallback_reason"] = "project_create_optional_fields_retry"
@@ -847,7 +847,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_project_update(
+    async def otask_project_update(
         project_slug: str,
         ws_slug: str | None = None,
         name: str | None = None,
@@ -878,14 +878,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_project_close(
+    async def otask_project_close(
         project_slug: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -901,14 +901,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json={})
+            data = await client.request(method, endpoint, json={})
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
-    def otask_project_delete(
+    async def otask_project_delete(
         project_slug: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -924,14 +924,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json={})
+            data = await client.request(method, endpoint, json={})
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_project_statistics(
+    async def otask_project_statistics(
         project_slug: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -946,14 +946,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
 
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_project_tasks(
+    async def otask_project_tasks(
         project_slug: str,
         ws_slug: str | None = None,
         page: int | None = None,
@@ -976,7 +976,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             }
         )
         client = ctx.get_client(config)
-        data, err = _do_request(
+        data, err = await _do_request(
             client,
             config,
             method,
@@ -990,7 +990,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_project_summary(
+    async def otask_project_summary(
         project_slug: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -1005,14 +1005,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
 
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_project_update_tags(
+    async def otask_project_update_tags(
         project_slug: str,
         ws_slug: str | None = None,
         tag_ids: list[int] | list[str] | None = None,
@@ -1035,14 +1035,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann())
-    def otask_board_create(
+    async def otask_board_create(
         project_slug: str,
         name: str | None = None,
         ws_slug: str | None = None,
@@ -1073,14 +1073,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_board_update(
+    async def otask_board_update(
         project_slug: str,
         board_slug: str,
         ws_slug: str | None = None,
@@ -1112,14 +1112,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
-    def otask_board_delete(
+    async def otask_board_delete(
         project_slug: str,
         board_slug: str,
         ws_slug: str | None = None,
@@ -1137,14 +1137,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         )
 
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_board_tasks(
+    async def otask_board_tasks(
         project_slug: str,
         board_slug: str,
         ws_slug: str | None = None,
@@ -1162,7 +1162,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         )
 
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -1247,7 +1247,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_projects_export(
+    async def otask_projects_export(
         ws_slug: str | None = None,
         format: str | None = None,
     ) -> dict[str, Any]:
@@ -1264,14 +1264,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         body = _compact_params({"format": format})
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body or None)
+            data = await client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_projects_import_example(ws_slug: str | None = None) -> dict[str, Any]:
+    async def otask_projects_import_example(ws_slug: str | None = None) -> dict[str, Any]:
         """Download an example CSV for project import."""
 
         method = "POST"
@@ -1284,7 +1284,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -1338,7 +1338,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_project_notes(
+    async def otask_project_notes(
         project_slug: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -1353,7 +1353,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
 
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
 
@@ -1366,7 +1366,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
 
     @mcp_server.tool(annotations=_ann())
-    def otask_project_note_create(
+    async def otask_project_note_create(
         project_slug: str,
         ws_slug: str | None = None,
         name: str | None = None,
@@ -1393,14 +1393,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         body = _compact_params({"name": name, "text": text})
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body or None)
+            data = await client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_project_note_update(
+    async def otask_project_note_update(
         project_slug: str,
         note_slug: str,
         ws_slug: str | None = None,
@@ -1423,14 +1423,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body)
+            data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
-    def otask_project_note_delete(
+    async def otask_project_note_delete(
         project_slug: str,
         note_slug: str,
         ws_slug: str | None = None,
@@ -1447,14 +1447,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint)
+            data = await client.request(method, endpoint)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_project_media(
+    async def otask_project_media(
         project_slug: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -1469,14 +1469,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
 
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_project_media_create_folder(
+    async def otask_project_media_create_folder(
         project_slug: str,
         ws_slug: str | None = None,
         name: str | None = None,
@@ -1495,14 +1495,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         body = _compact_params({"name": name, "parent_id": parent_id})
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body or None)
+            data = await client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
-    def otask_project_media_destroy(
+    async def otask_project_media_destroy(
         project_slug: str,
         ws_slug: str | None = None,
         media_ids: list[int | str] | None = None,
@@ -1520,14 +1520,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         body = _compact_params({"ids": media_ids} if media_ids else {})
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body or None)
+            data = await client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_project_applications(
+    async def otask_project_applications(
         project_slug: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -1542,14 +1542,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
 
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    def otask_project_payments(
+    async def otask_project_payments(
         project_slug: str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -1564,14 +1564,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
 
         client = ctx.get_client(config)
-        data, err = _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann())
-    def otask_project_payment_create(
+    async def otask_project_payment_create(
         project_slug: str,
         ws_slug: str | None = None,
         amount: float | int | None = None,
@@ -1612,14 +1612,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         )
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body or None)
+            data = await client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_project_update_description(
+    async def otask_project_update_description(
         project_slug: str,
         ws_slug: str | None = None,
         description: str | None = None,
@@ -1637,14 +1637,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         body = _compact_params({"description": description})
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body or None)
+            data = await client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(idi=True))
-    def otask_project_update_pinned(
+    async def otask_project_update_pinned(
         project_slug: str,
         ws_slug: str | None = None,
         pinned: bool | int | None = None,
@@ -1671,7 +1671,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         body = _compact_params({"value": pinned_value})
         client = ctx.get_client(config)
         try:
-            data = client.request(method, endpoint, json=body or None)
+            data = await client.request(method, endpoint, json=body or None)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)

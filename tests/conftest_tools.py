@@ -43,19 +43,24 @@ class FakeClient:
         self.login_called = False
         self.closed = False
 
-    def __enter__(self) -> FakeClient:
+    async def __aenter__(self) -> FakeClient:
         return self
 
-    def __exit__(self, *exc_info: object) -> None:
+    async def __aexit__(self, *exc_info: object) -> None:
         self.closed = True
 
-    def login(self) -> dict[str, Any]:
+    async def close(self) -> None:
+        self.closed = True
+
+    async def login(self) -> dict[str, Any]:
         self.login_called = True
         if self.error:
             raise self.error
         return self.login_response
 
-    def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+    async def request(
+        self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any
+    ) -> Any:
         self.requests.append({"method": method, "path": path, "params": params, **kwargs})
         if self.error:
             raise self.error

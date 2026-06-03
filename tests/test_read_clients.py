@@ -14,8 +14,8 @@ from tests.conftest_tools import last_request
 # ---------------------------------------------------------------------------
 
 
-def test_clients_list_uses_expected_endpoint_and_filters(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_clients_list(page=2, per_page=10, search="Acme")
+async def test_clients_list_uses_expected_endpoint_and_filters(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_clients_list(page=2, per_page=10, search="Acme")
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/clients"
@@ -26,25 +26,25 @@ def test_clients_list_uses_expected_endpoint_and_filters(fake_setup: dict[str, A
     }
 
 
-def test_clients_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_clients_list(ws_slug="00000000-0000-0000-0000-000000000004")
+async def test_clients_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_clients_list(ws_slug="00000000-0000-0000-0000-000000000004")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000004/clients"
 
 
-def test_clients_list_omits_none_params(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_clients_list()
+async def test_clients_list_omits_none_params(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_clients_list()
 
     assert result["ok"] is True
     assert last_request(fake_setup)["params"] == {}
 
 
-def test_clients_list_falls_back_to_all_on_404(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_clients_list_falls_back_to_all_on_404(monkeypatch: pytest.MonkeyPatch) -> None:
     class ClientsFallbackClient:
         def __init__(self, config: OtaskConfig | None = None) -> None:
             self.requests: list[dict[str, Any]] = []
 
-        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+        async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
             self.requests.append({"method": method, "path": path, "params": params, **kwargs})
             if method == "GET" and path.endswith("/clients"):
                 raise OtaskAPIError(status_code=404, method=method, path=path, message="Not Found")
@@ -58,7 +58,7 @@ def test_clients_list_falls_back_to_all_on_404(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(server, "_config_factory", lambda: config)
     monkeypatch.setattr(server, "_client_factory", lambda _cfg=None: client)
 
-    result = server.otask_clients_list(search="Acme")
+    result = await server.otask_clients_list(search="Acme")
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/clients/all"

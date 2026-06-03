@@ -27,14 +27,14 @@ def test_extract_payment_items_from_nested_envelope():
     assert items[1]["type_id"] == 100
 
 
-def test_paginate_all_extracts_nested_page_items():
+async def test_paginate_all_extracts_nested_page_items():
     calls: list[int] = []
 
-    def fake_do_request(client, config, method, endpoint, **kwargs):
+    async def fake_do_request(client, config, method, endpoint, **kwargs):
         calls.append(kwargs.get("params", {}).get("page", 0))
         return NESTED_PAYMENTS_RESPONSE, None
 
-    result, err = paginate_all(
+    result, err = await paginate_all(
         fake_do_request,
         client=None,
         config=None,

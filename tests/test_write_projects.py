@@ -15,8 +15,8 @@ from tests.conftest_tools import last_request
 # ---------------------------------------------------------------------------
 
 
-def test_project_create_posts_required_and_optional_fields_omitting_none(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_create(
+async def test_project_create_posts_required_and_optional_fields_omitting_none(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_project_create(
         name="New Project",
         description="A test project",
         status_id=1,
@@ -41,16 +41,16 @@ def test_project_create_posts_required_and_optional_fields_omitting_none(fake_se
     }
 
 
-def test_project_create_with_only_name(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_create(name="Simple project")
+async def test_project_create_with_only_name(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_project_create(name="Simple project")
 
     assert result["ok"] is True
     json_body = last_request(fake_setup)["json"]
     assert json_body == {"name": "Simple project"}
 
 
-def test_project_create_normalizes_optional_ids_and_filters_blank_members(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_create(
+async def test_project_create_normalizes_optional_ids_and_filters_blank_members(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_project_create(
         name="Normalized project",
         status_id=" 12 ",
         board_id="34",
@@ -66,7 +66,7 @@ def test_project_create_normalizes_optional_ids_and_filters_blank_members(fake_s
     }
 
 
-def test_project_create_retries_without_optional_fields_on_500(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_project_create_retries_without_optional_fields_on_500(monkeypatch: pytest.MonkeyPatch) -> None:
     state: dict[str, Any] = {"config": OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")}
 
     class RetryClient:
@@ -74,7 +74,7 @@ def test_project_create_retries_without_optional_fields_on_500(monkeypatch: pyte
             self.requests: list[dict[str, Any]] = []
             self._calls = 0
 
-        def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+        async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
             self._calls += 1
             self.requests.append({"method": method, "path": path, "params": params, **kwargs})
             if self._calls == 1:
@@ -92,7 +92,7 @@ def test_project_create_retries_without_optional_fields_on_500(monkeypatch: pyte
     monkeypatch.setattr(server, "_config_factory", config_factory)
     monkeypatch.setattr(server, "_client_factory", client_factory)
 
-    result = server.otask_project_create(
+    result = await server.otask_project_create(
         name="Retry project",
         description="desc",
         status_id=1,
@@ -115,8 +115,8 @@ def test_project_create_retries_without_optional_fields_on_500(monkeypatch: pyte
 
 
 @pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
-def test_project_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
-    result = server.otask_project_create(**kwargs)
+async def test_project_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = await server.otask_project_create(**kwargs)
 
     assert result["ok"] is False
     assert result["method"] == "POST"
@@ -126,14 +126,14 @@ def test_project_create_validates_name_is_required(fake_setup: dict[str, Any], k
     assert fake_setup["clients"] == []
 
 
-def test_project_create_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_create(name="Project", ws_slug="00000000-0000-0000-0000-000000000002")
+async def test_project_create_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_project_create(name="Project", ws_slug="00000000-0000-0000-0000-000000000002")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000002/projects/create"
 
 
-def test_project_update_posts_body_omitting_none(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_update("proj-1", name="Updated name", description="Updated desc")
+async def test_project_update_posts_body_omitting_none(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_project_update("proj-1", name="Updated name", description="Updated desc")
 
     assert result["ok"] is True
     assert result["method"] == "POST"
@@ -146,15 +146,15 @@ def test_project_update_posts_body_omitting_none(fake_setup: dict[str, Any]) -> 
     }
 
 
-def test_project_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_update("proj-1", ws_slug="00000000-0000-0000-0000-000000000015", name="New name")
+async def test_project_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_project_update("proj-1", ws_slug="00000000-0000-0000-0000-000000000015", name="New name")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/projects/proj-1/update-description"
 
 
 @pytest.mark.parametrize("body_kwargs", [{}, {"name": None, "description": None}])
-def test_project_update_rejects_empty_body(fake_setup: dict[str, Any], body_kwargs: dict[str, Any]) -> None:
-    result = server.otask_project_update("proj-1", **body_kwargs)
+async def test_project_update_rejects_empty_body(fake_setup: dict[str, Any], body_kwargs: dict[str, Any]) -> None:
+    result = await server.otask_project_update("proj-1", **body_kwargs)
 
     assert result["ok"] is False
     assert result["error"] == "Project update body must not be empty"
@@ -163,8 +163,8 @@ def test_project_update_rejects_empty_body(fake_setup: dict[str, Any], body_kwar
     assert fake_setup["clients"] == []
 
 
-def test_project_close_posts_to_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_close("proj-1")
+async def test_project_close_posts_to_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_project_close("proj-1")
 
     assert result["ok"] is True
     assert result["method"] == "POST"
@@ -177,14 +177,14 @@ def test_project_close_posts_to_expected_endpoint(fake_setup: dict[str, Any]) ->
     }
 
 
-def test_project_close_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_close("proj-1", ws_slug="00000000-0000-0000-0000-000000000015")
+async def test_project_close_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_project_close("proj-1", ws_slug="00000000-0000-0000-0000-000000000015")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/projects/proj-1/close"
 
 
-def test_project_delete_posts_to_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_delete("proj-1")
+async def test_project_delete_posts_to_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_project_delete("proj-1")
 
     assert result["ok"] is True
     assert result["method"] == "POST"
@@ -197,14 +197,14 @@ def test_project_delete_posts_to_expected_endpoint(fake_setup: dict[str, Any]) -
     }
 
 
-def test_project_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_delete("proj-1", ws_slug="00000000-0000-0000-0000-000000000015")
+async def test_project_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_project_delete("proj-1", ws_slug="00000000-0000-0000-0000-000000000015")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/projects/proj-1/destroy"
 
 
-def test_project_update_tags_posts_tag_ids(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_update_tags("proj-1", tag_ids=[1, 2, 3])
+async def test_project_update_tags_posts_tag_ids(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_project_update_tags("proj-1", tag_ids=[1, 2, 3])
 
     assert result["ok"] is True
     assert result["method"] == "POST"
@@ -217,21 +217,21 @@ def test_project_update_tags_posts_tag_ids(fake_setup: dict[str, Any]) -> None:
     }
 
 
-def test_project_update_tags_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_update_tags("proj-1", ws_slug="00000000-0000-0000-0000-000000000015", tag_ids=[5])
+async def test_project_update_tags_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_project_update_tags("proj-1", ws_slug="00000000-0000-0000-0000-000000000015", tag_ids=[5])
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/projects/proj-1/update-tags"
 
 
-def test_project_update_tags_omits_none_tag_ids(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_project_update_tags("proj-1")
+async def test_project_update_tags_omits_none_tag_ids(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_project_update_tags("proj-1")
 
     assert result["ok"] is True
     assert last_request(fake_setup)["json"] == {}
 
 
-def test_board_create_posts_name(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_board_create("proj-1", name="Kanban Board")
+async def test_board_create_posts_name(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_board_create("proj-1", name="Kanban Board")
 
     assert result["ok"] is True
     assert result["method"] == "POST"
@@ -244,15 +244,15 @@ def test_board_create_posts_name(fake_setup: dict[str, Any]) -> None:
     }
 
 
-def test_board_create_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_board_create("proj-1", name="Board", ws_slug="00000000-0000-0000-0000-000000000015")
+async def test_board_create_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_board_create("proj-1", name="Board", ws_slug="00000000-0000-0000-0000-000000000015")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/projects/proj-1/boards"
 
 
 @pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}])
-def test_board_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
-    result = server.otask_board_create("proj-1", **kwargs)
+async def test_board_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
+    result = await server.otask_board_create("proj-1", **kwargs)
 
     assert result["ok"] is False
     assert result["method"] == "POST"
@@ -262,8 +262,8 @@ def test_board_create_validates_name_is_required(fake_setup: dict[str, Any], kwa
     assert fake_setup["clients"] == []
 
 
-def test_board_update_patches_name(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_board_update("proj-1", "board-1", name="Renamed Board")
+async def test_board_update_patches_name(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_board_update("proj-1", "board-1", name="Renamed Board")
 
     assert result["ok"] is True
     assert result["method"] == "PATCH"
@@ -276,15 +276,15 @@ def test_board_update_patches_name(fake_setup: dict[str, Any]) -> None:
     }
 
 
-def test_board_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_board_update("proj-1", "board-1", ws_slug="00000000-0000-0000-0000-000000000015", name="New")
+async def test_board_update_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_board_update("proj-1", "board-1", ws_slug="00000000-0000-0000-0000-000000000015", name="New")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/projects/proj-1/boards/board-1"
 
 
 @pytest.mark.parametrize("body_kwargs", [{}, {"name": None}])
-def test_board_update_rejects_empty_body(fake_setup: dict[str, Any], body_kwargs: dict[str, Any]) -> None:
-    result = server.otask_board_update("proj-1", "board-1", **body_kwargs)
+async def test_board_update_rejects_empty_body(fake_setup: dict[str, Any], body_kwargs: dict[str, Any]) -> None:
+    result = await server.otask_board_update("proj-1", "board-1", **body_kwargs)
 
     assert result["ok"] is False
     assert result["error"] == "Board update body must not be empty"
@@ -293,8 +293,8 @@ def test_board_update_rejects_empty_body(fake_setup: dict[str, Any], body_kwargs
     assert fake_setup["clients"] == []
 
 
-def test_board_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_board_delete("proj-1", "board-1")
+async def test_board_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_board_delete("proj-1", "board-1")
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
@@ -306,13 +306,13 @@ def test_board_delete_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None
     }
 
 
-def test_board_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_board_delete("proj-1", "board-1", ws_slug="00000000-0000-0000-0000-000000000015")
+async def test_board_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_board_delete("proj-1", "board-1", ws_slug="00000000-0000-0000-0000-000000000015")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/projects/proj-1/boards/board-1"
 
 
-def test_project_and_board_write_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
+async def test_project_and_board_write_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
     fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
 
     cases = [
@@ -327,7 +327,7 @@ def test_project_and_board_write_tools_return_safe_error_when_ws_missing(fake_se
     ]
 
     for tool, args, endpoint in cases:
-        result = tool(**args)
+        result = await tool(**args)
         assert result["ok"] is False
         assert result["error"] == "ws_slug is required when OTASK_DEFAULT_WS_SLUG is not configured"
         assert result["endpoint"] == endpoint

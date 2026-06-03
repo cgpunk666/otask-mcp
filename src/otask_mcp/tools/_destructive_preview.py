@@ -333,15 +333,13 @@ def resolve_preview_invocation(
     return None
 
 
-def invoke_registered_tool(tool_obj: Any, kwargs: dict[str, Any]) -> Any:
-    """Invoke a tool function from the registry (sync or async)."""
+async def invoke_registered_tool(tool_obj: Any, kwargs: dict[str, Any]) -> Any:
+    """Invoke a tool function from the registry (async-native)."""
 
     fn = tool_obj.fn
     result = fn(**kwargs)
     if inspect.iscoroutine(result):
-        import asyncio
-
-        return asyncio.run(result)
+        return await result
     return result
 
 
@@ -398,7 +396,7 @@ def build_confirmation_required(
     return payload
 
 
-def build_destructive_confirmation(
+async def build_destructive_confirmation(
     mcp_server: Any,
     *,
     tool_name: str,
@@ -420,7 +418,7 @@ def build_destructive_confirmation(
             preview_error = f"Preview tool '{preview_tool}' not found in registry."
         else:
             try:
-                preview_result = invoke_registered_tool(preview_obj, preview_kwargs)
+                preview_result = await invoke_registered_tool(preview_obj, preview_kwargs)
                 if isinstance(preview_result, dict):
                     entities = _entities_from_preview_data(
                         tool_name, kwargs, preview_result
@@ -461,7 +459,7 @@ def build_destructive_confirmation(
     )
 
 
-def execute_otask_call(
+async def execute_otask_call(
     mcp_server: Any,
     *,
     tool_name: str,
@@ -499,7 +497,7 @@ def execute_otask_call(
 
     if classify_destructive_call(tool_name, kwargs, tool_obj=tool_obj):
         if not confirm_destructive:
-            return build_destructive_confirmation(
+            return await build_destructive_confirmation(
                 mcp_server,
                 tool_name=tool_name,
                 args=kwargs,
@@ -507,7 +505,7 @@ def execute_otask_call(
             )
 
     try:
-        result = invoke_registered_tool(tool_obj, kwargs)
+        result = await invoke_registered_tool(tool_obj, kwargs)
         if isinstance(result, dict):
             result["_called_via"] = "otask_call"
             result["_called_tool"] = tool_name

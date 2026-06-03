@@ -29,13 +29,13 @@ class FakeClient:
     def __exit__(self, *exc_info: object) -> None:
         return None
 
-    def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+    async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
         self.requests.append({"method": method, "path": path, "params": params, **kwargs})
         return self.response
 
 
 class PaymentListClient(FakeClient):
-    def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+    async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
         self.requests.append({"method": method, "path": path, "params": params, **kwargs})
         if path.endswith("/payments") and method == "GET":
             return {
@@ -83,27 +83,27 @@ def fake_setup(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     return state
 
 
-def test_crm_company_get_accepts_company_id(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_company_get(company_id=31609)
+async def test_crm_company_get_accepts_company_id(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_company_get(company_id=31609)
 
     assert result["ok"] is True
     assert fake_setup["clients"][-1].requests[0]["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/companies/31609"
 
 
-def test_crm_contact_get_accepts_contact_id(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_contact_get(contact_id=58789)
+async def test_crm_contact_get_accepts_contact_id(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_contact_get(contact_id=58789)
 
     assert result["ok"] is True
     assert fake_setup["clients"][-1].requests[0]["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/contacts/58789"
 
 
-def test_lookup_payment_slug_by_id() -> None:
+async def test_lookup_payment_slug_by_id() -> None:
     client = PaymentListClient()
-    slug = lookup_payment_slug_by_id(client, "00000000-0000-0000-0000-000000000001", 209433)
+    slug = await lookup_payment_slug_by_id(client, "00000000-0000-0000-0000-000000000001", 209433)
     assert slug == "082cf925-eda3-4a5d-a062-59d035c5f18b"
 
 
-def test_payment_update_accepts_payment_id(monkeypatch: pytest.MonkeyPatch, fake_setup: dict[str, Any]) -> None:
+async def test_payment_update_accepts_payment_id(monkeypatch: pytest.MonkeyPatch, fake_setup: dict[str, Any]) -> None:
     clients: list[PaymentListClient] = []
     monkeypatch.setattr(
         server,
@@ -111,7 +111,7 @@ def test_payment_update_accepts_payment_id(monkeypatch: pytest.MonkeyPatch, fake
         lambda config=None: clients.append(PaymentListClient()) or clients[-1],
     )
 
-    result = server.otask_payment_update(payment_id=209433, amount=777)
+    result = await server.otask_payment_update(payment_id=209433, amount=777)
 
     assert result["ok"] is True
     update_req = next(req for req in clients[-1].requests if req["path"].endswith("/update"))

@@ -48,13 +48,13 @@ class FakeClient:
     def __exit__(self, *exc_info: object) -> None:
         self.closed = True
 
-    def login(self) -> dict[str, Any]:
+    async def login(self) -> dict[str, Any]:
         self.login_called = True
         if self.error:
             raise self.error
         return self.login_response
 
-    def request(
+    async def request(
         self,
         method: str,
         path: str,
@@ -106,9 +106,9 @@ def fake_setup(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 
-def test_help_exact_topic() -> None:
+async def test_help_exact_topic() -> None:
     """otask_help returns guide for exact topic match."""
-    result = server.otask_help(topic="payments")
+    result = await server.otask_help(topic="payments")
 
     assert result["topic"] == "payments"
     assert result["guide"]["summary"] == "List, create, and analyze payments."
@@ -117,9 +117,9 @@ def test_help_exact_topic() -> None:
     assert "payments" in result["available_topics"]
 
 
-def test_help_normalizes_whitespace() -> None:
+async def test_help_normalizes_whitespace() -> None:
     """otask_help normalizes whitespace and case in topic."""
-    result = server.otask_help(topic="  Create Subtask  ")
+    result = await server.otask_help(topic="  Create Subtask  ")
 
     assert result["topic"] == "create-subtask"
     assert "subtask" in result["guide"]["summary"].lower()
@@ -127,9 +127,9 @@ def test_help_normalizes_whitespace() -> None:
     assert "otask_task_create_subtask" in result["guide"]["tools"]
 
 
-def test_help_all_topics() -> None:
+async def test_help_all_topics() -> None:
     """otask_help with topic='all' returns all guides including next_tool."""
-    result = server.otask_help(topic="all")
+    result = await server.otask_help(topic="all")
 
     assert result["topic"] == "all"
     assert len(result["guide"]) >= 12
@@ -141,26 +141,26 @@ def test_help_all_topics() -> None:
     assert result["available_topics"] == list(result["guide"].keys())
 
 
-def test_help_fuzzy_match() -> None:
+async def test_help_fuzzy_match() -> None:
     """otask_help fuzzy-matches partial topic names."""
-    result = server.otask_help(topic="board")
+    result = await server.otask_help(topic="board")
 
     assert result["topic"] == "boards"
     assert result["guide"]["summary"] == "Work with kanban boards and columns."
     assert "otask_board_snapshot" in result["guide"]["tools"]
 
 
-def test_help_fuzzy_match_reverse() -> None:
+async def test_help_fuzzy_match_reverse() -> None:
     """otask_help matches when the topic key is a substring of the input."""
-    result = server.otask_help(topic="crm-deal-flow")
+    result = await server.otask_help(topic="crm-deal-flow")
 
     assert result["topic"] == "crm-deal"
     assert result["guide"] is not None
 
 
-def test_help_unknown_returns_available() -> None:
+async def test_help_unknown_returns_available() -> None:
     """otask_help for unknown topic returns available_topics and endpoint_hints."""
-    result = server.otask_help(topic="nonexistent-xyz")
+    result = await server.otask_help(topic="nonexistent-xyz")
 
     assert result["topic"] == "nonexistent-xyz"
     assert result["guide"] is None
@@ -174,10 +174,11 @@ def test_help_unknown_returns_available() -> None:
 # ── Phase 2: next_tool recommendations ──────────────────────────────────────
 
 
-def test_help_has_next_tool_recommendation() -> None:
+async def test_help_has_next_tool_recommendation() -> None:
     """Every help topic has a next_tool recommendation."""
-    for topic_name in server.otask_help(topic="all")["guide"]:
-        result = server.otask_help(topic=topic_name)
+    help_all = await server.otask_help(topic="all")
+    for topic_name in help_all["guide"]:
+        result = await server.otask_help(topic=topic_name)
         assert "next_tool" in result["guide"], (
             f"Topic '{topic_name}' missing next_tool recommendation"
         )
@@ -185,7 +186,7 @@ def test_help_has_next_tool_recommendation() -> None:
         assert result["guide"]["next_tool"].startswith("otask_")
 
 
-def test_help_known_next_tools() -> None:
+async def test_help_known_next_tools() -> None:
     """Verify specific next_tool recommendations."""
     cases = {
         "payments": "otask_payments_list",
@@ -195,7 +196,7 @@ def test_help_known_next_tools() -> None:
         "boards": "otask_project_board_columns_list",
     }
     for topic, expected_next in cases.items():
-        result = server.otask_help(topic=topic)
+        result = await server.otask_help(topic=topic)
         assert result["guide"]["next_tool"] == expected_next, (
             f"Expected next_tool for '{topic}' to be '{expected_next}', "
             f"got '{result['guide']['next_tool']}'"
@@ -204,7 +205,7 @@ def test_help_known_next_tools() -> None:
 
 # ── Phase 2: all 12 topics present ─────────────────────────────────────────
 
-def test_all_help_topics_present() -> None:
+async def test_all_help_topics_present() -> None:
     """All documented help topics are present in otask_help(topic='all')."""
     required_topics = {
         "getting_started",
@@ -212,6 +213,7 @@ def test_all_help_topics_present() -> None:
         "assign-performer",
         "create-task",
         "create-subtask",
+        "complete-task",
         "update-task",
         "create-project",
         "manage-priorities",
@@ -224,7 +226,7 @@ def test_all_help_topics_present() -> None:
         "tasks-overview",
         "workspace-setup",
     }
-    all_result = server.otask_help(topic="all")
+    all_result = await server.otask_help(topic="all")
     found_topics = set(all_result["guide"].keys())
     assert found_topics == required_topics, (
         f"Missing topics: {required_topics - found_topics}, "
@@ -237,9 +239,9 @@ def test_all_help_topics_present() -> None:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 
-def test_tool_search_basic() -> None:
+async def test_tool_search_basic() -> None:
     """otask_tool_search finds tools by name substring."""
-    result = server.otask_tool_search(query="task_get")
+    result = await server.otask_tool_search(query="task_get")
 
     assert result["count"] >= 1
     names = [t["name"] for t in result["tools"]]
@@ -252,36 +254,36 @@ def test_tool_search_basic() -> None:
         assert "tag" in tool
 
 
-def test_tool_search_by_domain() -> None:
+async def test_tool_search_by_domain() -> None:
     """otask_tool_search filters by domain."""
-    result = server.otask_tool_search(query="", domain="tasks")
+    result = await server.otask_tool_search(query="", domain="tasks")
 
     assert result["count"] > 0
     for tool in result["tools"]:
         assert tool["domain"] == "tasks"
 
 
-def test_tool_search_by_action() -> None:
+async def test_tool_search_by_action() -> None:
     """otask_tool_search filters by action (read/write)."""
-    result = server.otask_tool_search(query="", action="read")
+    result = await server.otask_tool_search(query="", action="read")
 
     assert result["count"] > 0
     for tool in result["tools"]:
         assert tool["action"] == "read"
 
 
-def test_tool_search_read_only() -> None:
+async def test_tool_search_read_only() -> None:
     """otask_tool_search with read_only=True returns only read tools."""
-    result = server.otask_tool_search(query="", read_only=True)
+    result = await server.otask_tool_search(query="", read_only=True)
 
     assert result["count"] > 0
     for tool in result["tools"]:
         assert tool["action"] == "read"
 
 
-def test_tool_search_combined_filters() -> None:
+async def test_tool_search_combined_filters() -> None:
     """otask_tool_search with domain + action + query combines filters."""
-    result = server.otask_tool_search(
+    result = await server.otask_tool_search(
         query="member", domain="members", action="read"
     )
 
@@ -292,30 +294,30 @@ def test_tool_search_combined_filters() -> None:
         assert tool["action"] == "read"
 
 
-def test_tool_search_russian_query_expands_to_english() -> None:
+async def test_tool_search_russian_query_expands_to_english() -> None:
     """Russian token 'задача' should match task tools via RU→EN expansion."""
-    result = server.otask_tool_search(query="задача")
+    result = await server.otask_tool_search(query="задача")
 
     assert result["count"] >= 1
     assert result["auto_expanded"] is True
     assert any("task" in tool["name"] for tool in result["tools"])
 
 
-def test_tool_search_russian_vocabulary_broad() -> None:
+async def test_tool_search_russian_vocabulary_broad() -> None:
     """Several Russian domain terms should expand and return matches."""
     from otask_mcp.tools.discovery import _RU_EN
 
     assert len(_RU_EN) >= 80
 
     for term in ("файл", "платеж", "исполнитель", "компания", "статья"):
-        result = server.otask_tool_search(query=term)
+        result = await server.otask_tool_search(query=term)
         assert result["count"] >= 1, f"No results for Russian term '{term}'"
         assert result["auto_expanded"] is True
 
 
-def test_tool_search_category_filter_storage() -> None:
+async def test_tool_search_category_filter_storage() -> None:
     """category=storage limits results to storage tools."""
-    result = server.otask_tool_search(query="файл", category="storage")
+    result = await server.otask_tool_search(query="файл", category="storage")
 
     assert result["count"] >= 1
     assert result["filters"]["category"] == "storage"
@@ -324,9 +326,9 @@ def test_tool_search_category_filter_storage() -> None:
         assert tool["name"].startswith("otask_storage")
 
 
-def test_tool_search_category_filter_crm() -> None:
+async def test_tool_search_category_filter_crm() -> None:
     """category=crm returns CRM company/contact tools with required_params."""
-    result = server.otask_tool_search(query="crm", category="crm")
+    result = await server.otask_tool_search(query="crm", category="crm")
 
     assert result["count"] >= 1
     assert result["filters"]["category"] == "crm"
@@ -337,9 +339,9 @@ def test_tool_search_category_filter_crm() -> None:
         assert isinstance(tool["required_params"], list)
 
 
-def test_tool_search_russian_ispolnitel() -> None:
+async def test_tool_search_russian_ispolnitel() -> None:
     """Russian 'исполнитель' should match performer-related tools."""
-    result = server.otask_tool_search(query="исполнитель")
+    result = await server.otask_tool_search(query="исполнитель")
 
     assert result["count"] >= 1
     assert result["auto_expanded"] is True
@@ -347,9 +349,9 @@ def test_tool_search_russian_ispolnitel() -> None:
     assert "member" in names or "task" in names or "performer" in names.lower()
 
 
-def test_tool_search_russian_ispolnitel_members_category() -> None:
+async def test_tool_search_russian_ispolnitel_members_category() -> None:
     """REG-C01: RU performer query with category=members surfaces member_resolve."""
-    result = server.otask_tool_search(query="исполнитель", category="members")
+    result = await server.otask_tool_search(query="исполнитель", category="members")
 
     assert result["count"] >= 1
     assert result["auto_expanded"] is True
@@ -361,17 +363,17 @@ def test_tool_search_russian_ispolnitel_members_category() -> None:
     )
 
 
-def test_tool_search_ru_results_capped() -> None:
+async def test_tool_search_ru_results_capped() -> None:
     """Post-translation search should not return unbounded noisy hit lists."""
-    result = server.otask_tool_search(query="задача")
+    result = await server.otask_tool_search(query="задача")
 
     assert result["auto_expanded"] is True
     assert result["count"] <= 30
 
 
-def test_help_create_task_topic() -> None:
+async def test_help_create_task_topic() -> None:
     """create-task help documents project_id requirement on empty workspaces."""
-    result = server.otask_help(topic="create-task")
+    result = await server.otask_help(topic="create-task")
 
     assert result["topic"] == "create-task"
     tips = " ".join(result["guide"]["tips"]).lower()
@@ -380,9 +382,9 @@ def test_help_create_task_topic() -> None:
     assert "otask_task_create" in result["guide"]["tools"]
 
 
-def test_tool_search_required_params_in_results() -> None:
+async def test_tool_search_required_params_in_results() -> None:
     """Each search result includes required_params list from tool schema."""
-    result = server.otask_tool_search(query="otask_task_get")
+    result = await server.otask_tool_search(query="otask_task_get")
 
     assert result["count"] >= 1
     task_get = [t for t in result["tools"] if t["name"] == "otask_task_get"]
@@ -391,25 +393,25 @@ def test_tool_search_required_params_in_results() -> None:
     assert "task_slug" in task_get[0]["required_params"]
 
 
-def test_tool_search_invalid_category() -> None:
+async def test_tool_search_invalid_category() -> None:
     """Invalid category returns validation error."""
-    result = server.otask_tool_search(query="task", category="invalid")
+    result = await server.otask_tool_search(query="task", category="invalid")
 
     assert result.get("ok") is False
     assert "Invalid category" in result.get("error", "")
 
 
-def test_tool_search_auto_expanded_false_when_not_applied() -> None:
+async def test_tool_search_auto_expanded_false_when_not_applied() -> None:
     """auto_expanded should be false (not null) when no expansion ran."""
-    result = server.otask_tool_search(query="zzzz_nonexistent_tool_xyz")
+    result = await server.otask_tool_search(query="zzzz_nonexistent_tool_xyz")
 
     assert result["count"] == 0
     assert result["auto_expanded"] is False
 
 
-def test_tool_search_returns_filters() -> None:
+async def test_tool_search_returns_filters() -> None:
     """otask_tool_search response includes applied filter metadata."""
-    result = server.otask_tool_search(
+    result = await server.otask_tool_search(
         query="task", domain="tasks", action="write", read_only=False
     )
 
@@ -422,9 +424,9 @@ def test_tool_search_returns_filters() -> None:
 # ── Phase 2: relevance scoring ──────────────────────────────────────────────
 
 
-def test_tool_search_has_relevance_score() -> None:
+async def test_tool_search_has_relevance_score() -> None:
     """otask_tool_search results include relevance_score and relevance_kind."""
-    result = server.otask_tool_search(query="task_get")
+    result = await server.otask_tool_search(query="task_get")
 
     assert result["count"] >= 1
     for tool in result["tools"]:
@@ -434,9 +436,9 @@ def test_tool_search_has_relevance_score() -> None:
         assert isinstance(tool["relevance_kind"], str)
 
 
-def test_tool_search_exact_name_scores_highest() -> None:
+async def test_tool_search_exact_name_scores_highest() -> None:
     """Exact tool name match gives relevance_score 1.0."""
-    result = server.otask_tool_search(query="otask_health")
+    result = await server.otask_tool_search(query="otask_health")
 
     assert result["count"] >= 1
     health_tool = [t for t in result["tools"] if t["name"] == "otask_health"]
@@ -445,18 +447,18 @@ def test_tool_search_exact_name_scores_highest() -> None:
     assert health_tool[0]["relevance_kind"] == "exact_name"
 
 
-def test_tool_search_results_sorted_by_relevance() -> None:
+async def test_tool_search_results_sorted_by_relevance() -> None:
     """Results are sorted by relevance_score descending."""
-    result = server.otask_tool_search(query="task")
+    result = await server.otask_tool_search(query="task")
 
     assert result["count"] > 1
     scores = [t["relevance_score"] for t in result["tools"]]
     assert scores == sorted(scores, reverse=True), f"Not sorted: {scores}"
 
 
-def test_tool_search_empty_query_all_score_1() -> None:
+async def test_tool_search_empty_query_all_score_1() -> None:
     """Empty query gives all tools relevance_score 1.0."""
-    result = server.otask_tool_search(query="")
+    result = await server.otask_tool_search(query="")
 
     assert result["count"] >= 1
     for tool in result["tools"]:
@@ -467,9 +469,9 @@ def test_tool_search_empty_query_all_score_1() -> None:
 # ── Phase 2: related tools ─────────────────────────────────────────────────
 
 
-def test_tool_search_has_related_tools() -> None:
+async def test_tool_search_has_related_tools() -> None:
     """otask_tool_search results include related_tools list."""
-    result = server.otask_tool_search(query="task_get")
+    result = await server.otask_tool_search(query="task_get")
 
     assert result["count"] >= 1
     for tool in result["tools"]:
@@ -479,9 +481,9 @@ def test_tool_search_has_related_tools() -> None:
         assert tool["name"] not in tool["related_tools"]
 
 
-def test_tool_search_related_tools_same_domain() -> None:
+async def test_tool_search_related_tools_same_domain() -> None:
     """Related tools belong to the same domain."""
-    result = server.otask_tool_search(query="otask_task_get")
+    result = await server.otask_tool_search(query="otask_task_get")
 
     task_get = [t for t in result["tools"] if t["name"] == "otask_task_get"]
     assert len(task_get) == 1
@@ -499,9 +501,9 @@ def test_tool_search_related_tools_same_domain() -> None:
 # ── Phase 2: example_args ──────────────────────────────────────────────────
 
 
-def test_tool_search_has_example_args() -> None:
+async def test_tool_search_has_example_args() -> None:
     """otask_tool_search results include example_args dict."""
-    result = server.otask_tool_search(query="task_get")
+    result = await server.otask_tool_search(query="task_get")
 
     assert result["count"] >= 1
     for tool in result["tools"]:
@@ -509,9 +511,9 @@ def test_tool_search_has_example_args() -> None:
         assert isinstance(tool["example_args"], dict)
 
 
-def test_tool_search_example_args_for_required_params() -> None:
+async def test_tool_search_example_args_for_required_params() -> None:
     """Tools with required parameters have example_args covering them."""
-    result = server.otask_tool_search(query="otask_task_get")
+    result = await server.otask_tool_search(query="otask_task_get")
     task_get = [t for t in result["tools"] if t["name"] == "otask_task_get"]
     assert len(task_get) == 1
 
@@ -521,9 +523,9 @@ def test_tool_search_example_args_for_required_params() -> None:
     assert example["task_slug"] == "example-slug"
 
 
-def test_tool_search_example_args_for_no_required() -> None:
+async def test_tool_search_example_args_for_no_required() -> None:
     """Tools with no required params have empty example_args."""
-    result = server.otask_tool_search(query="otask_health")
+    result = await server.otask_tool_search(query="otask_health")
     health = [t for t in result["tools"] if t["name"] == "otask_health"]
     assert len(health) == 1
     # otask_health has no required params
@@ -535,9 +537,9 @@ def test_tool_search_example_args_for_no_required() -> None:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 
-def test_tool_schema_known_tool() -> None:
+async def test_tool_schema_known_tool() -> None:
     """otask_tool_schema returns parameter schema for a known tool."""
-    result = server.otask_tool_schema(tool_name="otask_health")
+    result = await server.otask_tool_schema(tool_name="otask_health")
 
     assert result["tool_name"] == "otask_health"
     assert "description" in result
@@ -546,9 +548,9 @@ def test_tool_schema_known_tool() -> None:
     assert result["action"] == "read"
 
 
-def test_tool_schema_has_required_fields() -> None:
+async def test_tool_schema_has_required_fields() -> None:
     """otask_tool_schema includes required params info."""
-    result = server.otask_tool_schema(tool_name="otask_task_get")
+    result = await server.otask_tool_schema(tool_name="otask_task_get")
 
     params = result["parameters"]
     assert "required" in params
@@ -557,15 +559,15 @@ def test_tool_schema_has_required_fields() -> None:
     assert "task_slug" in params["properties"]
 
 
-def test_tool_schema_unknown_tool() -> None:
+async def test_tool_schema_unknown_tool() -> None:
     """otask_tool_schema returns error for unknown tool."""
-    result = server.otask_tool_schema(tool_name="nonexistent_tool")
+    result = await server.otask_tool_schema(tool_name="nonexistent_tool")
 
     assert result["ok"] is False
     assert "not found" in result["error"].lower()
 
 
-def test_tool_schema_discovery_tools_themselves() -> None:
+async def test_tool_schema_discovery_tools_themselves() -> None:
     """otask_tool_schema works on the discovery tools themselves."""
     for tool_name in (
         "otask_tool_search",
@@ -574,7 +576,7 @@ def test_tool_schema_discovery_tools_themselves() -> None:
         "otask_schema_summary",
         "otask_help",
     ):
-        result = server.otask_tool_schema(tool_name=tool_name)
+        result = await server.otask_tool_schema(tool_name=tool_name)
         assert result["tool_name"] == tool_name
         assert "parameters" in result
         assert result["domain"] in ("discovery", "system"), (
@@ -587,9 +589,9 @@ def test_tool_schema_discovery_tools_themselves() -> None:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 
-def test_schema_summary_known_tool() -> None:
+async def test_schema_summary_known_tool() -> None:
     """otask_schema_summary returns a human-friendly summary."""
-    result = server.otask_schema_summary(tool_name="otask_task_get")
+    result = await server.otask_schema_summary(tool_name="otask_task_get")
 
     assert result["tool_name"] == "otask_task_get"
     assert "summary" in result
@@ -599,9 +601,9 @@ def test_schema_summary_known_tool() -> None:
     assert result["action"] == "read"
 
 
-def test_schema_summary_includes_params() -> None:
+async def test_schema_summary_includes_params() -> None:
     """Schema summary includes required_params and optional_params lists."""
-    result = server.otask_schema_summary(tool_name="otask_task_get")
+    result = await server.otask_schema_summary(tool_name="otask_task_get")
 
     assert "required_params" in result
     assert "optional_params" in result
@@ -611,46 +613,46 @@ def test_schema_summary_includes_params() -> None:
     assert "task_slug" in result["required_params"]
 
 
-def test_schema_summary_has_example_args() -> None:
+async def test_schema_summary_has_example_args() -> None:
     """Schema summary includes example_args."""
-    result = server.otask_schema_summary(tool_name="otask_task_get")
+    result = await server.otask_schema_summary(tool_name="otask_task_get")
 
     assert "example_args" in result
     assert isinstance(result["example_args"], dict)
     assert "task_slug" in result["example_args"]
 
 
-def test_schema_summary_no_required_params() -> None:
+async def test_schema_summary_no_required_params() -> None:
     """Schema summary for tool with no required params."""
-    result = server.otask_schema_summary(tool_name="otask_health")
+    result = await server.otask_schema_summary(tool_name="otask_health")
 
     assert result["required_params"] == []
     assert result["example_args"] == {}
     assert "takes no required parameters" in result["summary"]
 
 
-def test_schema_summary_unknown_tool() -> None:
+async def test_schema_summary_unknown_tool() -> None:
     """Schema summary returns error for unknown tool."""
-    result = server.otask_schema_summary(tool_name="nonexistent_tool_xyz")
+    result = await server.otask_schema_summary(tool_name="nonexistent_tool_xyz")
 
     assert result["ok"] is False
     assert "not found" in result["error"].lower()
 
 
-def test_schema_summary_discovery_tools() -> None:
+async def test_schema_summary_discovery_tools() -> None:
     """Schema summary works on discovery tools themselves."""
     for tool_name in ("otask_tool_search", "otask_tool_schema", "otask_call", "otask_help"):
-        result = server.otask_schema_summary(tool_name=tool_name)
+        result = await server.otask_schema_summary(tool_name=tool_name)
         assert result["tool_name"] == tool_name
         assert "summary" in result
         assert len(result["summary"]) > 10
         assert result["domain"] in ("discovery", "system")
 
 
-def test_schema_summary_compact_vs_full() -> None:
+async def test_schema_summary_compact_vs_full() -> None:
     """Schema summary is more compact than full schema output."""
-    server.otask_tool_schema(tool_name="otask_task_patch")  # full schema (used for comparison size check)
-    summary = server.otask_schema_summary(tool_name="otask_task_patch")
+    await server.otask_tool_schema(tool_name="otask_task_patch")  # full schema (used for comparison size check)
+    summary = await server.otask_schema_summary(tool_name="otask_task_patch")
 
     # Summary should have fewer top-level keys (no raw parameters dict)
     summary_keys = set(summary.keys())
@@ -662,9 +664,9 @@ def test_schema_summary_compact_vs_full() -> None:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 
-def test_call_read_tool() -> None:
+async def test_call_read_tool() -> None:
     """otask_call invokes a read tool successfully."""
-    result = server.otask_call(tool_name="otask_health", args={})
+    result = await server.otask_call(tool_name="otask_health", args={})
 
     # otask_health returns {'ok': True, 'status': 'ok', 'service': 'otask-mcp'}
     # wrapped with _called_via metadata
@@ -673,9 +675,9 @@ def test_call_read_tool() -> None:
     assert result.get("_called_tool") == "otask_health"
 
 
-def test_call_with_args() -> None:
+async def test_call_with_args() -> None:
     """otask_call passes args as kwargs to the target tool."""
-    result = server.otask_call(
+    result = await server.otask_call(
         tool_name="otask_help", args={"topic": "payments"}
     )
 
@@ -683,9 +685,9 @@ def test_call_with_args() -> None:
     assert result["_called_via"] == "otask_call"
 
 
-def test_call_blocks_raw_request() -> None:
+async def test_call_blocks_raw_request() -> None:
     """otask_call refuses to invoke otask_raw_request."""
-    result = server.otask_call(
+    result = await server.otask_call(
         tool_name="otask_raw_request",
         args={"method": "GET", "path": "/api/v1/test"},
     )
@@ -694,19 +696,19 @@ def test_call_blocks_raw_request() -> None:
     assert "otask_raw_request" in result["error"].lower()
 
 
-def test_call_requires_confirm_for_destructive_suffixes() -> None:
+async def test_call_requires_confirm_for_destructive_suffixes() -> None:
     """otask_call returns confirmation_required for destructive suffix tools."""
     for tool_name in (
         "otask_task_delete",
         "otask_member_destroy",
         "otask_project_delete",
     ):
-        result = server.otask_call(tool_name=tool_name, args={})
+        result = await server.otask_call(tool_name=tool_name, args={})
         assert result["ok"] is False, f"Should require confirm for {tool_name}"
         assert result.get("error_code") == "confirmation_required"
 
 
-def test_call_requires_confirm_for_consolidated_delete_actions() -> None:
+async def test_call_requires_confirm_for_consolidated_delete_actions() -> None:
     """Destructive consolidated actions return confirmation_required without confirm."""
     cases = (
         ("otask_article", {"action": "delete", "article_slug": "x"}),
@@ -714,12 +716,12 @@ def test_call_requires_confirm_for_consolidated_delete_actions() -> None:
         ("otask_crm_funnel", {"action": "status_delete", "funnel": 1, "status": 2}),
     )
     for tool_name, args in cases:
-        result = server.otask_call(tool_name=tool_name, args=args)
+        result = await server.otask_call(tool_name=tool_name, args=args)
         assert result["ok"] is False, f"Should require confirm for {tool_name} {args}"
         assert result.get("error_code") == "confirmation_required"
 
 
-def test_call_requires_confirm_for_marked_destructive() -> None:
+async def test_call_requires_confirm_for_marked_destructive() -> None:
     """Tools with destructiveHint=True require confirm_destructive."""
     tools = server.mcp._tool_manager._tools
     for tool_name in sorted(tools.keys()):
@@ -728,7 +730,7 @@ def test_call_requires_confirm_for_marked_destructive() -> None:
         if annotations is not None:
             destructive = getattr(annotations, "destructiveHint", False)
             if destructive and tool_name != "otask_raw_request":
-                result = server.otask_call(tool_name=tool_name, args={})
+                result = await server.otask_call(tool_name=tool_name, args={})
                 assert result["ok"] is False, (
                     f"Should require confirm for destructive tool {tool_name}"
                 )
@@ -739,25 +741,25 @@ def test_call_requires_confirm_for_marked_destructive() -> None:
         pass
 
 
-def test_call_unknown_tool() -> None:
+async def test_call_unknown_tool() -> None:
     """otask_call returns error for unknown tool."""
-    result = server.otask_call(tool_name="nonexistent_tool_xyz", args={})
+    result = await server.otask_call(tool_name="nonexistent_tool_xyz", args={})
 
     assert result["ok"] is False
     assert "not exposed" in result["error"].lower() or "not found" in result["error"].lower()
 
 
-def test_call_error_propagation() -> None:
+async def test_call_error_propagation() -> None:
     """otask_call propagates errors from the called tool."""
-    result = server.otask_call(tool_name="otask_task_get", args={})
+    result = await server.otask_call(tool_name="otask_task_get", args={})
 
     assert result["ok"] is False
     assert "failed" in result["error"].lower() or "error" in str(result).lower()
 
 
-def test_call_returns_metadata() -> None:
+async def test_call_returns_metadata() -> None:
     """Successful otask_call adds _called_via and _called_tool metadata."""
-    result = server.otask_call(tool_name="otask_health", args={})
+    result = await server.otask_call(tool_name="otask_health", args={})
 
     assert result.get("_called_via") == "otask_call"
     assert result.get("_called_tool") == "otask_health"
@@ -768,9 +770,9 @@ def test_call_returns_metadata() -> None:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 
-def test_vendor_neutral_help_output() -> None:
+async def test_vendor_neutral_help_output() -> None:
     """Help output uses vendor-neutral language (no Hermes-specific terms)."""
-    result = server.otask_help(topic="all")
+    result = await server.otask_help(topic="all")
     all_text = str(result).casefold()
 
     # These terms should NOT appear in discovery tool output
@@ -781,9 +783,9 @@ def test_vendor_neutral_help_output() -> None:
         )
 
 
-def test_vendor_neutral_search_output() -> None:
+async def test_vendor_neutral_search_output() -> None:
     """Tool search output uses vendor-neutral language."""
-    result = server.otask_tool_search(query="task")
+    result = await server.otask_tool_search(query="task")
     all_text = str(result).casefold()
 
     forbidden = ["hermes", "skill", "memory", "nous"]
@@ -793,9 +795,9 @@ def test_vendor_neutral_search_output() -> None:
         )
 
 
-def test_vendor_neutral_schema_summary() -> None:
+async def test_vendor_neutral_schema_summary() -> None:
     """Schema summary output uses vendor-neutral language."""
-    result = server.otask_schema_summary(tool_name="otask_help")
+    result = await server.otask_schema_summary(tool_name="otask_help")
     all_text = str(result).casefold()
 
     forbidden = ["hermes", "skill", "memory", "nous"]
@@ -835,9 +837,9 @@ def test_meta_profile_includes_all_discovery_tools() -> None:
     )
 
 
-def test_schema_summary_registered_as_tool() -> None:
+async def test_schema_summary_registered_as_tool() -> None:
     """otask_schema_summary is registered and callable via otask_call."""
-    result = server.otask_call(
+    result = await server.otask_call(
         tool_name="otask_schema_summary",
         args={"tool_name": "otask_health"},
     )

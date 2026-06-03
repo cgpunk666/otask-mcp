@@ -11,8 +11,8 @@ from tests.conftest_tools import last_request
 # ---------------------------------------------------------------------------
 
 
-def test_members_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_members_list(page=2, per_page=10, search="alice")
+async def test_members_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_members_list(page=2, per_page=10, search="alice")
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/members"
@@ -23,34 +23,34 @@ def test_members_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None
     }
 
 
-def test_members_list_defaults_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_members_list()
+async def test_members_list_defaults_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_members_list()
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/members"
     assert last_request(fake_setup)["params"] == {}
 
 
-def test_members_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_members_list(ws_slug="00000000-0000-0000-0000-000000000002")
+async def test_members_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_members_list(ws_slug="00000000-0000-0000-0000-000000000002")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000002/members"
 
 
-def test_member_get_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_member_get(42)
+async def test_member_get_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_member_get(42)
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/members/42/info"
     assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/members/42/info", "params": None}
 
 
-def test_member_get_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_member_get(7, ws_slug="00000000-0000-0000-0000-000000000015")
+async def test_member_get_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_member_get(7, ws_slug="00000000-0000-0000-0000-000000000015")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000015/members/7/info"
 
 
-def test_member_resolve_exact_match_returns_resolved(fake_setup: dict[str, Any]) -> None:
+async def test_member_resolve_exact_match_returns_resolved(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {
         "data": {
             "members": [
@@ -60,7 +60,7 @@ def test_member_resolve_exact_match_returns_resolved(fake_setup: dict[str, Any])
         }
     }
 
-    result = server.otask_member_resolve(query="alice@example.com")
+    result = await server.otask_member_resolve(query="alice@example.com")
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/members"
@@ -78,7 +78,7 @@ def test_member_resolve_exact_match_returns_resolved(fake_setup: dict[str, Any])
     }
 
 
-def test_member_resolve_ambiguous_match_sets_ambiguous_true(fake_setup: dict[str, Any]) -> None:
+async def test_member_resolve_ambiguous_match_sets_ambiguous_true(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {
         "data": {
             "members": [
@@ -88,7 +88,7 @@ def test_member_resolve_ambiguous_match_sets_ambiguous_true(fake_setup: dict[str
         }
     }
 
-    result = server.otask_member_resolve(query="alice")
+    result = await server.otask_member_resolve(query="alice")
 
     assert result["ok"] is True
     assert result["data"]["resolved"] is None
@@ -96,17 +96,17 @@ def test_member_resolve_ambiguous_match_sets_ambiguous_true(fake_setup: dict[str
     assert len(result["data"]["matches"]) == 2
 
 
-def test_member_resolve_not_found_returns_empty_matches(fake_setup: dict[str, Any]) -> None:
+async def test_member_resolve_not_found_returns_empty_matches(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {"data": {"members": []}}
 
-    result = server.otask_member_resolve(query="nobody")
+    result = await server.otask_member_resolve(query="nobody")
 
     assert result["ok"] is True
     assert result["data"] == {"resolved": None, "matches": [], "ambiguous": False}
 
 
-def test_member_resolve_validates_query(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_member_resolve(query="   ")
+async def test_member_resolve_validates_query(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_member_resolve(query="   ")
 
     assert result["ok"] is False
     assert result["error"] == "query must not be empty"
@@ -114,35 +114,35 @@ def test_member_resolve_validates_query(fake_setup: dict[str, Any]) -> None:
     assert fake_setup["clients"] == []
 
 
-def test_roles_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_roles_list()
+async def test_roles_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_roles_list()
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/roles"
     assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/roles", "params": None}
 
 
-def test_roles_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_roles_list(ws_slug="00000000-0000-0000-0000-000000000014")
+async def test_roles_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_roles_list(ws_slug="00000000-0000-0000-0000-000000000014")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/roles"
 
 
-def test_workspace_statistics_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_workspace_statistics()
+async def test_workspace_statistics_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_workspace_statistics()
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/statistics"
     assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/statistics", "params": None}
 
 
-def test_workspace_statistics_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_workspace_statistics(ws_slug="00000000-0000-0000-0000-000000000017")
+async def test_workspace_statistics_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_workspace_statistics(ws_slug="00000000-0000-0000-0000-000000000017")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000017/statistics"
 
 
-def test_team_read_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
+async def test_team_read_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
     fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
 
     cases = [
@@ -153,7 +153,7 @@ def test_team_read_tools_return_safe_error_when_ws_missing(fake_setup: dict[str,
     ]
 
     for tool, args in cases:
-        result = tool(**args)
+        result = await tool(**args)
         assert result["ok"] is False
         assert "ws_slug is required" in result["error"]
         assert result["method"] == "GET"

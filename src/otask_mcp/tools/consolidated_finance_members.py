@@ -52,7 +52,7 @@ def register_consolidated_finance_members_tools(
 
     # -- helper proxies ---------------------------------------------------
 
-    def _fetch_payment_object(
+    async def _fetch_payment_object(
         client: Any,
         config: Any,
         *,
@@ -64,7 +64,7 @@ def register_consolidated_finance_members_tools(
         get_endpoint = f"/api/v1/ws/{resolved_ws}/payments/{payment_slug}"
         payment_obj: dict[str, Any] | None = None
         try:
-            current_data = client.request("GET", get_endpoint)
+            current_data = await client.request("GET", get_endpoint)
             payment_obj = extract_payment_object(current_data)
         except OtaskAPIError:
             payment_obj = None
@@ -72,7 +72,7 @@ def register_consolidated_finance_members_tools(
             return payment_obj, None
 
         list_endpoint = f"/api/v1/ws/{resolved_ws}/payments"
-        list_data, list_err = _do_request(
+        list_data, list_err = await _do_request(
             client,
             config,
             "GET",
@@ -98,7 +98,7 @@ def register_consolidated_finance_members_tools(
     # ── Tool 1: otask_payment ──────────────────────────────────────────
 
     @mcp_server.tool(annotations=_ann())
-    def otask_payment(
+    async def otask_payment(
         action: str,
         payment_slug: str | None = None,
         name: str | None = None,
@@ -143,7 +143,7 @@ def register_consolidated_finance_members_tools(
                 compact_params=_compact_params,
             )
             client = ctx.get_client(config)
-            data, err = _do_request(
+            data, err = await _do_request(
                 client,
                 config,
                 method,
@@ -210,7 +210,7 @@ def register_consolidated_finance_members_tools(
 
             client = ctx.get_client(config)
             try:
-                data = client.request(method, endpoint, json=body)
+                data = await client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -255,7 +255,7 @@ def register_consolidated_finance_members_tools(
                 )
 
             client = ctx.get_client(config)
-            current_payment, fetch_err = _fetch_payment_object(
+            current_payment, fetch_err = await _fetch_payment_object(
                 client,
                 config,
                 resolved_ws=resolved_ws,
@@ -266,7 +266,7 @@ def register_consolidated_finance_members_tools(
 
             body = merge_payment_update_body(current_payment, overrides)
             try:
-                data = client.request(method, endpoint, json=body)
+                data = await client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -292,7 +292,7 @@ def register_consolidated_finance_members_tools(
 
             client = ctx.get_client(config)
             try:
-                data = client.request(method, endpoint, json={"lists": payment_ids})
+                data = await client.request(method, endpoint, json={"lists": payment_ids})
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -316,7 +316,7 @@ def register_consolidated_finance_members_tools(
                 }
             )
             client = ctx.get_client(config)
-            data, err = _do_request(
+            data, err = await _do_request(
                 client,
                 config,
                 method,
@@ -347,7 +347,7 @@ def register_consolidated_finance_members_tools(
             body = _compact_params({"format": normalized_format})
             client = ctx.get_client(config)
             try:
-                data = client.request(method, endpoint, json=body or None)
+                data = await client.request(method, endpoint, json=body or None)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -374,7 +374,7 @@ def register_consolidated_finance_members_tools(
                 compact_params=_compact_params,
             )
             client = ctx.get_client(config)
-            data, err = _do_request(
+            data, err = await _do_request(
                 client,
                 config,
                 method,
@@ -390,7 +390,7 @@ def register_consolidated_finance_members_tools(
 
             cat_endpoint = f"/api/v1/ws/{resolved_ws}/payments/categories"
             cat_client = ctx.get_client(config)
-            cat_data, cat_err = _do_request(cat_client, config, method, cat_endpoint)
+            cat_data, cat_err = await _do_request(cat_client, config, method, cat_endpoint)
 
             cat_map: dict[int | str, dict[str, Any]] = {}
             if cat_err is None and cat_data is not None:
@@ -462,7 +462,7 @@ def register_consolidated_finance_members_tools(
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             endpoint = endpoint_template.format(ws_slug=resolved_ws)
             client = ctx.get_client(config)
-            data, err = _do_request(client, config, method, endpoint)
+            data, err = await _do_request(client, config, method, endpoint)
             if err is not None:
                 return err
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -491,7 +491,7 @@ def register_consolidated_finance_members_tools(
 
             client = ctx.get_client(config)
             try:
-                data = client.request(method, endpoint, json=body)
+                data = await client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -510,7 +510,7 @@ def register_consolidated_finance_members_tools(
     # ── Tool 2: otask_member ───────────────────────────────────────────
 
     @mcp_server.tool(annotations=_ann())
-    def otask_member(
+    async def otask_member(
         action: str,
         member_id: int | str | None = None,
         role_id: int | str | None = None,
@@ -540,7 +540,7 @@ def register_consolidated_finance_members_tools(
                 {"page": page, "per_page": per_page, "search": search}
             )
             client = ctx.get_client(config)
-            data, err = _do_request(
+            data, err = await _do_request(
                 client,
                 config,
                 method,
@@ -583,7 +583,7 @@ def register_consolidated_finance_members_tools(
                 ws_slug=resolved_ws, member_id=member_id
             )
             client = ctx.get_client(config)
-            data, err = _do_request(client, config, method, endpoint)
+            data, err = await _do_request(client, config, method, endpoint)
             if err is not None:
                 return err
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -609,7 +609,7 @@ def register_consolidated_finance_members_tools(
 
             endpoint = endpoint_template.format(ws_slug=resolved_ws, id=member_id)
             client = ctx.get_client(config)
-            data, err = _do_request(client, config, method, endpoint)
+            data, err = await _do_request(client, config, method, endpoint)
             if err is not None:
                 return err
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -637,7 +637,7 @@ def register_consolidated_finance_members_tools(
             try:
                 from ._member_resolver import resolve_member
 
-                resolve_result = resolve_member(_query, ws_slug, config=config)
+                resolve_result = await resolve_member(_query, ws_slug, config=config)
             except ValueError as exc:
                 if "workspace" in str(exc).lower():
                     return _missing_ws_error(method=method, endpoint=endpoint_template)
@@ -681,7 +681,7 @@ def register_consolidated_finance_members_tools(
 
             client = ctx.get_client(config)
             try:
-                data = client.request(method, endpoint, json=body)
+                data = await client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -709,7 +709,7 @@ def register_consolidated_finance_members_tools(
 
             client = ctx.get_client(config)
             try:
-                data = client.request(method, endpoint)
+                data = await client.request(method, endpoint)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -737,7 +737,7 @@ def register_consolidated_finance_members_tools(
 
             client = ctx.get_client(config)
             try:
-                data = client.request(method, endpoint)
+                data = await client.request(method, endpoint)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -771,7 +771,7 @@ def register_consolidated_finance_members_tools(
 
             client = ctx.get_client(config)
             try:
-                data = client.request(
+                data = await client.request(
                     method, endpoint, json={"member_id": member_id, "role_id": role_id}
                 )
             except OtaskAPIError as exc:
@@ -809,7 +809,7 @@ def register_consolidated_finance_members_tools(
 
             client = ctx.get_client(config)
             try:
-                data = client.request(method, endpoint, json=body)
+                data = await client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -839,7 +839,7 @@ def register_consolidated_finance_members_tools(
 
             client = ctx.get_client(config)
             try:
-                data = client.request(method, endpoint)
+                data = await client.request(method, endpoint)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -867,7 +867,7 @@ def register_consolidated_finance_members_tools(
 
             client = ctx.get_client(config)
             try:
-                data = client.request(method, endpoint)
+                data = await client.request(method, endpoint)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -886,7 +886,7 @@ def register_consolidated_finance_members_tools(
 
             client = ctx.get_client(config)
             try:
-                data = client.request(method, endpoint)
+                data = await client.request(method, endpoint)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)

@@ -11,16 +11,16 @@ from tests.conftest_tools import last_request
 # ---------------------------------------------------------------------------
 
 
-def test_articles_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_articles_list()
+async def test_articles_list_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_articles_list()
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles"
     assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles", "params": None}
 
 
-def test_articles_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_articles_list(ws_slug="00000000-0000-0000-0000-000000000013")
+async def test_articles_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_articles_list(ws_slug="00000000-0000-0000-0000-000000000013")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000013/articles"
 
@@ -30,7 +30,7 @@ def test_articles_list_uses_explicit_workspace(fake_setup: dict[str, Any]) -> No
 # ---------------------------------------------------------------------------
 
 
-def test_new_read_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
+async def test_new_read_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, Any]) -> None:
     fake_setup["config"] = OtaskConfig(user="user", password="pw", base_url="https://api.test")
 
     cases = [
@@ -41,7 +41,7 @@ def test_new_read_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, 
     ]
 
     for tool, args in cases:
-        result = tool(**args)
+        result = await tool(**args)
         assert result["ok"] is False
         assert "ws_slug is required" in result["error"]
         assert result["method"] == "GET"
@@ -54,22 +54,22 @@ def test_new_read_tools_return_safe_error_when_ws_missing(fake_setup: dict[str, 
 # ---------------------------------------------------------------------------
 
 
-def test_article_get_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_article_get("art-42")
+async def test_article_get_uses_expected_endpoint(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_article_get("art-42")
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles/art-42"
     assert last_request(fake_setup) == {"method": "GET", "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles/art-42", "params": None}
 
 
-def test_article_get_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_article_get("art-7", ws_slug="00000000-0000-0000-0000-000000000013")
+async def test_article_get_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_article_get("art-7", ws_slug="00000000-0000-0000-0000-000000000013")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000013/articles/art-7"
 
 
-def test_article_get_defaults_workspace(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_article_get("art-1")
+async def test_article_get_defaults_workspace(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_article_get("art-1")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles/art-1"
 
@@ -78,8 +78,8 @@ def test_article_get_defaults_workspace(fake_setup: dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_article_create_sends_title_in_body_not_name(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_article_create(name="My Article", content="Some text", parent_id=5)
+async def test_article_create_sends_title_in_body_not_name(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_article_create(name="My Article", content="Some text", parent_id=5)
 
     assert result["ok"] is True
     req = last_request(fake_setup)
@@ -87,8 +87,8 @@ def test_article_create_sends_title_in_body_not_name(fake_setup: dict[str, Any])
     assert "name" not in req["json"]
 
 
-def test_article_create_sends_title_only_when_name_provided(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_article_create(name="Solo Title")
+async def test_article_create_sends_title_only_when_name_provided(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_article_create(name="Solo Title")
 
     assert result["ok"] is True
     req = last_request(fake_setup)
@@ -96,8 +96,8 @@ def test_article_create_sends_title_only_when_name_provided(fake_setup: dict[str
     assert "name" not in req["json"]
 
 
-def test_article_update_sends_title_in_body_not_name(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_article_update(article_slug="art-1", name="Updated Title", content="Updated text")
+async def test_article_update_sends_title_in_body_not_name(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_article_update(article_slug="art-1", name="Updated Title", content="Updated text")
 
     assert result["ok"] is True
     req = last_request(fake_setup)
@@ -105,8 +105,8 @@ def test_article_update_sends_title_in_body_not_name(fake_setup: dict[str, Any])
     assert "name" not in req["json"]
 
 
-def test_article_update_sends_title_only(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_article_update(article_slug="art-2", name="New Title")
+async def test_article_update_sends_title_only(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_article_update(article_slug="art-2", name="New Title")
 
     assert result["ok"] is True
     req = last_request(fake_setup)

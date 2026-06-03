@@ -30,10 +30,10 @@ class FakeClient:
     def __exit__(self, *exc_info: object) -> None:
         return None
 
-    def login(self) -> dict[str, Any]:
+    async def login(self) -> dict[str, Any]:
         return {"token": "t"}
 
-    def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+    async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
         self.requests.append({"method": method, "path": path, "params": params, **kwargs})
         return self.response
 
@@ -69,8 +69,8 @@ def test_company_api_body_maps_website_to_url() -> None:
     assert "website" not in body
 
 
-def test_crm_company_create_maps_website_to_url(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_company_create(name="Acme", website="https://acme.test")
+async def test_crm_company_create_maps_website_to_url(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_company_create(name="Acme", website="https://acme.test")
 
     assert result["ok"] is True
     assert fake_setup["clients"][-1].requests[-1]["json"] == {
@@ -79,30 +79,30 @@ def test_crm_company_create_maps_website_to_url(fake_setup: dict[str, Any]) -> N
     }
 
 
-def test_crm_company_update_uses_company_id(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_company_update(company_id=31570, website="romashka.ru")
+async def test_crm_company_update_uses_company_id(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_company_update(company_id=31570, website="romashka.ru")
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/companies/31570"
     assert fake_setup["clients"][-1].requests[-1]["json"] == {"url": "romashka.ru"}
 
 
-def test_crm_deal_get_accepts_deal_id(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_deal_get(deal_id=65243)
+async def test_crm_deal_get_accepts_deal_id(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_deal_get(deal_id=65243)
 
     assert result["ok"] is True
     assert fake_setup["clients"][-1].requests[0]["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/deals/65243"
 
 
-def test_crm_deal_update_accepts_deal_id(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_crm_deal_update(deal_id=65243, name="Updated")
+async def test_crm_deal_update_accepts_deal_id(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_crm_deal_update(deal_id=65243, name="Updated")
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/deals/65243"
 
 
-def test_article_update_accepts_parent_fields(fake_setup: dict[str, Any]) -> None:
-    result = server.otask_article_update(
+async def test_article_update_accepts_parent_fields(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_article_update(
         "art-1",
         parent_id=38556,
         parent_slug="parent-slug",
@@ -115,11 +115,11 @@ def test_article_update_accepts_parent_fields(fake_setup: dict[str, Any]) -> Non
     }
 
 
-def test_storage_create_folder_resolves_root_parent(fake_setup: dict[str, Any]) -> None:
+async def test_storage_create_folder_resolves_root_parent(fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {
         "meta": {"folder": {"slug": "root-folder-slug"}},
     }
-    result = server.otask_storage_create_folder(name="Clients")
+    result = await server.otask_storage_create_folder(name="Clients")
 
     assert result["ok"] is True
     all_requests = [req for client in fake_setup["clients"] for req in client.requests]
@@ -139,7 +139,7 @@ def test_extract_storage_root_folder_slug_reads_meta_folder() -> None:
     assert slug == "54efa36a-0339-4215-8ac5-1eb57d6d43c0"
 
 
-def test_workspace_cleanup_dry_run(monkeypatch: pytest.MonkeyPatch, fake_setup: dict[str, Any]) -> None:
+async def test_workspace_cleanup_dry_run(monkeypatch: pytest.MonkeyPatch, fake_setup: dict[str, Any]) -> None:
     fake_setup["response"] = {
         "data": {
             "tasks": [
@@ -150,7 +150,7 @@ def test_workspace_cleanup_dry_run(monkeypatch: pytest.MonkeyPatch, fake_setup: 
         "meta": {"total": 2, "last_page": 1},
     }
 
-    result = server.otask_workspace_cleanup(
+    result = await server.otask_workspace_cleanup(
         ws_slug="00000000-0000-0000-0000-000000000001",
         prefix="TEST-",
         entity_types=["tasks"],

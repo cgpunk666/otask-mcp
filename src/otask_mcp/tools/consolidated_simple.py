@@ -47,7 +47,7 @@ def register_consolidated_simple_tools(
     # =========================================================================
 
     @mcp_server.tool(annotations=_ann())
-    def otask_article(
+    async def otask_article(
         action: str,
         article_slug: str | None = None,
         name: str | None = None,
@@ -80,7 +80,7 @@ def register_consolidated_simple_tools(
             endpoint = endpoint_template.format(ws_slug=resolved_ws)
             params = _compact_params({"page": page, "per_page": per_page}) or None
             client = ctx.get_client(config)
-            data, err = _do_request(client, config, method, endpoint, params=params)
+            data, err = await _do_request(client, config, method, endpoint, params=params)
             if err is not None:
                 return err
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -105,7 +105,7 @@ def register_consolidated_simple_tools(
                 ws_slug=resolved_ws, article_slug=article_slug
             )
             client = ctx.get_client(config)
-            data, err = _do_request(client, config, method, endpoint)
+            data, err = await _do_request(client, config, method, endpoint)
             if err is not None:
                 return err
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -138,7 +138,7 @@ def register_consolidated_simple_tools(
 
             client = ctx.get_client(config)
             try:
-                data = client.request(method, endpoint, json=body)
+                data = await client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
 
@@ -158,7 +158,7 @@ def register_consolidated_simple_tools(
                         f"/api/v1/ws/{resolved_ws}/articles/{created_slug}/update"
                     )
                     try:
-                        data = client.request(
+                        data = await client.request(
                             "POST", update_endpoint, json={"content": content}
                         )
                     except OtaskAPIError as exc:
@@ -205,7 +205,7 @@ def register_consolidated_simple_tools(
 
             client = ctx.get_client(config)
             try:
-                data = client.request(method, endpoint, json=body)
+                data = await client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -237,7 +237,7 @@ def register_consolidated_simple_tools(
                 f"/api/v1/ws/{resolved_ws}/articles/{article_slug}/update"
             )
             try:
-                client.request(
+                await client.request(
                     "POST", archive_endpoint, json={"is_archive": True}
                 )
             except OtaskAPIError as exc:
@@ -247,7 +247,7 @@ def register_consolidated_simple_tools(
 
             # Step 2: Permanently delete via DELETE on the article resource.
             try:
-                data = client.request(method, endpoint)
+                data = await client.request(method, endpoint)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
 
@@ -270,7 +270,7 @@ def register_consolidated_simple_tools(
     # =========================================================================
 
     @mcp_server.tool(annotations=_ann())
-    def otask_storage(
+    async def otask_storage(
         action: str,
         folder_slug: str | None = None,
         name: str | None = None,
@@ -317,7 +317,7 @@ def register_consolidated_simple_tools(
 
             client = ctx.get_client(config)
             try:
-                data = client.request(method, endpoint)
+                data = await client.request(method, endpoint)
                 result = _normalize_success(method=method, endpoint=endpoint, data=data)
                 result.setdefault("_meta", {})["action"] = "browse"
                 return result
@@ -325,7 +325,7 @@ def register_consolidated_simple_tools(
                 if exc.status_code == 500 and normalized_folder_slug is None:
                     fallback_endpoint = f"/api/v1/ws/{resolved_ws}/storages/media"
                     try:
-                        data = client.request(method, fallback_endpoint)
+                        data = await client.request(method, fallback_endpoint)
                         result = _normalize_success(
                             method=method,
                             endpoint=fallback_endpoint,
@@ -363,7 +363,7 @@ def register_consolidated_simple_tools(
 
             client = ctx.get_client(config)
             try:
-                data = client.request(method, endpoint, json=body)
+                data = await client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -420,7 +420,7 @@ def register_consolidated_simple_tools(
             last_error: OtaskAPIError | None = None
             for files in file_variants:
                 try:
-                    data = client.request(method, endpoint, files=files)
+                    data = await client.request(method, endpoint, files=files)
                     result = _normalize_success(method=method, endpoint=endpoint, data=data)
                     result.setdefault("_meta", {})["action"] = "upload"
                     return result
@@ -453,7 +453,7 @@ def register_consolidated_simple_tools(
             )
 
             client = ctx.get_client(config)
-            data, err = _do_request(client, config, method, endpoint)
+            data, err = await _do_request(client, config, method, endpoint)
             if err is not None:
                 return err
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -492,7 +492,7 @@ def register_consolidated_simple_tools(
 
             client = ctx.get_client(config)
             try:
-                data = client.request(method, endpoint, json=body)
+                data = await client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -517,7 +517,7 @@ def register_consolidated_simple_tools(
 
             client = ctx.get_client(config)
             try:
-                data = client.request(method, endpoint, json={"ids": media_ids})
+                data = await client.request(method, endpoint, json={"ids": media_ids})
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -537,7 +537,7 @@ def register_consolidated_simple_tools(
     # =========================================================================
 
     @mcp_server.tool(annotations=_ann())
-    def otask_tag(
+    async def otask_tag(
         action: str,
         tag_id: int | str | None = None,
         name: str | None = None,
@@ -597,7 +597,7 @@ def register_consolidated_simple_tools(
             )
             client = ctx.get_client(config)
             try:
-                data = client.request(method, endpoint, json=body)
+                data = await client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -632,7 +632,7 @@ def register_consolidated_simple_tools(
 
             client = ctx.get_client(config)
             try:
-                data = client.request(method, endpoint, json=body)
+                data = await client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -658,7 +658,7 @@ def register_consolidated_simple_tools(
             )
 
             client = ctx.get_client(config)
-            data, err = _do_request(client, config, method, endpoint)
+            data, err = await _do_request(client, config, method, endpoint)
             if err is not None:
                 return err
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -691,7 +691,7 @@ def register_consolidated_simple_tools(
             body = {"position": position}
             client = ctx.get_client(config)
             try:
-                data = client.request(method, endpoint, json=body)
+                data = await client.request(method, endpoint, json=body)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
