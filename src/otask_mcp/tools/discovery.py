@@ -580,6 +580,23 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
         ],
         "next_tool": "otask_crm_funnels_list",
     },
+    "crm-delete": {
+        "summary": "Delete CRM companies and contacts safely.",
+        "tools": [
+            "otask_crm_company_delete",
+            "otask_crm_contact_delete",
+            "otask_crm_companies_list",
+            "otask_crm_contacts_list",
+        ],
+        "example": "otask_crm_company_delete(ws_slug='<your-ws-slug>', company_ids=[12345])",
+        "tips": [
+            "Use numeric ``company_ids`` / ``contact_ids`` from list tools — many CRM rows have ``slug: null``.",
+            "``company_slugs`` / ``contact_slugs`` accept UUID strings; numeric strings are treated as ids.",
+            "By default tools verify deletion; ``ok: false`` with ``error_code=delete_not_verified`` means the oTask API returned success but the record still appears (upstream bug) — delete in the oTask UI.",
+            "Set ``verify_deletion=False`` only when you intentionally skip the post-delete list check.",
+        ],
+        "next_tool": "otask_crm_companies_list",
+    },
     "boards": {
         "summary": "Work with kanban boards and columns.",
         "tools": [
@@ -1019,6 +1036,7 @@ def register_discovery_tools(
                     "tools_status": tools_status,
                 }
             return {
+                "ok": True,
                 "topic": "all",
                 "guide": guide,
                 "available_topics": list(HELP_TOPICS.keys()),
@@ -1030,6 +1048,7 @@ def register_discovery_tools(
             entry = HELP_TOPICS[resolved_key]
             nt = entry.get("next_tool")
             return {
+                "ok": True,
                 "topic": resolved_key,
                 "guide": entry,
                 "available_topics": list(HELP_TOPICS.keys()),
@@ -1041,6 +1060,7 @@ def register_discovery_tools(
         endpoint_results = search_endpoints(query=normalized, limit=5)
 
         return {
+            "ok": True,
             "topic": topic,
             "guide": None,
             "available_topics": list(HELP_TOPICS.keys()),

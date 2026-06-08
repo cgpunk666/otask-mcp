@@ -104,10 +104,16 @@ async def test_crm_company_custom_fields_list(fake_setup: dict[str, Any]) -> Non
     assert last_request(fake_setup)["path"].endswith("/crm/companies/custom-fields")
 
 
-async def test_crm_company_delete_bulk(fake_setup: dict[str, Any]) -> None:
-    result = await server.otask_crm_company_delete(company_ids=[1, 2])
+async def test_crm_company_delete_bulk(monkeypatch: pytest.MonkeyPatch) -> None:
+    from tests.test_crm_bulk_delete import CrmDeleteVerifyFakeClient
+
+    client = CrmDeleteVerifyFakeClient()
+    monkeypatch.setattr(server, "_get_client", lambda config=None: client)
+
+    result = await server.otask_crm_company_delete(company_ids=[1, 2], ws_slug=WS)
     assert result["ok"] is True
-    assert last_request(fake_setup)["json"] == {"lists": [1, 2]}
+    delete_req = next(r for r in client.requests if r["method"] == "DELETE")
+    assert delete_req["json"] == {"lists": [1, 2]}
 
 
 async def test_crm_deal_complete(fake_setup: dict[str, Any]) -> None:

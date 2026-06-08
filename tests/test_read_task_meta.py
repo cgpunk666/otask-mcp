@@ -538,6 +538,7 @@ async def test_task_patch_missing_ws_returns_error(monkeypatch: pytest.MonkeyPat
 async def test_help_exact_topic() -> None:
     result = await server.otask_help(topic="payments")
 
+    assert result.get("ok") is True
     assert result["topic"] == "payments"
     assert result["guide"]["summary"] == "List, create, and analyze payments."
     assert "otask_payments_list" in result["guide"]["tools"]

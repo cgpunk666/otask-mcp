@@ -7,6 +7,13 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
+from otask_mcp.tools._crm_bulk_delete import (
+    apply_delete_verification_meta,
+    find_companies_still_present,
+    find_contacts_still_present,
+    resolve_company_ids_for_bulk_delete,
+    resolve_contact_ids_for_bulk_delete,
+)
 from otask_mcp.tools._crm_helpers import (
     build_crm_company_api_body,
     build_crm_contact_api_body,
@@ -115,6 +122,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
         custom_fields: dict[str, Any] | None = None,
         company_ids: list[int | str] | None = None,
         ids: list[int | str] | None = None,
+        company_slugs: list[int | str] | None = None,
         query: str | None = None,
         page: int | None = None,
         limit: int | None = None,
@@ -128,7 +136,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
         ``create``: Create a new company (``name`` is required).
         ``update``: Update a company by ``company_slug`` or ``company_id``.
         ``get``: Fetch one company (decoded ``custom_fields``, ``website`` alias).
-        ``delete``: Bulk-delete companies (``company_ids`` or ``ids``).
+        ``delete``: Bulk-delete companies (``company_ids``, ``ids``, or ``company_slugs``).
         """
 
         action = action.strip().lower()
@@ -237,19 +245,33 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             endpoint = endpoint_template.format(ws_slug=resolved_ws)
-            effective_ids = company_ids if company_ids is not None else ids
+            client = ctx.get_client(config)
+            effective_ids, resolve_errors = await resolve_company_ids_for_bulk_delete(
+                client,
+                resolved_ws,
+                company_ids=company_ids,
+                ids=ids,
+                company_slugs=company_slugs,
+            )
             if not effective_ids:
                 return _validation_error(
                     method=method,
                     endpoint=endpoint,
-                    error="company_ids must not be empty",
+                    error="company_ids, ids, or company_slugs must not be empty",
                 )
-            client = ctx.get_client(config)
             try:
                 data = await client.request(method, endpoint, json={"lists": effective_ids})
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
-            return _normalize_success(method=method, endpoint=endpoint, data=data)
+            result = _normalize_success(method=method, endpoint=endpoint, data=data)
+            still = await find_companies_still_present(client, resolved_ws, effective_ids)
+            return apply_delete_verification_meta(
+                result,
+                entity_label="company",
+                requested_ids=effective_ids,
+                still_present_ids=still,
+                resolve_errors=resolve_errors or None,
+            )
 
         if action == "update":
             method = "PATCH"
@@ -325,6 +347,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
         contact_id: int | str | None = None,
         contact_ids: list[int | str] | None = None,
         ids: list[int | str] | None = None,
+        contact_slugs: list[int | str] | None = None,
         name: str | None = None,
         email: str | None = None,
         phone: str | None = None,
@@ -343,7 +366,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
         ``create``: Create a contact (``name`` is required).
         ``update``: Update a contact by ``contact_slug``.
         ``get``: Fetch one contact by ``contact_slug`` or ``contact_id``.
-        ``delete``: Bulk-delete contacts (``contact_ids`` or ``ids``).
+        ``delete``: Bulk-delete contacts (``contact_ids``, ``ids``, or ``contact_slugs``).
         """
 
         action = action.strip().lower()
@@ -463,19 +486,33 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             endpoint = endpoint_template.format(ws_slug=resolved_ws)
-            effective_ids = contact_ids if contact_ids is not None else ids
+            client = ctx.get_client(config)
+            effective_ids, resolve_errors = await resolve_contact_ids_for_bulk_delete(
+                client,
+                resolved_ws,
+                contact_ids=contact_ids,
+                ids=ids,
+                contact_slugs=contact_slugs,
+            )
             if not effective_ids:
                 return _validation_error(
                     method=method,
                     endpoint=endpoint,
-                    error="contact_ids must not be empty",
+                    error="contact_ids, ids, or contact_slugs must not be empty",
                 )
-            client = ctx.get_client(config)
             try:
                 data = await client.request(method, endpoint, json={"lists": effective_ids})
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
-            return _normalize_success(method=method, endpoint=endpoint, data=data)
+            result = _normalize_success(method=method, endpoint=endpoint, data=data)
+            still = await find_contacts_still_present(client, resolved_ws, effective_ids)
+            return apply_delete_verification_meta(
+                result,
+                entity_label="contact",
+                requested_ids=effective_ids,
+                still_present_ids=still,
+                resolve_errors=resolve_errors or None,
+            )
 
         return _validation_error(
             method="POST",

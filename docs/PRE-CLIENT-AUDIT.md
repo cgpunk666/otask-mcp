@@ -167,3 +167,21 @@ python scripts/live_smoke_test_space_2.py
 | PRE-CLIENT-AUDIT | `docs/PRE-CLIENT-AUDIT.md` |
 | Run smoke | `python scripts/live_smoke_test_space_2.py` |
 
+------------------
+
+## Расширенный E2E прогон (test_space_2)
+
+**Дата:** 2026-06-03  
+**Скрипт:** `python scripts/comprehensive_live_test_space_2.py`  
+**Отчёт:** [`LIVE-E2E-test_space_2-2026-06-03.md`](LIVE-E2E-test_space_2-2026-06-03.md)
+
+| Метрика | Значение |
+|---------|----------|
+| Шагов | 63 |
+| OK | 56 |
+| Fail | 0 |
+| Skip | 7 |
+| Tools live | 50 / 274 |
+
+Сценарии: A (брендинг-проект), B (операционка), C (cleanup), extra read-only probes.
+Сравнение с коротким smoke: 32 OK / 5 skip / 0 fail (37 шагов).

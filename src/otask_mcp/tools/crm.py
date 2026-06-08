@@ -7,6 +7,13 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
+from otask_mcp.tools._crm_bulk_delete import (
+    apply_delete_verification_meta,
+    find_companies_still_present,
+    find_contacts_still_present,
+    resolve_company_ids_for_bulk_delete,
+    resolve_contact_ids_for_bulk_delete,
+)
 from otask_mcp.tools._crm_helpers import (
     build_crm_company_api_body,
     build_crm_contact_api_body,
@@ -1032,9 +1039,18 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
     async def otask_crm_company_delete(
         company_ids: list[int | str] | None = None,
         ids: list[int | str] | None = None,
+        company_slugs: list[int | str] | None = None,
         ws_slug: str | None = None,
+        verify_deletion: bool = True,
     ) -> dict[str, Any]:
-        """Bulk-delete CRM companies (``lists`` body)."""
+        """Bulk-delete CRM companies (``lists`` body).
+
+        Pass numeric ids via ``company_ids`` / ``ids``, or UUID/slug strings via
+        ``company_slugs`` (numeric strings are treated as ids). When
+        ``verify_deletion`` is True (default), re-lists each id and sets ``ok: false``
+        with ``error_code=delete_not_verified`` if the API reported success but the
+        company still exists (known oTask upstream bug).
+        """
 
         method = "DELETE"
         config = ctx.config_factory()
@@ -1043,23 +1059,52 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
-        effective_ids = company_ids or ids
-        if not effective_ids:
-            return _validation_error(method=method, endpoint=endpoint, error="company_ids must not be empty")
         client = ctx.get_client(config)
+        effective_ids, resolve_errors = await resolve_company_ids_for_bulk_delete(
+            client,
+            resolved_ws,
+            company_ids=company_ids,
+            ids=ids,
+            company_slugs=company_slugs,
+        )
+        if not effective_ids:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="company_ids, ids, or company_slugs must not be empty"
+                + (f"; {'; '.join(resolve_errors)}" if resolve_errors else ""),
+            )
         try:
             data = await client.request(method, endpoint, json={"lists": effective_ids})
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        if verify_deletion:
+            still = await find_companies_still_present(client, resolved_ws, effective_ids)
+            apply_delete_verification_meta(
+                result,
+                entity_label="company",
+                requested_ids=effective_ids,
+                still_present_ids=still,
+                resolve_errors=resolve_errors or None,
+            )
+        elif resolve_errors:
+            result.setdefault("_meta", {})["resolve_warnings"] = resolve_errors
+        return result
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
     async def otask_crm_contact_delete(
         contact_ids: list[int | str] | None = None,
         ids: list[int | str] | None = None,
+        contact_slugs: list[int | str] | None = None,
         ws_slug: str | None = None,
+        verify_deletion: bool = True,
     ) -> dict[str, Any]:
-        """Bulk-delete CRM contacts (``lists`` body)."""
+        """Bulk-delete CRM contacts (``lists`` body).
+
+        Accepts ``contact_ids`` / ``ids`` / ``contact_slugs``. Verifies deletion by
+        default; see ``otask_crm_company_delete`` for ``delete_not_verified`` behavior.
+        """
 
         method = "DELETE"
         config = ctx.config_factory()
@@ -1068,15 +1113,38 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
-        effective_ids = contact_ids or ids
-        if not effective_ids:
-            return _validation_error(method=method, endpoint=endpoint, error="contact_ids must not be empty")
         client = ctx.get_client(config)
+        effective_ids, resolve_errors = await resolve_contact_ids_for_bulk_delete(
+            client,
+            resolved_ws,
+            contact_ids=contact_ids,
+            ids=ids,
+            contact_slugs=contact_slugs,
+        )
+        if not effective_ids:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="contact_ids, ids, or contact_slugs must not be empty"
+                + (f"; {'; '.join(resolve_errors)}" if resolve_errors else ""),
+            )
         try:
             data = await client.request(method, endpoint, json={"lists": effective_ids})
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        if verify_deletion:
+            still = await find_contacts_still_present(client, resolved_ws, effective_ids)
+            apply_delete_verification_meta(
+                result,
+                entity_label="contact",
+                requested_ids=effective_ids,
+                still_present_ids=still,
+                resolve_errors=resolve_errors or None,
+            )
+        elif resolve_errors:
+            result.setdefault("_meta", {})["resolve_warnings"] = resolve_errors
+        return result
 
     @mcp_server.tool(annotations=_ann())
     async def otask_crm_company_duplicate(

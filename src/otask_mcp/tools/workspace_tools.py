@@ -7,6 +7,10 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
+from otask_mcp.tools._crm_bulk_delete import (
+    _coerce_numeric_id,
+    find_companies_still_present,
+)
 from otask_mcp.tools._envelopes import extract_project_items, unwrap_list
 from otask_mcp.tools._pagination import paginate_all
 
@@ -234,12 +238,21 @@ def register_workspace_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[s
                 )
                 return None
             if entity_type == "crm_companies":
-                company_id = entity_id if entity_id is not None else ref
+                raw_id = entity_id if entity_id is not None else ref
+                company_id = _coerce_numeric_id(raw_id)
+                if company_id is None:
+                    return f"invalid company id: {raw_id!r}"
                 await client.request(
                     "DELETE",
                     f"/api/v1/ws/{resolved_ws}/crm/companies",
                     json={"lists": [company_id]},
                 )
+                still = await find_companies_still_present(client, resolved_ws, [company_id])
+                if still:
+                    return (
+                        f"delete_not_verified: company id {company_id} still listed after API success "
+                        "(known oTask bulk DELETE issue)"
+                    )
                 return None
             if entity_type == "crm_deals":
                 deal_id = entity_id if entity_id is not None else ref

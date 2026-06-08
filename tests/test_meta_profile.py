@@ -220,6 +220,7 @@ async def test_all_help_topics_present() -> None:
         "payments",
         "articles",
         "crm-deal",
+        "crm-delete",
         "boards",
         "performance",
         "members",

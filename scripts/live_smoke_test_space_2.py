@@ -386,11 +386,19 @@ async def run_battery(server: Any, state: SmokeState) -> list[StepResult]:
     if comp.get("ok"):
         company_slug = _extract_identifier(comp, "slug", "company", "company_slug")
         company_id = _extract_identifier(comp, "id", "company_id")
-        if company_slug:
+        if company_id or company_slug:
             state.cleanup.append(
-                ("company", lambda s=company_slug: server.otask_crm_company_delete(ws_slug=ws, company_slugs=[s]))
+                (
+                    "company",
+                    lambda s=company_slug, cid=company_id: server.otask_crm_company_delete(
+                        ws_slug=ws,
+                        company_ids=[cid] if cid is not None else None,
+                        company_slugs=[s] if cid is None and s else None,
+                    ),
+                )
             )
-            await record("crm", "company_get", server.otask_crm_company_get(company=company_slug, ws_slug=ws))
+            company_ref = company_slug or company_id
+            await record("crm", "company_get", server.otask_crm_company_get(company=company_ref, ws_slug=ws))
 
     await record("crm", "contact_create", server.otask_crm_contact_create(ws_slug=ws, name=f"{PREFIX} Contact"))
     funnels = await server.otask_crm_funnels_list(ws_slug=ws)
