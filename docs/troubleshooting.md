@@ -1,6 +1,6 @@
 # Диагностика проблем (Troubleshooting)
 
-> Актуально для `otask-mcp v1.3.0+`
+> Актуально для `otask-mcp v1.6.1+`
 
 ## `otask_auth_status`: нет кредов
 

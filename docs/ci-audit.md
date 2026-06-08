@@ -1,12 +1,12 @@
 ﻿# CI audit (WP1 → input for WP6)
-Audit date: 2026-05-30 · branch `wp1/repo-hygiene` · repo `pafozz/otask-mcp`.
+Audit date: 2026-06-03 · branch `main` · repo `pafozz/otask-mcp`.
 
 ## Workflows
 
 | Workflow | Trigger | What runs |
 |----------|---------|-----------|
 | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | push/PR → `main`, `master` | `pip install -e .` → ruff → mypy → `pip wheel` |
-| [`.github/workflows/quality.yml`](../.github/workflows/quality.yml) | push/PR → `main`, `master` | Same lint/type/build + import smoke (`otask_mcp`, config, client, server) |
+| [`.github/workflows/quality.yml`](../.github/workflows/quality.yml) | push/PR → `main`, `master` | ruff → mypy → **pytest** → wheel + import smoke |
 | [`.github/workflows/nightly-drift.yml`](../.github/workflows/nightly-drift.yml) | cron 02:17 UTC + manual | Coverage/observability/SLO/live-smoke/preflight/drift scripts → artifact upload |
 
 ## Covered today
@@ -19,8 +19,8 @@ Audit date: 2026-05-30 · branch `wp1/repo-hygiene` · repo `pafozz/otask-mcp`.
 
 ## Gaps (WP6 backlog)
 
-1. **No pytest in any workflow** — 572 tests never run in CI despite README claiming “650+ tests / CI”.
-2. **`ci.yml` vs `quality.yml` overlap** — duplicate ruff/mypy/wheel; neither runs tests; consolidate or split responsibilities.
+1. **`ci.yml` does not run pytest** — only `quality.yml` runs the full **747**-test suite; consider adding pytest to `ci.yml` or dropping duplicate workflow.
+2. **`ci.yml` vs `quality.yml` overlap** — duplicate ruff/mypy/wheel; consolidate or split responsibilities.
 3. **Nightly drift references missing scripts** (workflow will fail if triggered):
    - `scripts/generate_coverage_report.py`
    - `scripts/generate_observability_report.py`

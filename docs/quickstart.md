@@ -11,7 +11,7 @@
 ## 2) Установка
 
 ```bash
-git clone <repo-url> otask-mcp
+git clone https://github.com/pafozz/otask-mcp.git otask-mcp
 cd otask-mcp
 python -m venv .venv
 . .venv/bin/activate

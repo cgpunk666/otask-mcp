@@ -12,11 +12,11 @@
 
 ## Коротко о важном
 
-- Версия: **1.6.0**
+- Версия: **1.6.1**
 - Python: **3.11+**
-- Инструментов: **224** (full profile; consolidated exposed ~164; meta — 6 discovery tools, incl. `otask_call_batch`)
-- Покрытие каталога API: **~70%** (169/242 endpoints mapped; см. `docs/coverage-matrix.md`)
-- Тестов: **730**
+- Инструментов: **274** (full profile; consolidated exposed **214**; meta — 6 discovery tools, incl. `otask_call_batch`)
+- Покрытие каталога API: **95%** (230/242 endpoints mapped; см. `docs/coverage-matrix.md`)
+- Тестов: **747**
 - **Async:** `httpx.AsyncClient`; `otask_call_batch` — до 5 параллельных вызовов
 - Default профиль инструментов: **`meta`** (минимум tool-noise)
 - Ключевые фичи: batch-вызовы, response compaction (auto-strip метаданных), schema cache, search auto-expand (124-term RU→EN словарь / domain синонимы), bulk workspace cleanup
@@ -27,12 +27,18 @@
   - `full` — полный каталог инструментов для edge-cases и глубокого админства.
   - scoped-профили — узкие доменные срезы (tasks/crm/projects/finance и т.д.).
 
+### Новое в v1.6.1
+
+- **Post-1.6.0 gap closure:** +50 tools (projects media/import, task intervals/custom fields, workspace admin, CRM bulk delete и др.) — см. `docs/coverage-matrix.md`
+- **CRM bulk delete:** slug-aware company/contact delete с post-delete verification; help topic `crm-delete`
+- **Live E2E:** `scripts/comprehensive_live_test_space_2.py` + отчёт `docs/LIVE-E2E-test_space_2-2026-06-03.md`
+- **Каталог:** **274** tools (full); endpoint map **230/242 (95%)**; CI budget consolidated+short **222** tools
+
 ### Новое в v1.6.0
 
 - **Async core (WP5):** все инструменты `async def`, общий `httpx.AsyncClient`, retry/login/401 как в sync
 - **`otask_call_batch`:** до **5** параллельных proxied-вызовов (`asyncio.gather`), порядок результатов сохраняется
 - **~34 новых инструмента:** CRM custom fields + tasks board, finance category CRUD/import, clients import/delete, roles/comments CRUD, `otask_task_complete` + guardrail против «✅ в description»
-- **Каталог:** 224 tools (full); endpoint map 169/242 — отложенные gaps в `docs/coverage-matrix.md`
 
 ### Новое в v1.5.1
 
@@ -80,7 +86,7 @@ git clone https://github.com/pafozz/otask-mcp.git
 cd otask-mcp
 ```
 
-Для воспроизводимой установки пиньте тег: `git checkout v1.6.0` (или актуальный из [CHANGELOG.md](CHANGELOG.md)).
+Для воспроизводимой установки пиньте тег: `git checkout v1.6.1` (или актуальный из [CHANGELOG.md](CHANGELOG.md)).
 
 > Старые release zip на GitHub лучше не раздавать клиентам — только clone или pin по тегу.
 
@@ -215,7 +221,7 @@ Generic HTTP к `/api/v1/` для эндпоинтов без typed tool. **Вы
 ```bash
 cd otask-mcp
 git fetch --tags
-git checkout v1.3.0       # целевая версия
+git checkout v1.6.1       # целевая версия
 pip install -e .
 ```
 
@@ -223,9 +229,9 @@ pip install -e .
 
 ### Гарантии качества
 
-- **650+ тестов** — unit-тесты, интеграционные тесты API, property-based и сценарные тесты
-- **CI** — `ruff` (линтер + форматтер) и `mypy` (строгая типизация) на каждом PR
-- **Contract smoke tests** — проверка сигнатур 189 инструментов на соответствие заявленной JSON-схеме
+- **747 тестов** — unit-тесты, интеграционные тесты API, property-based и сценарные тесты
+- **CI** — `ruff`, `mypy`, `pytest` на каждом PR (см. `.github/workflows/quality.yml`)
+- **Contract smoke tests** — проверка сигнатур **274** инструментов на соответствие заявленной JSON-схеме
 - **MCP protocol conformance** — валидация `tools/list`, `tools/call`, `prompts/list`, `resources/list` согласно спецификации MCP
 - **Schema cache** — JSON-схемы инструментов кешируются на время жизни сервера для предсказуемой производительности
 
@@ -238,11 +244,11 @@ pip install -e .
 
 ### For integrators
 
-**Version policy:** This project uses SemVer 2.0.0. PATCH and MINOR releases are backward-compatible — safe to upgrade without config changes. MAJOR releases include migration notes in CHANGELOG.md. Pin Git tags (`v1.3.0`) or PyPI versions (`otask-mcp==1.3.0`) for reproducible deployments.
+**Version policy:** This project uses SemVer 2.0.0. PATCH and MINOR releases are backward-compatible — safe to upgrade without config changes. MAJOR releases include migration notes in CHANGELOG.md. Pin Git tags (`v1.6.1`) or PyPI versions (`otask-mcp==1.6.1`) for reproducible deployments.
 
 **Rollback:** `git checkout v<prev> && pip install -e .` — environment variables are stable across PATCH/MINOR releases.
 
-**Quality:** All 189 tools have contract smoke tests. CI enforces ruff + mypy + pytest on every PR. If a tool's behavior deviates from its schema, it's a bug — check CHANGELOG.md for known issues and workarounds.
+**Quality:** All **274** tools have contract smoke tests. CI enforces ruff + mypy + pytest on every PR. If a tool's behavior deviates from its schema, it's a bug — check CHANGELOG.md for known issues and workarounds.
 
 ---
 
@@ -258,6 +264,9 @@ pip install -e .
 - Helpers anti-patterns: [docs/anti-patterns-helpers.md](docs/anti-patterns-helpers.md)
 - Third-party licenses: [docs/LICENSES.md](docs/LICENSES.md)
 - CI audit: [docs/ci-audit.md](docs/ci-audit.md)
+- Pre-client audit: [docs/PRE-CLIENT-AUDIT.md](docs/PRE-CLIENT-AUDIT.md)
+- Live E2E report (test_space_2): [docs/LIVE-E2E-test_space_2-2026-06-03.md](docs/LIVE-E2E-test_space_2-2026-06-03.md)
+- API coverage matrix: [docs/coverage-matrix.md](docs/coverage-matrix.md)
 
 ---
 

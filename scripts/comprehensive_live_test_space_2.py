@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Comprehensive live E2E battery for test_space_2 (otask MCP v1.6.0).
+"""Comprehensive live E2E battery for test_space_2 (otask MCP v1.6.1).
 
 Usage:
   Load OTASK_USER / OTASK_PASSWORD / OTASK_BASE_URL (e.g. from Cursor mcp.json user-otask env)
@@ -944,7 +944,7 @@ def _write_reports(
         f"- **Workspace:** test_space_2 (`{WS_SLUG}`)",
         f"- **Дата (UTC):** {datetime.now(UTC).strftime('%Y-%m-%d %H:%M')}",
         f"- **Префикс сущностей:** `{PREFIX}`",
-        f"- **MCP:** v1.6.0 (async server, commit 112c10a)",
+        f"- **MCP:** v1.6.1 (async server)",
         "",
         "## Executive summary",
         "",

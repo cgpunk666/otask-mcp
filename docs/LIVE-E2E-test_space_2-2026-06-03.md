@@ -3,7 +3,7 @@
 - **Workspace:** test_space_2 (`dffff1cd-53e4-473b-a3d4-4e7b1e7ac93e`)
 - **Дата (UTC):** 2026-06-03 18:28
 - **Префикс сущностей:** `[LIVE-E2E]`
-- **MCP:** v1.6.0 (async server, commit 112c10a)
+- **MCP:** v1.6.1 (async server; report generated on v1.6.0 baseline, metrics refreshed in v1.6.1 doc sync)
 
 ## Executive summary
 

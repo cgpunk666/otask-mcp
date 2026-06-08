@@ -24,7 +24,14 @@ mypy src/otask_mcp
 python -m pip wheel . --no-deps
 ```
 
-4. Обнови документацию/чейнджлог при необходимости.
+4. При добавлении/удалении tools — перегенерируй артефакты и обнови CHANGELOG:
+
+```bash
+python scripts/generate_tool_inventory.py
+python scripts/generate_coverage_matrix.py
+```
+
+Затем синхронизируй метрики в `README.md` (tool count, coverage %, test count) и `CHANGELOG.md`.
 5. Открой PR по шаблону.
 
 ## Code style
@@ -51,4 +58,4 @@ Consolidated tools используют один инструмент с пар�
 1. Добавь функцию-обработчик в соответствующий `consolidated_*.py`.
 2. Перечисли поддерживаемые actions в docstring.
 3. Добавь тесты для каждого action.
-4. Обнови `docs/tool-inventory.md`.
+4. Запусти `python scripts/generate_tool_inventory.py` (не редактируй `docs/tool-inventory.md` вручную).

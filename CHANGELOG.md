@@ -7,26 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-06-03
+
+Post-1.6.0 gap closure, CRM delete hardening, live E2E, full doc sync. Full profile **274** tools; catalog endpoint mapping **230/242 (95%)**.
+
 ### Added
 
+- **Post-1.6.0 gap closure (~50 tools)**: project manager views/import, media download/upload/rename, notes reorder/pin/PDF, applications widget CRUD, bulk project task/payment ops, task per-field custom-field attach/set/detach, interval CRUD, calendar load-more, task import/temp upload, team invite inbox, workspace lifecycle admin, KB article children, payments member picker, storage bulk download — see `docs/coverage-matrix.md`
 - **`otask_crm_tasks_bulk_delete`**: bulk CRM board task removal (`DELETE /crm/tasks`)
-- **`tests/test_coverage_matrix_generator.py`**: regression tests for coverage scanner aliases
-- **Coverage matrix scanner v2** (`scripts/generate_coverage_matrix.py`): path-param canonicalization, method/endpoint aliases, `_simple()` scan, `MANUAL_MAPPINGS` for UI-duplicate routes — **230/242 mapped**, **0 Phase 2 gaps**, **12 intentional** (auth/account/onboarding)
+- **CRM bulk delete verification** (`_crm_bulk_delete.py`): slug-aware company/contact delete with post-delete presence check; `company_slugs` / `contact_slugs` on consolidated CRM tools
+- **`scripts/comprehensive_live_test_space_2.py`**: extended live battery (63 steps) for workspace `test_space_2`
+- **`scripts/live_smoke_test_space_2.py`**: async live smoke for `test_space_2`
+- **`docs/PRE-CLIENT-AUDIT.md`**, **`docs/LIVE-E2E-test_space_2-2026-06-03.{md,json}`**: pre-demo audit and E2E report
+- **`tests/test_coverage_matrix_generator.py`**, **`tests/test_crm_bulk_delete.py`**: regression coverage for scanner aliases and CRM delete helpers
+- **Coverage matrix scanner v2** (`scripts/generate_coverage_matrix.py`): path-param canonicalization, method/endpoint aliases, `_simple()` scan, `MANUAL_MAPPINGS` — **230/242 mapped**, **0 Phase 2 gaps**, **12 intentional**
+- **Help topic `crm-delete`**: playbook for slug/ID bulk company/contact removal
 
 ### Changed
 
 - **Members**: `otask_members_list` falls back to `GET …/members/list`; `otask_member_cancel_invite` tries `DELETE …/invite` after `…/cancel` 404
-- **`docs/coverage-matrix.md`**: regenerated with scanner notes section
+- CI token budget `consolidated+short`: **222** tools / **100k** schema chars (was 170 / 85k)
+- **`docs/tool-inventory.md`**, **`docs/coverage-matrix.md`**: regenerated; inventory generator budgets aligned with `tests/test_budget.py`
+- **Docs sync**: README, CONTRIBUTING, SECURITY, cookbook, client-config, troubleshooting, guardrails, enterprise-roadmap, ci-audit, PRE-CLIENT-AUDIT — metrics updated to v1.6.1 / 274 tools / 95% coverage / 747 tests
+- Версия: 1.6.0 → **1.6.1** (`pyproject.toml`, `__init__.py`)
 
-### Added (prior batch)
+### Quality
 
-- **Post-1.6.0 gap closure (~45 tools)**: project manager views/import, media download/upload/rename, notes reorder/pin/PDF, applications widget CRUD, bulk project task/payment ops, task per-field custom-field attach/set/detach, interval CRUD, calendar load-more, task import/temp upload, team invite inbox, workspace lifecycle admin, KB article children, payments member picker, storage bulk download — see `docs/coverage-matrix.md`
-- **`scripts/live_smoke_test_space_2.py`**: async live battery for workspace `test_space_2` (`dffff1cd-53e4-473b-a3d4-4e7b1e7ac93e`)
-- **`docs/PRE-CLIENT-AUDIT.md`**: pre-demo audit (RU/EN) with coverage, smoke results, top-10 improvements, go/no-go
-
-### Changed
-
-- CI token budget `consolidated+short`: **220** tools / **100k** schema chars (was 170 / 85k)
+- **747** tests passing (`pytest -q`); `ruff check src tests` and `mypy src/otask_mcp` clean
 
 ## [1.6.0] - 2026-06-03
 

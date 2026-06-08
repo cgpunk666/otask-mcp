@@ -1,6 +1,6 @@
 # Enterprise-prod roadmap
 
-> **Note (2026-05-30):** Shipped milestones are tracked in [CHANGELOG.md](../CHANGELOG.md) (see **v1.5.0** for EXEC-0530). This roadmap remains a forward-looking plan.
+> **Note (2026-06-03):** Shipped milestones are tracked in [CHANGELOG.md](../CHANGELOG.md) (see **v1.6.1** for post-1.6.0 gap closure). This roadmap remains a forward-looking plan.
 
 Цель: довести `otask-mcp` до уровня enterprise-prod с предсказуемой надежностью, управляемыми релизами, наблюдаемостью и безопасностью без регрессий для текущих интеграций.
 
@@ -13,11 +13,12 @@
   - *Evidence-driven quality*: каждое требование подтверждается тестами/метриками.
   - *Backward compatibility first*: несовместимые изменения только через контролируемый процесс.
 
-## Current status: v1.5.0 ✅ RELEASED
+## Current status: v1.6.1 ✅ RELEASED
 
-- **189 tools** (full profile; see [tool-inventory.md](tool-inventory.md)), consolidated profile matches full catalog size in current inventory
-- **16 source files** under `tools/` (10 domain + 3 consolidated + 3 helpers)
-- CI: `ruff check`, `mypy`, `pip wheel`, import verification (`quality.yml`)
+- **274 tools** (full profile; **214** consolidated exposed — see [tool-inventory.md](tool-inventory.md))
+- **95% API catalog coverage** (230/242 endpoints — see [coverage-matrix.md](coverage-matrix.md))
+- **20+ source files** under `tools/` (domain modules + consolidated + helpers)
+- CI: `ruff check`, `mypy`, **`pytest`**, `pip wheel`, import verification (`quality.yml`)
 - Automatic retry with exponential backoff for 5xx/network errors
 - Pagination helper with `auto_paginate` on list tools
 - Feature-gated endpoint handling (`feature_unavailable` error code)

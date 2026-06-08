@@ -1,4 +1,4 @@
-# Pre-client audit — oTask MCP (v1.6.0 + post-1.6.0 hardening)
+# Pre-client audit — oTask MCP (v1.6.1)
 
 **Дата:** 2026-06-03  
 **Workspace для live-тестов:** `test_space_2` — `dffff1cd-53e4-473b-a3d4-4e7b1e7ac93e` (team_id 15125)  
@@ -14,8 +14,8 @@
 | Сопоставлено с MCP (эвристика + aliases `generate_coverage_matrix.py`) | **230 (95.0%)** |
 | Осталось UNMAPPED в матрице | **0** |
 | Намеренно без tool (auth/account/onboarding) | **12** |
-| Инструментов MCP (full profile, `otask_*` в server) | **~264** (+~40 к 224 на v1.6.0) |
-| Тесты `pytest -q` | **742+** (зелёные) |
+| Инструментов MCP (full profile, `otask_*` в server) | **274** |
+| Тесты `pytest -q` | **747** (зелёные) |
 | `ruff` / `mypy` | clean |
 
 ### Что добавлено (~45 tools, модуль `post160_gaps.py`)
@@ -151,7 +151,7 @@ python scripts/live_smoke_test_space_2.py
 - Выдать/подтвердить **OTASK_*** env для `test_space_2` в shell или `.env` (в Cursor MCP: user/password/base URL; **нет** `OTASK_API_TOKEN`, **нет** default ws_slug в config — задавать вручную или `OTASK_DEFAULT_WS_SLUG`)
 - Если cleanup падает с **404/405** — зафиксировать slug в smoke-отчёте и удалить вручную в UI
 - Исправить **otask_call_batch** и **payment category_create** payload; перепроверить **task slug** extraction после create
-- Решение: bump **1.6.1** vs оставить **1.6.0** + `[Unreleased]` после успешного повторного smoke
+- **Решено:** выпущен **v1.6.1** (gap closure + doc sync + CRM bulk delete verification)
 
 ---
 
@@ -159,9 +159,10 @@ python scripts/live_smoke_test_space_2.py
 
 | Item | Value |
 |------|-------|
-| Part 1 tools added | **~40** (224 → **264** `otask_*`) |
+| Part 1 tools added | **+50** (224 → **274** `otask_*`) |
 | Coverage | **230/242 (95.0%)**, **0** Phase 2 gaps, **12** intentional |
-| Tests | **742+** green |
+| Tests | **747** green |
+| Release | **v1.6.1** |
 | Part 2 smoke | **32 OK / 0 fail / 5 skip** on `test_space_2` (2026-06-03 17:28 UTC) |
 | Smoke report | `docs/live-smoke-test_space_2-2026-06-03.md` |
 | PRE-CLIENT-AUDIT | `docs/PRE-CLIENT-AUDIT.md` |

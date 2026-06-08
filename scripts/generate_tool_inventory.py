@@ -38,28 +38,31 @@ def _build_enhanced_inventory(server_path: Path) -> dict:
     # Add profile summary section
     profiles = report.get("profiles", {})
 
-    # Budget reference (v1.6.0 — see tests/test_budget.py)
+    # Budget reference — keep in sync with tests/test_budget.py
     try:
         from otask_mcp.server import _CONSOLIDATED_REPLACED
 
-        consolidated_exposed = profiles.get("consolidated", 0) - len(_CONSOLIDATED_REPLACED)
+        replaced_count = len(_CONSOLIDATED_REPLACED)
+        consolidated_exposed = profiles.get("consolidated", 0) - replaced_count
     except Exception:
+        replaced_count = 0
         consolidated_exposed = profiles.get("consolidated", 0)
 
     report["budget"] = {
+        "replaced_by_consolidated": replaced_count,
         "profiles": {
             "core+short": {
                 "tools": profiles.get("core", 0),
-                "note": "Core profile with OTASK_SHORT_DESCRIPTIONS=1. CI max 33 tools (v1.6.0).",
+                "note": "Core profile with OTASK_SHORT_DESCRIPTIONS=1. CI max 33 tools.",
             },
             "consolidated+short": {
                 "tools": consolidated_exposed,
-                "note": "Consolidated profile (minus replaced CRUD). CI max 170 tools (v1.6.0).",
+                "note": "Consolidated profile (minus replaced CRUD). CI max 222 tools.",
             },
         },
         "thresholds": {
-            "core+short": {"max_tools": 33, "max_schema_chars": 28000},
-            "consolidated+short": {"max_tools": 170, "max_schema_chars": 85000},
+            "core+short": {"max_tools": 33, "max_schema_chars": 28_000},
+            "consolidated+short": {"max_tools": 222, "max_schema_chars": 100_000},
         },
     }
 
@@ -83,8 +86,9 @@ def _render_enhanced_markdown(report: dict) -> str:
     )
     lines.append(f"- Total tools (consolidated profile, exposed): {cons_exposed}")
     lines.append(f"- Domain buckets: {totals['domains']}")
+    replaced = report.get("budget", {}).get("replaced_by_consolidated", 52)
     lines.append(
-        "- Consolidated action-tools: 9 (replacing 52 individual CRUD tools)"
+        f"- Consolidated action-tools: 9 (replacing {replaced} individual CRUD tools)"
     )
     lines.append("")
 
@@ -169,7 +173,7 @@ def _render_enhanced_markdown(report: dict) -> str:
     lines.append("| Option | Effect | Savings |")
     lines.append("|--------|--------|---------|")
     lines.append(
-        "| `OTASK_TOOL_PROFILE=consolidated` | 9 action-tools replace 52 CRUD tools | ~32% |"
+        f"| `OTASK_TOOL_PROFILE=consolidated` | 9 action-tools replace {replaced} CRUD tools | ~32% |"
     )
     lines.append(
         "| `OTASK_SHORT_DESCRIPTIONS=1` | Truncate descriptions to first sentence | ~20% |"

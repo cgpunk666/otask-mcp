@@ -19,7 +19,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 # ---------------------------------------------------------------------------
-# Thresholds — recalibrated post-1.6.0 gaps (measured 2026-06-03, ~269 tools)
+# Thresholds — recalibrated post-1.6.0 gaps (measured 2026-06-03, 274 tools full / 214 consolidated exposed)
 # core+short:          30 tools / ~21k schema chars
 # consolidated+short: ~215 tools / schema budget raised for gap-closure batch
 # ---------------------------------------------------------------------------

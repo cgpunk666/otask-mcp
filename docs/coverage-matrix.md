@@ -1,6 +1,6 @@
 # oTask API Coverage Matrix
 
-> Post-1.6.0 gap closure. Run `python scripts/generate_coverage_matrix.py` to refresh.
+> v1.6.1 catalog (274 tools, 230/242 mapped). Run `python scripts/generate_coverage_matrix.py` to refresh.
 
 ## Summary
 
@@ -261,7 +261,7 @@
 | POST | `/api/v1/ws/{ws_slug}/crm/deals/{deal}/duplicate` | CRM | Дублировать сделку | otask_crm_deal_duplicate |
 | PATCH | `/api/v1/ws/{ws_slug}/crm/deals/{deal}` | CRM | Обновить сделку | otask_crm_deal_update |
 | PATCH | `/api/v1/ws/{ws_slug}/crm/deals/{deal}/complete` | CRM | Завершить/Отменить завершение сделки | otask_crm_deal_complete |
-| DELETE | `/api/v1/ws/{ws_slug}/crm/deals/{deal}` | CRM | Удалить сделку | otask_crm_deal_delete, otask_workspace_cleanup |
+| DELETE | `/api/v1/ws/{ws_slug}/crm/deals/{deal}` | CRM | Удалить сделку | otask_crm_deal_delete, otask_workspace_cleanup, workspace_tools |
 | POST | `/api/v1/ws/{ws_slug}/crm/tasks` | CRM | Получить задачи (Столбцы) | otask_crm_tasks_columns |
 | POST | `/api/v1/ws/{ws_slug}/crm/tasks/list` | CRM | Получить задачи (Список) | otask_crm_tasks_list |
 | DELETE | `/api/v1/ws/{ws_slug}/crm/tasks` | CRM | Удалить задачи | otask_crm_tasks_bulk_delete |

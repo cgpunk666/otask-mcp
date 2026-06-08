@@ -7,11 +7,11 @@
 - Total tools (full profile): 274
 - Total tools (consolidated profile, exposed): 214
 - Domain buckets: 22
-- Consolidated action-tools: 9 (replacing 52 individual CRUD tools)
+- Consolidated action-tools: 9 (replacing 60 individual CRUD tools)
 
 ## Profile counts
 
-- consolidated: 274 *(CI budget: ≤170 tools)*
+- consolidated: 274 *(CI budget: ≤222 tools)*
 - core: 31 *(CI budget: ≤33 tools)*
 - crm-only: 46
 - full: 274
@@ -350,15 +350,15 @@ These tools use an `action` parameter for dispatch. Available in both `full` and
 Token budgets are enforced by `tests/test_budget.py`. The test fails if any profile exceeds its thresholds.
 
 - **core+short**: 31 tools
-  - Core profile with OTASK_SHORT_DESCRIPTIONS=1. CI max 33 tools (v1.6.0).
+  - Core profile with OTASK_SHORT_DESCRIPTIONS=1. CI max 33 tools.
 - **consolidated+short**: 214 tools
-  - Consolidated profile (minus replaced CRUD). CI max 170 tools (v1.6.0).
+  - Consolidated profile (minus replaced CRUD). CI max 222 tools.
 
 ## Context Optimization Options
 
 | Option | Effect | Savings |
 |--------|--------|---------|
-| `OTASK_TOOL_PROFILE=consolidated` | 9 action-tools replace 52 CRUD tools | ~32% |
+| `OTASK_TOOL_PROFILE=consolidated` | 9 action-tools replace 60 CRUD tools | ~32% |
 | `OTASK_SHORT_DESCRIPTIONS=1` | Truncate descriptions to first sentence | ~20% |
 | `OTASK_TOOL_DOMAINS=tasks,crm` | Load only specific domains | ~40% |
 | All combined | Maximum optimization | up to ~60% |

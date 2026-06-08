@@ -1,6 +1,6 @@
 # Client config examples
 
-> Updated for otask-mcp v1.3.0 (2026-05-25)
+> Updated for otask-mcp v1.6.1 (2026-06-03)
 
 All examples keep `OTASK_ENABLE_RAW_REQUEST` disabled by default.
 

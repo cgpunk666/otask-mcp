@@ -1,5 +1,7 @@
 # oTask MCP v1.6.0 — Release Plan (pre-client)
 
+> **Historical document.** Shipped as v1.6.0; follow-up gap closure shipped as **v1.6.1** — see [CHANGELOG.md](../CHANGELOG.md).
+
 > Goal: a fully working, fully covered, async oTask MCP. Last hardening pass before the client demo.
 > Baseline: v1.5.1 — 189 tools (full profile), ~85% API coverage, sync `httpx.Client`, ~685 tests.
 
