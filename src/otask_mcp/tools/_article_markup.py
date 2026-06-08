@@ -42,7 +42,8 @@ ARTICLE_CHECKBOX_FORMAT_DOC = (
 SERVER_INSTRUCTIONS_KB_MARKUP = (
     "KB articles: content must be CKEditor HTML, not Markdown. "
     "Internal links: /ws/{ws_slug}/tasks/{slug} or /document/{slug} (never api.otask.ru). "
-    "Checkboxes: use todo-list widget, not ☐/☑. Help: otask_help(topic='articles')."
+    "Checkboxes: use todo-list widget, not ☐/☑. "
+    "Before write: otask_help(topic='articles') or otask_list_prompts(name='kb-markup')."
 )
 
 

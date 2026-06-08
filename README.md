@@ -325,6 +325,46 @@ Scenario-first routing:
 
 ---
 
+## KB articles and task descriptions (CKEditor HTML)
+
+O!task stores **KB article `content` and task `description`** in the CKEditor 5 HTML editor — **not Markdown**. Wrong format renders broken or non-clickable links in the UI.
+
+### Format rules
+
+| Element | Use | Avoid |
+|---------|-----|-------|
+| Headings | `<h2>`, `<h3>` | `# Heading` |
+| Bold | `<strong>text</strong>` | `**text**` |
+| Links | `<a href="/ws/{ws_slug}/document/{slug}">Title</a>` | `[text](url)`, bare URLs |
+| Checklists (KB) | `<ul class="todo-list">` + `<input type="checkbox" disabled>` | Unicode ☐/☑ in cells |
+| Checklists (tasks) | `otask_task_checklist_*` tools | ☑ in description text |
+
+### Internal link paths (panel SPA)
+
+- **KB article:** `/ws/{ws_slug}/document/{article_slug}`
+- **Task:** `/ws/{ws_slug}/tasks/{task_slug}`
+
+Never use `api.otask.ru`, `otask.ru/.../articles/`, or `/articles/` instead of `/document/`.
+
+### Enforcement layers
+
+Agents should load rules **before** any KB create/update or task description write:
+
+1. **Server `instructions`** — global hint on MCP connect (CKEditor HTML, link paths, prompts).
+2. **`otask_help`** — topics `articles`, `task-description`, `kb-links` with examples and MD→HTML tips.
+3. **`otask_list_prompts`** — fetch full markup text when the client has no native MCP prompts UI:
+   - `name='kb-markup'` — before `otask_article_create` / `otask_article_update`
+   - `name='task-description-markup'` — before `otask_task_create` / `otask_task_patch` with `description`
+   - `name='kb-links'` — compact internal link reference
+4. **Native MCP prompts** — same bodies as `otask_list_prompts` (`kb-markup`, `task-description-markup`, `kb-links`) for clients that support `prompts/list`.
+5. **`_meta` warnings** — write tools attach `content_*_warning` / `description_*_warning` when content looks like Markdown, bad links, or unicode checkboxes.
+
+Check `_meta` after every write; fix format and retry if warnings appear.
+
+See [docs/cookbook.md](docs/cookbook.md#knowledge-base--ckeditor-html) for worked recipes.
+
+---
+
 ## Known limitations
 
 | Tool | Issue | Workaround |

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **KB article markup enforcement:** CKEditor HTML required; `_meta.content_*_warning` for Markdown, bad internal links (`api.otask.ru`, `/articles/`), and unicode checkboxes; help topic `articles` with todo-list examples
+- **Task description markup enforcement:** same HTML rules as KB; `_meta.description_*_warning` on `otask_task_create` / `otask_task_patch`; help topics `task-description` and `kb-links`
+- **MCP markup prompts:** native prompts `kb-markup`, `task-description-markup`, `kb-links` (shared bodies in `prompts_markup.py`)
+- **`otask_list_prompts`:** discovery tool to list or fetch markup prompt text when the client has no prompts UI; included in **meta** profile
+- **Server instructions:** global hints for KB HTML, task description links, and prompt/help workflow
+
+### Changed
+
+- **Docs:** README KB/markup section, cookbook recipes, guardrails template, troubleshooting for format warnings
+- **`otask_help`:** cross-references to `otask_list_prompts` in `articles`, `task-description`, and `kb-links` topics
+
 ## [1.6.1] - 2026-06-03
 
 Post-1.6.0 gap closure, CRM delete hardening, live E2E, full doc sync. Full profile **274** tools; catalog endpoint mapping **230/242 (95%)**.

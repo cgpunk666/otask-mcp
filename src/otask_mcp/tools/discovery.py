@@ -462,7 +462,8 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "Alias project → project_id is accepted on otask_task_create.",
             "Use otask_projects_list to find an existing project_id.",
             "Assign performers after create via otask_task_patch(performers=[user_id], merge=True).",
-            "description is CKEditor HTML (same as KB) — call otask_help(topic='task-description') before links.",
+            "description is CKEditor HTML (same as KB) — call otask_help(topic='task-description') or "
+            "otask_list_prompts(name='task-description-markup') before links.",
             "KB link: <a href=\"/ws/{ws_slug}/document/{article_slug}\">Title</a>; "
             "task link: <a href=\"/ws/{ws_slug}/tasks/{task_slug}\">#N Title</a>.",
             "Never paste api.otask.ru, otask.ru/.../articles/, or bare URLs — they break or are not clickable.",
@@ -481,7 +482,8 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "otask_task_update requires a full JSON body and may reset unset fields.",
             "To mark done use otask_task_complete or status='done' — not ✅ in description.",
             "priority_id: 1=low, 2=medium, 3=high, 4=critical.",
-            "Before patching description with KB/task links: otask_help(topic='task-description').",
+            "Before patching description with KB/task links: otask_help(topic='task-description') or "
+            "otask_list_prompts(name='task-description-markup').",
             "Links must be HTML <a href=\"/ws/{ws_slug}/document/{slug}\"> — not Markdown or plain URL text.",
         ],
         "next_tool": "otask_task_patch",
@@ -494,6 +496,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "otask_task_get",
             "otask_article_get",
             "otask_articles_list",
+            "otask_list_prompts",
         ],
         "example": (
             "otask_task_patch(ws_slug='<ws-slug>', task_slug='<task-slug>', merge=True, "
@@ -508,6 +511,8 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "Plain URL text (without <a href>) is not clickable in the UI — always wrap in <a>.",
             "Do not use raw URL as link text — use a human-readable title.",
             "For KB article content rules see otask_help(topic='articles').",
+            "Before writing: otask_list_prompts(name='task-description-markup') or MCP prompt "
+            "task-description-markup (same rules as otask_help).",
             "Write tools attach _meta warnings (description_*_warning) when format looks wrong.",
         ],
         "next_tool": "otask_task_patch",
@@ -518,6 +523,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "otask_article_create",
             "otask_task_patch",
             "otask_help",
+            "otask_list_prompts",
         ],
         "example": (
             "<a href=\"/ws/{ws_slug}/document/{article_slug}\">KB title</a> or "
@@ -525,8 +531,11 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
         ),
         "tips": [
             "Panel SPA routes only: /ws/{ws_slug}/document/{slug} (KB) or /tasks/{slug} (task).",
-            "Before otask_article_create/update: otask_help(topic='articles').",
-            "Before task description with links: otask_help(topic='task-description').",
+            "Before otask_article_create/update: otask_help(topic='articles') or "
+            "otask_list_prompts(name='kb-markup').",
+            "Before task description with links: otask_help(topic='task-description') or "
+            "otask_list_prompts(name='task-description-markup').",
+            "Compact link reference: otask_list_prompts(name='kb-links') or MCP prompt kb-links.",
             "Forbidden: api.otask.ru, otask.ru/.../articles/, Markdown [text](url), bare URLs in text.",
         ],
         "next_tool": "otask_help",
@@ -611,6 +620,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "otask_article_update",
             "otask_article_get",
             "otask_articles_list",
+            "otask_list_prompts",
         ],
         "example": (
             "otask_article_create(ws_slug='<your-ws-slug>', name='Guide', "
@@ -619,7 +629,8 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
         ),
         "tips": [
             "The 'name' parameter maps to API field 'title'.",
-            "Call otask_help(topic='articles') before otask_article_create or otask_article_update.",
+            "Call otask_help(topic='articles') or otask_list_prompts(name='kb-markup') before "
+            "otask_article_create or otask_article_update.",
             "Content must be CKEditor 5 HTML — Markdown displays broken in the UI.",
             "Headings: <h2>/<h3>; bold: <strong>; links: <a href=\"url\">text</a>.",
             "Internal links: task → /ws/{ws_slug}/tasks/{task_slug}; "

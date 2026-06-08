@@ -33,7 +33,8 @@ TASK_DESCRIPTION_LINK_FORMAT_DOC = (
 SERVER_INSTRUCTIONS_TASK_DESCRIPTION = (
     "Task descriptions: CKEditor HTML like KB articles. "
     "Links: /ws/{ws_slug}/document/{slug} or /tasks/{slug} in <a href>. "
-    "Help: otask_help(topic='task-description')."
+    "Before write: otask_help(topic='task-description') or "
+    "otask_list_prompts(name='task-description-markup')."
 )
 
 

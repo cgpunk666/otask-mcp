@@ -175,6 +175,26 @@
 
 ---
 
+## KB / task description: `_meta` format warnings
+
+**Симптом**
+- После `otask_article_create` / `otask_article_update` в ответе есть `_meta.content_format_warning`, `content_link_warning`, или `content_checkbox_warning`.
+- После `otask_task_create` / `otask_task_patch` — `_meta.description_*_warning`.
+
+**Причина**
+- Контент выглядит как Markdown, содержит запрещённые ссылки (`api.otask.ru`, `/articles/`), голые URL без `<a href>`, или unicode ☐/☑ вместо todo-list.
+
+**Что делать**
+1. Перед записью загрузи правила: `otask_help(topic='articles')` или `otask_list_prompts(name='kb-markup')` для KB; `otask_help(topic='task-description')` или `otask_list_prompts(name='task-description-markup')` для описания задачи.
+2. Перепиши контент в CKEditor HTML (см. [cookbook.md](cookbook.md#knowledge-base--ckeditor-html)).
+3. Внутренние ссылки: `/ws/{ws_slug}/document/{slug}` (KB) или `/ws/{ws_slug}/tasks/{slug}` (задача).
+4. Повтори create/update и убедись, что предупреждений в `_meta` нет.
+
+**Клиент без MCP prompts UI**
+- Используй `otask_list_prompts` — тот же текст, что у native prompts `kb-markup`, `task-description-markup`, `kb-links`.
+
+---
+
 ## Known API limitations (MCP workarounds)
 
 | Tool | Issue | Notes |

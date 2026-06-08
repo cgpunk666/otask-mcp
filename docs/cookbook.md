@@ -478,7 +478,97 @@ Raw list-инструменты (`otask_tasks_list`, `otask_task_list_get*`) о�
 
 ---
 
-## Knowledge Base
+## Knowledge Base — CKEditor HTML
+
+O!task KB articles use **CKEditor 5 HTML**, not Markdown. Before any create/update, load the rules:
+
+```json
+{"name": "kb-markup", "ws_slug": "866076a5-0711-4045-8b42-00d5b1e6f70c"}
+```
+
+via **`otask_list_prompts`**, or call **`otask_help(topic='articles')`**, or invoke the native MCP prompt **`kb-markup`**.
+
+### Create a KB article (correct HTML)
+
+**Step 1 — load format rules:**
+
+```json
+{"topic": "articles"}
+```
+
+**Step 2 — create with HTML content:**
+
+Инструмент: `otask_article_create`
+
+```json
+{
+  "name": "Онбординг для новых сотрудников",
+  "content": "<h2>Шаг 1</h2><p>Получить доступ к системе.</p><ul><li>Почта</li><li>VPN</li></ul>",
+  "ws_slug": "866076a5-0711-4045-8b42-00d5b1e6f70c"
+}
+```
+
+**Step 3 — verify response:** if `_meta.content_format_warning` or `content_link_warning` is present, fix HTML and call `otask_article_update`.
+
+### Link a task to a KB doc in task description
+
+**Step 1 — load rules:**
+
+```json
+{"name": "task-description-markup", "ws_slug": "866076a5-0711-4045-8b42-00d5b1e6f70c"}
+```
+
+or `otask_help(topic='task-description')`.
+
+**Step 2 — patch description with internal links:**
+
+Инструмент: `otask_task_patch`
+
+```json
+{
+  "task_slug": "TASK-1001",
+  "ws_slug": "866076a5-0711-4045-8b42-00d5b1e6f70c",
+  "merge": true,
+  "description": "<p>📎 Спецификация: <a href=\"/ws/866076a5-0711-4045-8b42-00d5b1e6f70c/document/onboarding-guide\">Онбординг</a></p><p>Связанная задача: <a href=\"/ws/866076a5-0711-4045-8b42-00d5b1e6f70c/tasks/TASK-1002\">#1002 Подзадача</a></p>"
+}
+```
+
+Link text must be human-readable titles — not raw URLs.
+
+### Example HTML snippets
+
+**Internal KB link:**
+
+```html
+<a href="/ws/{ws_slug}/document/{article_slug}">Заголовок статьи</a>
+```
+
+**Internal task link:**
+
+```html
+<a href="/ws/{ws_slug}/tasks/{task_slug}">#123 Название задачи</a>
+```
+
+**Todo-list checkbox (KB only — not for task status):**
+
+```html
+<ul class="todo-list">
+  <li>
+    <label class="todo-list__label">
+      <input type="checkbox" disabled>
+      <span class="todo-list__label__description">Пункт чеклиста</span>
+    </label>
+  </li>
+</ul>
+```
+
+**Forbidden:** `# Heading`, `**bold**`, `[text](url)`, `https://api.otask.ru/...`, `/articles/` paths, plain URL text without `<a href>`, unicode ☐/☑ in table cells.
+
+For task completion use `otask_task_complete` — not checkmarks in description. For task checklists use `otask_task_checklist_change_status`.
+
+---
+
+## Knowledge Base (legacy quick reference)
 
 ### Создать статью
 
@@ -487,10 +577,12 @@ Raw list-инструменты (`otask_tasks_list`, `otask_task_list_get*`) о�
 ```json
 {
   "name": "Онбординг для новых сотрудников",
-  "content": "## Шаг 1\nПолучить доступ к...",
+  "content": "<h2>Шаг 1</h2><p>Получить доступ к...</p>",
   "ws_slug": "my-workspace"
 }
 ```
+
+> **Deprecated example:** do not use Markdown (`## Шаг 1`) — see [Knowledge Base — CKEditor HTML](#knowledge-base--ckeditor-html) above.
 
 ---
 
@@ -878,10 +970,12 @@ Consolidated tools используют параметр `action` вместо �
 {
   "action": "create",
   "name": "Онбординг для новых сотрудников",
-  "content": "## Шаг 1\nПолучить доступ к...",
+  "content": "<h2>Шаг 1</h2><p>Получить доступ к...</p>",
   "ws_slug": "my-workspace"
 }
 ```
+
+> Before create/update: `otask_list_prompts(name='kb-markup')` or `otask_help(topic='articles')`. See [Knowledge Base — CKEditor HTML](#knowledge-base--ckeditor-html).
 
 Получить статью:
 
@@ -899,7 +993,7 @@ Consolidated tools используют параметр `action` вместо �
 {
   "action": "update",
   "article_slug": "onboarding-guide",
-  "content": "## Обновлённый шаг 1\n...",
+  "content": "<h2>Обновлённый шаг 1</h2><p>...</p>",
   "ws_slug": "my-workspace"
 }
 ```

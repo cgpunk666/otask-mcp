@@ -265,6 +265,29 @@ Discovery flow: otask_help → otask_tool_search → otask_tool_schema → speci
 On errors 404 on workspace: stop and ask for UUID — do not retry with the workspace name string.
 ```
 
+### Template D — KB and task description markup (HTML guardrails)
+
+```markdown
+## oTask MCP — KB / description markup
+
+O!task stores KB `content` and task `description` as CKEditor HTML — not Markdown.
+
+Before any write:
+- KB create/update → `otask_list_prompts(name='kb-markup')` OR `otask_help(topic='articles')`
+- Task description with links → `otask_list_prompts(name='task-description-markup')` OR `otask_help(topic='task-description')`
+- Link reference only → `otask_list_prompts(name='kb-links')` or MCP prompt `kb-links`
+
+Internal links (panel SPA, relative paths in `<a href>`):
+- KB: `/ws/{ws_slug}/document/{article_slug}`
+- Task: `/ws/{ws_slug}/tasks/{task_slug}`
+
+Never: api.otask.ru, otask.ru/.../articles/, Markdown syntax, bare URLs, unicode ☐/☑ for checklists.
+
+After write: check `_meta.content_*_warning` / `_meta.description_*_warning` and fix if present.
+
+Task "done" status: `otask_task_complete` — not ✅ in description. Task checklists: `otask_task_checklist_*`.
+```
+
 ---
 
 ## 5. Where to enforce what
