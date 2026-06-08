@@ -19,6 +19,12 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
+from ._article_markup import (
+    ARTICLE_CHECKBOX_FORMAT_DOC,
+    ARTICLE_CONTENT_FORMAT_DOC,
+    ARTICLE_LINK_FORMAT_DOC,
+    attach_content_format_warning,
+)
 from ._envelopes import first_present
 from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 
@@ -84,7 +90,11 @@ def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         parent_id: int | str | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Create a knowledge base article. Only ``name`` is required.
+        f"""Create a knowledge base article. Only ``name`` is required.
+
+        {ARTICLE_CONTENT_FORMAT_DOC}
+        {ARTICLE_LINK_FORMAT_DOC}
+        {ARTICLE_CHECKBOX_FORMAT_DOC}
 
         Note: the API create endpoint does not persist ``content``.  When
         ``content`` is supplied a follow-up update call is made automatically
@@ -146,6 +156,7 @@ def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         result = _normalize_success(method=method, endpoint=endpoint, data=data)
         if content_update_warning:
             result.setdefault("_meta", {})["content_update_warning"] = content_update_warning
+        attach_content_format_warning(result, content)
         return result
 
     @mcp_server.tool(annotations=_ann(idi=True))
@@ -157,7 +168,12 @@ def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         parent_id: int | str | None = None,
         parent_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Update a knowledge base article by slug. At least one field is required."""
+        f"""Update a knowledge base article by slug. At least one field is required.
+
+        {ARTICLE_CONTENT_FORMAT_DOC}
+        {ARTICLE_LINK_FORMAT_DOC}
+        {ARTICLE_CHECKBOX_FORMAT_DOC}
+        """
 
         method = "POST"
         config = ctx.config_factory()
@@ -182,7 +198,9 @@ def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        attach_content_format_warning(result, content)
+        return result
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
     async def otask_article_delete(

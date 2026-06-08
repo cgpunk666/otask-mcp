@@ -7,6 +7,12 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
+from otask_mcp.tools._article_markup import (
+    ARTICLE_CHECKBOX_FORMAT_DOC,
+    ARTICLE_CONTENT_FORMAT_DOC,
+    ARTICLE_LINK_FORMAT_DOC,
+    attach_content_format_warning,
+)
 from otask_mcp.tools._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 from otask_mcp.tools._storage_helpers import (
     build_storage_create_folder_body,
@@ -67,6 +73,10 @@ def register_consolidated_simple_tools(
         - create: requires name (content optional, auto update-step)
         - update: requires article_slug, at least one of name/content
         - delete: requires article_slug (archive-then-delete flow)
+
+        {ARTICLE_CONTENT_FORMAT_DOC}
+        {ARTICLE_LINK_FORMAT_DOC}
+        {ARTICLE_CHECKBOX_FORMAT_DOC}
         """
 
         if action == "list":
@@ -171,6 +181,7 @@ def register_consolidated_simple_tools(
             result.setdefault("_meta", {})["action"] = "create"
             if content_update_warning:
                 result["_meta"]["content_update_warning"] = content_update_warning
+            attach_content_format_warning(result, content)
             return result
 
         elif action == "update":
@@ -210,6 +221,7 @@ def register_consolidated_simple_tools(
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
             result.setdefault("_meta", {})["action"] = "update"
+            attach_content_format_warning(result, content)
             return result
 
         elif action == "delete":
