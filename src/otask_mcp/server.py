@@ -33,6 +33,7 @@ from .tools.consolidated_crm import register_consolidated_crm_tools
 from .tools.consolidated_finance_members import register_consolidated_finance_members_tools
 from .tools.consolidated_simple import register_consolidated_simple_tools
 from .tools.crm import register_crm_tools
+from .prompts import register_mcp_prompts
 from .tools.discovery import register_discovery_tools
 from .tools.finance import register_finance_tools
 from .tools.members import register_members_tools
@@ -108,6 +109,7 @@ _TOOL_PROFILE_PREFIXES: dict[str, tuple[str, ...]] = {
         "otask_schema_summary",
         "otask_call",
         "otask_help",
+        "otask_list_prompts",
     ),
 }
 
@@ -466,6 +468,8 @@ _SCENARIOS_TOOL_EXPORTS = register_scenarios_tools(mcp)
 globals().update(_SCENARIOS_TOOL_EXPORTS)
 
 # Meta-profile discovery tools (always registered for otask_tool_search/build-inventory)
+register_mcp_prompts(mcp)
+
 _DISCOVERY_TOOL_EXPORTS = register_discovery_tools(mcp, ctx=_TOOL_CTX)
 globals().update(_DISCOVERY_TOOL_EXPORTS)
 

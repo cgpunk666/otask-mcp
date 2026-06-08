@@ -20,6 +20,7 @@ from ..endpoints import search_endpoints
 from ..server_core import (
     _validation_error,
 )
+from ..prompts_markup import MARKUP_PROMPT_NAMES, markup_prompt_text
 from ..tool_inventory import (
     classify_domain,
     classify_operation,
@@ -1543,6 +1544,100 @@ def register_discovery_tools(
             "results": results,
         }
 
+    # ── otask_list_prompts ────────────────────────────────────────────
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    async def otask_list_prompts(
+        name: str | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """List or fetch MCP prompt templates for oTask markup and guardrails.
+
+        Returns prompts registered on this server (also available via MCP
+        ``prompts/list`` and ``prompts/get`` when the client supports them).
+
+        Markup prompts (use before writing KB or task descriptions):
+        - ``kb-markup`` — CKEditor HTML, todo-list checkboxes, internal links
+        - ``task-description-markup`` — same rules for task descriptions
+        - ``kb-links`` — compact internal link reference
+
+        Pass ``name`` to get full prompt text. Optional ``ws_slug`` substitutes
+        the workspace UUID in link examples (default placeholder ``{ws_slug}``).
+        """
+
+        slug = (ws_slug or "").strip() or "{ws_slug}"
+        mcp_prompts = await mcp_server.list_prompts()
+        catalog = [
+            {
+                "name": p.name,
+                "title": p.title,
+                "description": p.description,
+                "arguments": [
+                    {
+                        "name": arg.name,
+                        "description": arg.description,
+                        "required": arg.required,
+                    }
+                    for arg in (p.arguments or [])
+                ],
+            }
+            for p in mcp_prompts
+        ]
+
+        if name is None or not str(name).strip():
+            return {
+                "ok": True,
+                "count": len(catalog),
+                "prompts": catalog,
+                "markup_prompts": list(MARKUP_PROMPT_NAMES),
+                "hint": (
+                    "Call otask_list_prompts(name='kb-markup') before "
+                    "otask_article_create/update, or name='task-description-markup' "
+                    "before task description writes. Equivalent: otask_help(topic='articles')."
+                ),
+            }
+
+        prompt_name = str(name).strip()
+        known = {p["name"] for p in catalog}
+        if prompt_name not in known:
+            return _validation_error(
+                method="otask_list_prompts",
+                endpoint="",
+                error=(
+                    f"Unknown prompt '{prompt_name}'. "
+                    f"Available: {', '.join(sorted(known)) or '(none)'}"
+                ),
+            )
+
+        body = markup_prompt_text(prompt_name, ws_slug=slug)
+        if body is None:
+            try:
+                rendered = await mcp_server.get_prompt(prompt_name, {"ws_slug": slug})
+                messages = rendered.messages if hasattr(rendered, "messages") else []
+                body = None
+                for msg in messages:
+                    content = getattr(msg, "content", None) if not isinstance(msg, dict) else msg.get("content")
+                    if isinstance(content, str):
+                        body = content
+                        break
+            except Exception as exc:
+                return _validation_error(
+                    method="otask_list_prompts",
+                    endpoint="",
+                    error=f"Could not render prompt '{prompt_name}': {exc}",
+                )
+
+        entry = next(p for p in catalog if p["name"] == prompt_name)
+        return {
+            "ok": True,
+            "name": prompt_name,
+            "title": entry.get("title"),
+            "description": entry.get("description"),
+            "ws_slug": slug,
+            "text": body,
+            "mcp_protocol": "Use prompts/get for clients that support MCP prompts natively.",
+        }
+
     # ── Export ────────────────────────────────────────────────────────
 
     exported = {
@@ -1556,6 +1651,7 @@ def register_discovery_tools(
             "otask_schema_summary",
             "otask_call",
             "otask_call_batch",
+            "otask_list_prompts",
         )
     }
     return exported

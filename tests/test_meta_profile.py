@@ -825,11 +825,12 @@ def test_meta_profile_includes_schema_summary() -> None:
 
 
 def test_meta_profile_includes_all_discovery_tools() -> None:
-    """Meta profile includes all 5 discovery tools."""
+    """Meta profile includes all discovery tools including otask_list_prompts."""
     from otask_mcp.server import _TOOL_PROFILE_PREFIXES
     meta_prefixes = set(_TOOL_PROFILE_PREFIXES.get("meta", ()))
     expected = {
         "otask_help",
+        "otask_list_prompts",
         "otask_tool_search",
         "otask_tool_schema",
         "otask_schema_summary",
