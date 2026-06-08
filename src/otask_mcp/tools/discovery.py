@@ -452,7 +452,8 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "otask_task_patch",
         ],
         "example": (
-            "otask_task_create(ws_slug='<your-ws-slug>', name='My task', project_id='<project_id>')"
+            "otask_task_create(ws_slug='<your-ws-slug>', name='My task', project_id='<project_id>', "
+            "description='<p>See <a href=\"/ws/<ws-slug>/document/<article-slug>\">KB doc</a></p>')"
         ),
         "tips": [
             "project_id is required when the workspace has no default project (API 422 «Выберите проект»).",
@@ -460,20 +461,74 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "Alias project → project_id is accepted on otask_task_create.",
             "Use otask_projects_list to find an existing project_id.",
             "Assign performers after create via otask_task_patch(performers=[user_id], merge=True).",
+            "description is CKEditor HTML (same as KB) — call otask_help(topic='task-description') before links.",
+            "KB link: <a href=\"/ws/{ws_slug}/document/{article_slug}\">Title</a>; "
+            "task link: <a href=\"/ws/{ws_slug}/tasks/{task_slug}\">#N Title</a>.",
+            "Never paste api.otask.ru, otask.ru/.../articles/, or bare URLs — they break or are not clickable.",
         ],
         "next_tool": "otask_project_create",
     },
     "update-task": {
         "summary": "Safely update task fields without resetting others.",
         "tools": ["otask_task_patch", "otask_task_update", "otask_task_complete"],
-        "example": "otask_task_patch(ws_slug='<your-ws-slug>', task_slug='my-task', priority_id=3, merge=True)",
+        "example": (
+            "otask_task_patch(ws_slug='<your-ws-slug>', task_slug='my-task', "
+            "description='<p><a href=\"/ws/<ws-slug>/document/<article-slug>\">KB</a></p>', merge=True)"
+        ),
         "tips": [
             "Prefer otask_task_patch with merge=True for partial updates.",
             "otask_task_update requires a full JSON body and may reset unset fields.",
             "To mark done use otask_task_complete or status='done' — not ✅ in description.",
             "priority_id: 1=low, 2=medium, 3=high, 4=critical.",
+            "Before patching description with KB/task links: otask_help(topic='task-description').",
+            "Links must be HTML <a href=\"/ws/{ws_slug}/document/{slug}\"> — not Markdown or plain URL text.",
         ],
         "next_tool": "otask_task_patch",
+    },
+    "task-description": {
+        "summary": "Task description format — CKEditor HTML and internal links (same rules as KB articles).",
+        "tools": [
+            "otask_task_create",
+            "otask_task_patch",
+            "otask_task_get",
+            "otask_article_get",
+            "otask_articles_list",
+        ],
+        "example": (
+            "otask_task_patch(ws_slug='<ws-slug>', task_slug='<task-slug>', merge=True, "
+            "description='<p>📎 <a href=\"/ws/<ws-slug>/document/<article-slug>\">"
+            "Сценарий и смета</a></p>')"
+        ),
+        "tips": [
+            "Task description uses the same CKEditor 5 HTML editor as KB articles — not Markdown.",
+            "KB article link: <a href=\"/ws/{ws_slug}/document/{article_slug}\">Title</a>.",
+            "Task link: <a href=\"/ws/{ws_slug}/tasks/{task_slug}\">#123 Title</a>.",
+            "Never use api.otask.ru, otask.ru/{ws}/articles/{slug}, or /articles/ paths.",
+            "Plain URL text (without <a href>) is not clickable in the UI — always wrap in <a>.",
+            "Do not use raw URL as link text — use a human-readable title.",
+            "For KB article content rules see otask_help(topic='articles').",
+            "Write tools attach _meta warnings (description_*_warning) when format looks wrong.",
+        ],
+        "next_tool": "otask_task_patch",
+    },
+    "kb-links": {
+        "summary": "Internal link format for KB articles and task descriptions (alias for task-description + articles).",
+        "tools": [
+            "otask_article_create",
+            "otask_task_patch",
+            "otask_help",
+        ],
+        "example": (
+            "<a href=\"/ws/{ws_slug}/document/{article_slug}\">KB title</a> or "
+            "<a href=\"/ws/{ws_slug}/tasks/{task_slug}\">#42 Task name</a>"
+        ),
+        "tips": [
+            "Panel SPA routes only: /ws/{ws_slug}/document/{slug} (KB) or /tasks/{slug} (task).",
+            "Before otask_article_create/update: otask_help(topic='articles').",
+            "Before task description with links: otask_help(topic='task-description').",
+            "Forbidden: api.otask.ru, otask.ru/.../articles/, Markdown [text](url), bare URLs in text.",
+        ],
+        "next_tool": "otask_help",
     },
     "complete-task": {
         "summary": "Mark tasks complete via kanban status (board column), not description text.",
@@ -563,6 +618,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
         ),
         "tips": [
             "The 'name' parameter maps to API field 'title'.",
+            "Call otask_help(topic='articles') before otask_article_create or otask_article_update.",
             "Content must be CKEditor 5 HTML — Markdown displays broken in the UI.",
             "Headings: <h2>/<h3>; bold: <strong>; links: <a href=\"url\">text</a>.",
             "Internal links: task → /ws/{ws_slug}/tasks/{task_slug}; "
@@ -1015,8 +1071,8 @@ def register_discovery_tools(
         a recommended next tool to call.
 
         **Topics**: getting_started, ws_slug, assign-performer, create-task, create-subtask,
-        update-task, create-project, manage-priorities, payments, articles, crm-deal,
-        boards, members, tasks-overview, workspace-setup, all (default)
+        update-task, task-description, kb-links, create-project, manage-priorities, payments,
+        articles, crm-deal, boards, members, tasks-overview, workspace-setup, all (default)
 
         When called without a topic, returns the full guide for all topics.
         """

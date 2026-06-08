@@ -215,6 +215,8 @@ async def test_all_help_topics_present() -> None:
         "create-subtask",
         "complete-task",
         "update-task",
+        "task-description",
+        "kb-links",
         "create-project",
         "manage-priorities",
         "payments",

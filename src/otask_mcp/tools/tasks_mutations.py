@@ -29,6 +29,7 @@ from ._task_completion import (
     completion_via_description_error,
     description_suggests_completion_marking,
 )
+from ._task_description_markup import attach_description_format_warning
 from ._tasks_helpers import (
     TaskToolsShared,
     auto_discover_board_column_id,
@@ -142,6 +143,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
             result["task_slug"] = slug
             result["task_url"] = f"{config.base_url}/{resolved_ws}/tasks/{slug}"
 
+        attach_description_format_warning(result, description)
         return result
 
     @mcp_server.tool(annotations=_ann())
@@ -323,13 +325,15 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
                 "_meta": {"project_inherited": project_inherited},
             }
 
-        return {
+        subtask_result: dict[str, Any] = {
             "ok": True,
             "child": {"slug": child_slug, "name": name, "id": child_id},
             "parent_linked": True,
             "parent_slug": parent_slug,
             "_meta": {"project_inherited": project_inherited},
         }
+        attach_description_format_warning(subtask_result, description)
+        return subtask_result
 
     @mcp_server.tool(annotations=_ann(idi=True))
     async def otask_task_patch(
@@ -538,6 +542,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
             if status_applied:
                 result["_meta"]["status"] = status
                 result["_meta"]["resolved_board_column_id"] = resolved_board_column_id
+            attach_description_format_warning(result, description)
             return result
 
         else:
@@ -559,6 +564,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
                 result["_meta"]["status"] = status
                 result["_meta"]["resolved_board_column_id"] = resolved_board_column_id
                 result["_meta"]["completion_applied"] = True
+            attach_description_format_warning(result, description)
             return result
 
     @mcp_server.tool(annotations=_ann(idi=True))

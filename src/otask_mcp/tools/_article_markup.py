@@ -11,7 +11,11 @@ _LINK_RE = re.compile(r"\[[^\]]+\]\([^)]+\)")
 _TABLE_RE = re.compile(r"\|.+\|")
 _API_HREF_RE = re.compile(r'href=["\']https?://api\.otask\.ru[^"\']*["\']', re.I)
 _ARTICLES_PATH_RE = re.compile(
-    r'href=["\'](?:https?://[^"\']+)?/ws/[^"\']+/articles/',
+    r'href=["\'](?:https?://[^"\']+)?(?:/ws/[^"\']+/articles/|/[^"\']+/articles/)',
+    re.I,
+)
+_OTASK_PUBLIC_HREF_RE = re.compile(
+    r'href=["\']https?://(?:otask\.ru|api\.otask\.ru)/',
     re.I,
 )
 _UNICODE_CHECKBOX_RE = re.compile(r"[☐☑☒□■]")
@@ -63,7 +67,11 @@ def content_has_bad_otask_links(content: str | None) -> bool:
     if not content or not str(content).strip():
         return False
     text = str(content)
-    return bool(_API_HREF_RE.search(text) or _ARTICLES_PATH_RE.search(text))
+    return bool(
+        _API_HREF_RE.search(text)
+        or _ARTICLES_PATH_RE.search(text)
+        or _OTASK_PUBLIC_HREF_RE.search(text)
+    )
 
 
 def content_has_unicode_checkboxes(content: str | None) -> bool:

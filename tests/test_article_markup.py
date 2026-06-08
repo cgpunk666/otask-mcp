@@ -51,6 +51,7 @@ def test_content_looks_like_markdown_not_html_or_empty(content: str | None) -> N
         '<a href="https://api.otask.ru/ws-uuid/tasks/task-uuid">task</a>',
         '<a href="https://api.otask.ru/ws-uuid/articles/art-uuid">article</a>',
         '<a href="/ws/ws-uuid/articles/art-uuid">article</a>',
+        '<a href="https://otask.ru/ws-uuid/articles/art-uuid">article</a>',
         '<p>Link <a href="https://api.otask.ru/abc/document/x">here</a></p>',
     ],
 )

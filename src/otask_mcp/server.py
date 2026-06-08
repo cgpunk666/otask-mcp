@@ -22,6 +22,7 @@ from .tool_inventory import domain_tag as _domain_tag
 from .tools._pagination import paginate_all as _paginate_all  # noqa: F401 — accessed via globals()
 from .tools._article_markup import SERVER_INSTRUCTIONS_KB_MARKUP
 from .tools._task_completion import SERVER_INSTRUCTIONS_TASK_COMPLETION
+from .tools._task_description_markup import SERVER_INSTRUCTIONS_TASK_DESCRIPTION
 from .tools.accounts import register_accounts_tools
 from .tools.articles import register_articles_tools
 from .tools.clients import register_clients_tools
@@ -56,7 +57,7 @@ async def _otask_lifespan(_app: FastMCP):
 
 mcp = FastMCP(
     "otask",
-    instructions=f"{SERVER_INSTRUCTIONS_TASK_COMPLETION} {SERVER_INSTRUCTIONS_KB_MARKUP}",
+    instructions=f"{SERVER_INSTRUCTIONS_TASK_COMPLETION} {SERVER_INSTRUCTIONS_KB_MARKUP} {SERVER_INSTRUCTIONS_TASK_DESCRIPTION}",
     lifespan=_otask_lifespan,
 )
 _TOOL_CTX: ToolContext = build_tool_context(runtime_module=sys.modules[__name__])
