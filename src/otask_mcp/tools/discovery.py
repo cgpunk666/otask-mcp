@@ -1640,13 +1640,14 @@ def register_discovery_tools(
 
     # ── otask_call_batch ───────────────────────────────────────────────
 
-    _BATCH_CONCURRENCY = 5
+    _BATCH_MAX_CONCURRENCY = 5
 
     @mcp_server.tool(annotations=_ann())
     async def otask_call_batch(
         calls: list[dict[str, Any]],
         compact: bool = True,
         confirm_destructive: bool = False,
+        concurrency: int = 5,
     ) -> dict[str, Any]:
         """Call multiple oTask tools in a single round-trip.
 
@@ -1654,8 +1655,11 @@ def register_discovery_tools(
         Destructive calls use the same ``confirm_destructive`` gate as ``otask_call``.
 
         Calls run concurrently (bounded to 5 in-flight) while preserving input order
-        in the ``results`` array.
+        in the ``results`` array. Use ``concurrency=1`` for sequential execution
+        when calls depend on each other (e.g. create→patch→delete chain).
 
+        ``concurrency`` (default 5): max in-flight calls. 1 = sequential,
+        values > 5 are capped at 5.
         ``compact`` (default True): same as ``otask_call``.
         """
 
@@ -1666,7 +1670,7 @@ def register_discovery_tools(
                 error="calls must be a list of {tool_name, args} dicts",
             )
 
-        semaphore = asyncio.Semaphore(_BATCH_CONCURRENCY)
+        effective_concurrency = max(1, min(concurrency, _BATCH_MAX_CONCURRENCY))
 
         async def _run_one(i: int, call: Any) -> dict[str, Any]:
             if not isinstance(call, dict):
@@ -1679,35 +1683,51 @@ def register_discovery_tools(
             tool = call.get("tool_name", "")
             cargs = call.get("args")
 
-            async with semaphore:
-                try:
-                    r = await otask_call(
-                        tool_name=tool,
-                        args=cargs,
-                        compact=compact,
-                        confirm_destructive=confirm_destructive,
-                    )
-                    ok = r.get("ok", True)
-                    return {
-                        "tool_name": tool,
-                        "ok": ok,
-                        "result": r,
-                    }
-                except Exception as exc:
-                    return {
-                        "tool_name": tool,
-                        "ok": False,
-                        "result": {"error": f"otask_call_batch exception: {exc}"},
-                    }
+            try:
+                r = await otask_call(
+                    tool_name=tool,
+                    args=cargs,
+                    compact=compact,
+                    confirm_destructive=confirm_destructive,
+                )
+                ok = r.get("ok", True)
+                return {
+                    "tool_name": tool,
+                    "ok": ok,
+                    "result": r,
+                }
+            except Exception as exc:
+                return {
+                    "tool_name": tool,
+                    "ok": False,
+                    "result": {"error": f"otask_call_batch exception: {exc}"},
+                }
 
-        ordered = await asyncio.gather(*(_run_one(i, call) for i, call in enumerate(calls)))
-        results = list(ordered)
+        if effective_concurrency == 1:
+            # Sequential mode: execute calls one-by-one in order.
+            results: list[dict[str, Any]] = []
+            for i, call in enumerate(calls):
+                results.append(await _run_one(i, call))
+        else:
+            # Concurrent mode: bounded semaphore + gather.
+            semaphore = asyncio.Semaphore(effective_concurrency)
+
+            async def _run_one_concurrent(i: int, call: Any) -> dict[str, Any]:
+                async with semaphore:
+                    return await _run_one(i, call)
+
+            ordered = await asyncio.gather(
+                *(_run_one_concurrent(i, call) for i, call in enumerate(calls))
+            )
+            results = list(ordered)
+
         errors = sum(1 for item in results if not item.get("ok", True))
 
         return {
             "ok": errors == 0 and len(results) > 0,
             "count": len(results),
             "errors": errors,
+            "concurrency": effective_concurrency,
             "results": results,
         }
 
