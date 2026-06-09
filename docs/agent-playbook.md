@@ -1,6 +1,7 @@
-# Agent Playbook — otask MCP for Cursor
+# Agent Playbook — otask MCP
 
-Guide for Cursor agents using `otask-mcp` to interact with oTask workspaces.
+Guide for AI agents (Cursor, Claude Desktop, Claude Code, Continue.dev, and any
+other MCP client) using `otask-mcp` to interact with oTask workspaces.
 Covers the recommended workflow, common pitfalls, and best practices.
 
 ---
