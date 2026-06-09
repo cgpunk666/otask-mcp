@@ -12,6 +12,7 @@ from ..context import ToolContext
 from ..endpoints import search_endpoints
 from ..server_core import (
     _compact_params,
+    _do_request,
     _is_absolute_or_protocol_relative_path,
     _make_error,
     _missing_ws_error,
@@ -20,6 +21,7 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
+from ..utils.read_cache import get_read_cache
 
 
 def register_misc_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
@@ -96,10 +98,9 @@ def register_misc_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, params={"query": query})
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, params={"query": query}, ws_slug=resolved_ws)
+        if err is not None:
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann())
@@ -162,6 +163,28 @@ def register_misc_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
         data = search_endpoints(query=query, section=section, limit=limit)
         return _normalize_success(method="LOCAL", endpoint="otask_endpoints.json", data=data)
 
+    @mcp_server.tool(annotations=_ann(idi=True))
+    async def otask_cache_invalidate(
+        tools: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Invalidate (clear) cached responses for one or more oTask list tools.
+
+        Pass ``tools`` with tool names like ``["otask_projects_list", "otask_members_list"]``.
+        When ``tools`` is omitted or empty, ALL cached responses are cleared.
+
+        Cache TTL is 120 seconds; after invalidation the next call fetches fresh data.
+        """
+
+        cache = get_read_cache()
+        if not tools:
+            count = cache.clear()
+            return {"ok": True, "cleared": count, "all": True}
+        count = 0
+        for name in tools:
+            if cache.invalidate(name):
+                count += 1
+        return {"ok": True, "cleared": count, "tools": tools}
+
     exported = {
         name: obj
         for name, obj in locals().items()
@@ -172,6 +195,7 @@ def register_misc_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
             or name == "otask_global_search"
             or name == "otask_raw_request"
             or name == "otask_endpoint_search"
+            or name == "otask_cache_invalidate"
         )
     }
     return exported

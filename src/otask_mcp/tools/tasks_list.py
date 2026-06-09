@@ -18,7 +18,6 @@ from ..server_core import (
     _extract_ws_slug_from_endpoint,
     _is_missing,
     _missing_ws_error,
-    _normalize_error,
     _normalize_success,
     _resolve_ws_slug,
     _validation_error,
@@ -710,10 +709,11 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
         client = shared.ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, ws_slug=resolved_ws)
+
+        if err is not None:
+
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -833,10 +833,11 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
 
         client = shared.ctx.get_client(config)
         root_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
-        try:
-            root_data = await client.request("GET", root_endpoint)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method="GET", endpoint=root_endpoint)
+        root_data, err = await _do_request(client, config, "GET", root_endpoint, ws_slug=resolved_ws)
+
+        if err is not None:
+
+            return err
 
         root_task: dict[str, Any] | None = None
         if isinstance(root_data, dict):

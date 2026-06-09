@@ -10,6 +10,7 @@ from mcp.types import ToolAnnotations as _TA
 from ..client import OtaskAPIError
 from ..context import ToolContext
 from ..server_core import (
+    _cached_list_call,
     _compact_collection_response,
     _compact_params,
     _compact_task,
@@ -185,6 +186,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         - ``max_items``: cap number of returned items.
         - ``auto_paginate``: fetch multiple pages automatically.
         - ``max_pages``: max pages when auto_paginate is used.
+
+        Note: Results are cached for 120s. Use ``otask_cache_invalidate``
+        to force a fresh fetch.
         """
 
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
@@ -208,72 +212,80 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         if compact_err is not None:
             return compact_err
 
-        base_params = _compact_params(
-            {
-                "status_id": status_id,
-                "sort_field": sort_field,
-                "sort_type": sort_type,
-                "query": query,
-                "is_regular": is_regular,
-                "tag_ids": tag_ids,
-                "member_ids": member_ids,
-                "company_ids": company_ids,
-                "page": page,
-                "per_page": per_page,
-            }
-        )
-        client = ctx.get_client(config)
+        async def _fetch() -> dict[str, Any]:
+            base_params = _compact_params(
+                {
+                    "status_id": status_id,
+                    "sort_field": sort_field,
+                    "sort_type": sort_type,
+                    "query": query,
+                    "is_regular": is_regular,
+                    "tag_ids": tag_ids,
+                    "member_ids": member_ids,
+                    "company_ids": company_ids,
+                    "page": page,
+                    "per_page": per_page,
+                }
+            )
+            client = ctx.get_client(config)
 
-        # --- auto_paginate path ---
-        if auto_paginate:
-            pag_params = dict(base_params)
-            pag_params.pop("per_page", None)
-            pag_params.pop("page", None)
-            effective_page_size = per_page if isinstance(per_page, int) and per_page > 0 else 50
-            effective_max_pages = max_pages if isinstance(max_pages, int) and max_pages > 0 else 20
+            # --- auto_paginate path ---
+            if auto_paginate:
+                pag_params = dict(base_params)
+                pag_params.pop("per_page", None)
+                pag_params.pop("page", None)
+                effective_page_size = per_page if isinstance(per_page, int) and per_page > 0 else 50
+                effective_max_pages = max_pages if isinstance(max_pages, int) and max_pages > 0 else 20
 
-            pag_result, pag_err = await _paginate_all(
-                _do_request,
+                pag_result, pag_err = await _paginate_all(
+                    _do_request,
+                    client,
+                    config,
+                    method,
+                    endpoint,
+                    params=pag_params,
+                    page_size=effective_page_size,
+                    max_pages=effective_max_pages,
+                    data_key="data",
+                    ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+                )
+                if pag_err is not None:
+                    return pag_err
+
+                all_items = pag_result.get("items", []) if pag_result else []
+                compact_data = {
+                    "count": len(all_items),
+                    "items": all_items,
+                    "pagination": {
+                        "pages_fetched": pag_result.get("pages_fetched", 0) if pag_result else 0,
+                        "total": pag_result.get("total") if pag_result else None,
+                        "truncated": pag_result.get("truncated", False) if pag_result else False,
+                    },
+                }
+                result = _normalize_success(method=method, endpoint=endpoint, data=compact_data)
+                result["params"] = _compact_params({**base_params, "page": page, "auto_paginate": True})
+                return _apply_compact_output(result, format=format, fields=fields, max_items=max_items)
+
+            # --- single-page path ---
+            data, err = await _do_request(
                 client,
                 config,
                 method,
                 endpoint,
-                params=pag_params,
-                page_size=effective_page_size,
-                max_pages=effective_max_pages,
-                data_key="data",
+                params=base_params,
                 ws_slug=_extract_ws_slug_from_endpoint(endpoint),
             )
-            if pag_err is not None:
-                return pag_err
-
-            all_items = pag_result.get("items", []) if pag_result else []
-            compact_data = {
-                "count": len(all_items),
-                "items": all_items,
-                "pagination": {
-                    "pages_fetched": pag_result.get("pages_fetched", 0) if pag_result else 0,
-                    "total": pag_result.get("total") if pag_result else None,
-                    "truncated": pag_result.get("truncated", False) if pag_result else False,
-                },
-            }
-            result = _normalize_success(method=method, endpoint=endpoint, data=compact_data)
-            result["params"] = _compact_params({**base_params, "page": page, "auto_paginate": True})
+            if err is not None:
+                return err
+            result = _normalize_success(method=method, endpoint=endpoint, data=data)
             return _apply_compact_output(result, format=format, fields=fields, max_items=max_items)
 
-        # --- single-page path ---
-        data, err = await _do_request(
-            client,
-            config,
-            method,
-            endpoint,
-            params=base_params,
-            ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+        return await _cached_list_call(
+            "otask_projects_list",
+            resolved_ws,
+            _compact_params({"status_id": status_id, "sort_field": sort_field, "sort_type": sort_type, "query": query, "page": page, "per_page": per_page, "auto_paginate": auto_paginate, "format": format}),
+            _fetch,
         )
-        if err is not None:
-            return err
-        result = _normalize_success(method=method, endpoint=endpoint, data=data)
-        return _apply_compact_output(result, format=format, fields=fields, max_items=max_items)
 
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -647,10 +659,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         )
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        if err is not None:
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -680,10 +691,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         )
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        if err is not None:
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -715,10 +725,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         )
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        if err is not None:
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -738,10 +747,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json={})
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json={}, ws_slug=resolved_ws)
+        if err is not None:
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -1133,10 +1141,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             )
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        if err is not None:
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -1156,10 +1163,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json={})
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json={}, ws_slug=resolved_ws)
+        if err is not None:
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -1179,10 +1185,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json={})
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json={}, ws_slug=resolved_ws)
+        if err is not None:
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -1290,11 +1295,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         )
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            if exc.status_code == 404:
-                err = _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        if err is not None:
+            if err.get("status_code") == 404:
                 err["error_code"] = "endpoint_not_found"
                 err["hint"] = (
                     "POST /projects/{slug}/update-tags returns 404 on many workspaces — the upstream "
@@ -1306,7 +1309,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
                     "alternative": "otask_task_patch",
                 }
                 return err
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -1341,10 +1344,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         )
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        if err is not None:
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -1380,10 +1382,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             )
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        if err is not None:
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -1532,10 +1533,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         body = _compact_params({"format": format})
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body or None)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body or None, ws_slug=resolved_ws)
+        if err is not None:
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -1661,10 +1661,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             )
         body = _compact_params({"name": name, "text": text})
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body or None)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body or None, ws_slug=resolved_ws)
+        if err is not None:
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -1691,10 +1690,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             return _validation_error(method=method, endpoint=endpoint, error="Update body must not be empty")
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        if err is not None:
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -1715,10 +1713,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug, note_slug=note_slug)
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, ws_slug=resolved_ws)
+        if err is not None:
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -1763,10 +1760,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         body = _compact_params({"name": name, "parent_id": parent_id})
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body or None)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body or None, ws_slug=resolved_ws)
+        if err is not None:
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -1788,10 +1784,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         body = _compact_params({"ids": media_ids} if media_ids else {})
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body or None)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body or None, ws_slug=resolved_ws)
+        if err is not None:
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -1880,10 +1875,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             }
         )
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body or None)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body or None, ws_slug=resolved_ws)
+        if err is not None:
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -1905,10 +1899,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         body = _compact_params({"description": description})
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body or None)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body or None, ws_slug=resolved_ws)
+        if err is not None:
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
 
@@ -1939,10 +1932,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         pinned_value = 1 if pinned in (True, 1, "1", "true", "True") else 0
         body = _compact_params({"value": pinned_value})
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body or None)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body or None, ws_slug=resolved_ws)
+        if err is not None:
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     return {"otask_projects_list": otask_projects_list, "otask_project_get": otask_project_get, "otask_project_folders_list": otask_project_folders_list, "otask_project_boards_list": otask_project_boards_list, "otask_project_boards_compact_list": otask_project_boards_compact_list, "otask_project_board_columns_list": otask_project_board_columns_list, "otask_project_board_tasks_list": otask_project_board_tasks_list, "otask_board_snapshot": otask_board_snapshot, "otask_report_members": otask_report_members, "otask_report_projects": otask_report_projects, "otask_report_tasks": otask_report_tasks, "otask_report_subtasks": otask_report_subtasks, "otask_project_create": otask_project_create, "otask_project_patch": otask_project_patch, "otask_project_update": otask_project_update, "otask_project_close": otask_project_close, "otask_project_delete": otask_project_delete, "otask_project_statistics": otask_project_statistics, "otask_project_tasks": otask_project_tasks, "otask_project_summary": otask_project_summary, "otask_project_update_tags": otask_project_update_tags, "otask_board_create": otask_board_create, "otask_board_update": otask_board_update, "otask_board_delete": otask_board_delete, "otask_board_tasks": otask_board_tasks, "otask_projects_export": otask_projects_export, "otask_projects_import_example": otask_projects_import_example, "otask_project_notes": otask_project_notes, "otask_project_note_create": otask_project_note_create, "otask_project_note_update": otask_project_note_update, "otask_project_note_delete": otask_project_note_delete, "otask_project_media": otask_project_media, "otask_project_media_create_folder": otask_project_media_create_folder, "otask_project_media_destroy": otask_project_media_destroy, "otask_project_applications": otask_project_applications, "otask_project_payments": otask_project_payments, "otask_project_payment_create": otask_project_payment_create, "otask_project_update_description": otask_project_update_description, "otask_project_update_pinned": otask_project_update_pinned}

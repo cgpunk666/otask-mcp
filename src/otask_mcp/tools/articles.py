@@ -7,14 +7,12 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
-from ..client import OtaskAPIError
 from ..context import ToolContext
 from ..server_core import (
     _compact_params,
     _do_request,
     _is_missing,
     _missing_ws_error,
-    _normalize_error,
     _normalize_success,
     _resolve_ws_slug,
     _validation_error,
@@ -127,10 +125,11 @@ def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         )
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+
+        if err is not None:
+
+            return err
 
         # The oTask API silently ignores ``content`` on the create endpoint.
         # If content was provided, push it via the update endpoint.
@@ -145,12 +144,11 @@ def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
                     created_slug = data.get("slug")
             if created_slug:
                 update_endpoint = f"/api/v1/ws/{resolved_ws}/articles/{created_slug}/update"
-                try:
-                    data = await client.request("POST", update_endpoint, json={"content": content})
-                except OtaskAPIError as exc:
+                data, content_err = await _do_request(client, config, "POST", update_endpoint, json={"content": content}, ws_slug=resolved_ws)
+                if content_err is not None:
                     content_update_warning = (
                         "Article created but content update failed: "
-                        f"{exc.message or exc.status_code}"
+                        f"{content_err.get('error_message') or content_err.get('status_code')}"
                     )
 
         result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -194,10 +192,11 @@ def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             return _validation_error(method=method, endpoint=endpoint, error="Article update body must not be empty")
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+
+        if err is not None:
+
+            return err
         result = _normalize_success(method=method, endpoint=endpoint, data=data)
         attach_content_format_warning(result, content)
         return result
@@ -226,16 +225,16 @@ def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         # Step 1: Archive the article via the update endpoint.
         archive_endpoint = f"/api/v1/ws/{resolved_ws}/articles/{article_slug}/update"
-        try:
-            await client.request("POST", archive_endpoint, json={"is_archive": True})
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method="POST", endpoint=archive_endpoint)
+        _, archive_err = await _do_request(client, config, "POST", archive_endpoint, json={"is_archive": True}, ws_slug=resolved_ws)
+        if archive_err is not None:
+            return archive_err
 
         # Step 2: Permanently delete via DELETE on the article resource.
-        try:
-            data = await client.request(method, endpoint)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, ws_slug=resolved_ws)
+
+        if err is not None:
+
+            return err
 
         return _normalize_success(
             method=method,
@@ -258,10 +257,10 @@ def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, article_slug=article_slug)
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     return {

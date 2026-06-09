@@ -12,7 +12,7 @@
 
 ## Коротко о важном
 
-- Версия: **1.6.1**
+- Версия: **1.8.0** (Unreleased)
 - Python: **3.11+**
 - Инструментов: **274** (full profile; consolidated exposed **214**; meta — 6 discovery tools, incl. `otask_call_batch`)
 - Покрытие каталога API: **95%** (230/242 endpoints mapped; см. `docs/coverage-matrix.md`)
@@ -27,7 +27,7 @@
   - `full` — полный каталог инструментов для edge-cases и глубокого админства.
   - scoped-профили — узкие доменные срезы (tasks/crm/projects/finance и т.д.).
 
-### Новое в v1.6.1
+### Новое в v1.8.0 (Unreleased)
 
 - **Post-1.6.0 gap closure:** +50 tools (projects media/import, task intervals/custom fields, workspace admin, CRM bulk delete и др.) — см. `docs/coverage-matrix.md`
 - **CRM bulk delete:** slug-aware company/contact delete с post-delete verification; help topic `crm-delete`
@@ -86,13 +86,15 @@ git clone https://github.com/pafozz/otask-mcp.git
 cd otask-mcp
 ```
 
-Для воспроизводимой установки пиньте тег: `git checkout v1.6.1` (или актуальный из [CHANGELOG.md](CHANGELOG.md)).
+Для воспроизводимой установки пиньте тег: `git checkout v1.7.0` (или актуальный из [CHANGELOG.md](CHANGELOG.md)).
 
 > Старые release zip на GitHub лучше не раздавать клиентам — только clone или pin по тегу.
 
 ---
 
 ## Быстрый старт
+
+Для Cursor-агентов, работающих с oTask через MCP — [Agent Playbook](docs/agent-playbook.md).
 
 ```bash
 git clone https://github.com/pafozz/otask-mcp.git
@@ -221,7 +223,7 @@ Generic HTTP к `/api/v1/` для эндпоинтов без typed tool. **Вы
 ```bash
 cd otask-mcp
 git fetch --tags
-git checkout v1.6.1       # целевая версия
+git checkout v1.7.0       # целевая версия
 pip install -e .
 ```
 
@@ -244,7 +246,7 @@ pip install -e .
 
 ### For integrators
 
-**Version policy:** This project uses SemVer 2.0.0. PATCH and MINOR releases are backward-compatible — safe to upgrade without config changes. MAJOR releases include migration notes in CHANGELOG.md. Pin Git tags (`v1.6.1`) or PyPI versions (`otask-mcp==1.6.1`) for reproducible deployments.
+**Version policy:** This project uses SemVer 2.0.0. PATCH and MINOR releases are backward-compatible — safe to upgrade without config changes. MAJOR releases include migration notes in CHANGELOG.md. Pin Git tags (`v1.7.0`) or PyPI versions (`otask-mcp==1.7.0`) for reproducible deployments.
 
 **Rollback:** `git checkout v<prev> && pip install -e .` — environment variables are stable across PATCH/MINOR releases.
 
@@ -255,6 +257,7 @@ pip install -e .
 ## Документация
 
 - Быстрый старт и env: [docs/quickstart.md](docs/quickstart.md)
+- **Agent Playbook (для Cursor):** [docs/agent-playbook.md](docs/agent-playbook.md)
 - Конфиги клиентов MCP: [docs/client-config-examples.md](docs/client-config-examples.md)
 - Troubleshooting: [docs/troubleshooting.md](docs/troubleshooting.md)
 - Cookbook: [docs/cookbook.md](docs/cookbook.md) (в т.ч. `otask_raw_request`)

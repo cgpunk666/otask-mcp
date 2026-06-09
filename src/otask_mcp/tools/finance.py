@@ -27,6 +27,7 @@ from ._envelopes import (
     build_payments_query_params,
     category_name_for_payment,
     extract_category_list,
+    extract_entity_slug,
     extract_payment_items,
     extract_payment_object,
     filter_payments_by_member,
@@ -356,7 +357,11 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        entity_slug = extract_entity_slug(data)
+        if entity_slug:
+            result.setdefault("_meta", {})["entity_slug"] = entity_slug
+        return result
 
     @mcp_server.tool(annotations=_ann(idi=True))
     async def otask_payment_update(
@@ -454,10 +459,10 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             return _validation_error(method=method, endpoint=endpoint, error="payment_ids must not be empty")
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json={"lists": effective_ids})
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json={"lists": effective_ids})
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -506,10 +511,10 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         body = build_category_create_body(name=name, type=type, compact_params=_compact_params)
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -556,10 +561,10 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
                 error="Payment category update body must not be empty",
             )
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
@@ -599,10 +604,10 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         body = _compact_params({"file": file_content, "format": format, "content": file_content})
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body or None)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body or None)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -617,10 +622,10 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -680,10 +685,10 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         body = _compact_params({"format": normalized_format})
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body or None)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body or None)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))

@@ -228,6 +228,7 @@ async def test_all_help_topics_present() -> None:
         "members",
         "tasks-overview",
         "workspace-setup",
+        "all-topics",
     }
     all_result = await server.otask_help(topic="all")
     found_topics = set(all_result["guide"].keys())

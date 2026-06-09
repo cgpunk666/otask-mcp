@@ -1017,6 +1017,49 @@ def attach_create_response_meta(
         result.setdefault("_meta", {}).update(meta)
 
 
+def extract_entity_slug(payload: Any) -> str | None:
+    """Extract a slug from heterogeneous create-response envelopes (#017).
+
+    Supports nested paths commonly seen in oTask API responses:
+    ``data.slug``, ``data.data.row.slug``, ``data.data.slug``.
+    """
+    if not isinstance(payload, dict):
+        return None
+
+    def _try_get(dct: dict[str, Any], *keys: str) -> str | None:
+        node: Any = dct
+        for key in keys:
+            if isinstance(node, dict):
+                node = node.get(key)
+            else:
+                return None
+        if isinstance(node, str) and node.strip():
+            return node.strip()
+        return None
+
+    # Top-level slug.
+    slug = _try_get(payload, "slug")
+    if slug:
+        return slug
+
+    # data.slug
+    slug = _try_get(payload, "data", "slug")
+    if slug:
+        return slug
+
+    # data.data.row.slug (payment create responses).
+    slug = _try_get(payload, "data", "data", "row", "slug")
+    if slug:
+        return slug
+
+    # data.data.slug
+    slug = _try_get(payload, "data", "data", "slug")
+    if slug:
+        return slug
+
+    return None
+
+
 def extract_status_columns_from_calendar(payload: Any) -> list[dict[str, Any]]:
     """Build board columns from month-calendar ``options.statuses`` groups."""
 

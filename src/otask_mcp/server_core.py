@@ -16,6 +16,7 @@ import httpx
 from .client import OtaskAPIError, OtaskClient
 from .config import OtaskConfig
 from .structured_logging import ensure_correlation_id, log_tool_event
+from .utils.read_cache import _make_cache_key, get_read_cache
 
 
 def _compact_params(params: dict[str, Any]) -> dict[str, Any]:
@@ -372,13 +373,37 @@ def _is_absolute_or_protocol_relative_path(path: str) -> bool:
     lowered = path.strip().lower()
     return lowered.startswith(("http://", "https://", "//"))
 
+# Workspace human-readable name → UUID slug aliases (#010).
+_WORKSPACE_NAME_ALIASES: dict[str, str] = {
+    "test workspace": "866076a5-0711-4045-8b42-00d5b1e6f70c",
+}
+
+
 def _resolve_ws_slug(config: OtaskConfig, ws_slug: str | None) -> str | None:
     """Use explicit workspace slug, or fall back to OTASK_DEFAULT_WS_SLUG.
 
     For missing/invalid slug handling before HTTP, prefer ``_require_ws_slug``.
+
+    Accepts workspace name aliases (e.g. ``"test workspace"`` → UUID) in addition
+    to raw UUIDs.  Callers that need to see whether an alias was applied can
+    inspect ``_check_ws_slug_alias``.
     """
 
+    if ws_slug:
+        slug_lower = ws_slug.strip().casefold()
+        if slug_lower in _WORKSPACE_NAME_ALIASES:
+            return _WORKSPACE_NAME_ALIASES[slug_lower]
     return ws_slug or config.default_ws_slug
+
+
+def _check_ws_slug_alias(raw_slug: str | None) -> str | None:
+    """Return the workspace display name that ``raw_slug`` was aliased from, or ``None``."""
+    if not raw_slug:
+        return None
+    slug_lower = raw_slug.strip().casefold()
+    if slug_lower in _WORKSPACE_NAME_ALIASES:
+        return raw_slug.strip()
+    return None
 
 def _extract_ws_slug_from_endpoint(endpoint: str) -> str | None:
     """Extract workspace slug from common /ws/{slug}/ paths."""
@@ -719,3 +744,42 @@ def _compact_collection_response(
     if include_raw:
         compact_data["raw"] = data
     return _normalize_success(method=method, endpoint=endpoint, data=compact_data)
+
+
+async def _cached_list_call(
+    tool_name: str,
+    ws_slug: str,
+    params: dict[str, Any],
+    fetch_coro: Any,
+) -> dict[str, Any]:
+    """Fetch a list result through the read cache, adding cache metadata.
+
+    If the result is served from cache, ``_meta.cached`` is set to ``true``
+    and ``_meta.cache_age_seconds`` indicates the age.
+    """
+    cache = get_read_cache()
+    key = _make_cache_key(tool_name, ws_slug, params or {})
+    cached = await cache.get(key)
+    if cached is not None:
+        value, age = cached
+        if isinstance(value, dict):
+            value.setdefault("_meta", {})
+            value["_meta"]["cached"] = True
+            value["_meta"]["cache_age_seconds"] = round(age, 1)
+        return value
+    result = await fetch_coro()
+    if isinstance(result, dict) and result.get("ok") is not False:
+        await cache.set(key, result)
+    return result
+
+
+async def _invalidate_cache_for_domain(domain: str) -> int:
+    """Invalidate cache entries for a domain (project, member, crm_funnel, team)."""
+    from .utils.read_cache import _CACHE_DOMAIN_MAP, get_read_cache
+
+    cache = get_read_cache()
+    tools = _CACHE_DOMAIN_MAP.get(domain, [])
+    count = 0
+    for tool in tools:
+        count += await cache.invalidate(tool)
+    return count

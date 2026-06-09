@@ -1,0 +1,255 @@
+# Agent Playbook — otask MCP for Cursor
+
+Guide for Cursor agents using `otask-mcp` to interact with oTask workspaces.
+Covers the recommended workflow, common pitfalls, and best practices.
+
+---
+
+## Recommended Workflow
+
+The golden standard for every oTask MCP interaction:
+
+1. **`otask_help(topic="…")`** — load rules and markup guides before writing
+2. **`otask_tool_search(query="…", category="…")`** — find the right tool (supports RU)
+3. **`otask_tool_schema(tool_name="…")`** — inspect required params and input schema
+4. **`otask_call(tool_name="…", arguments={…})`** — execute the tool
+
+### Discovery Sequence
+
+```
+otask_help()                         → available topics, no topic needed
+otask_tool_search(query="задача")    → find task tools (RU supported)
+otask_tool_schema(tool_name="otask_task_create") → see required params
+otask_call(tool_name="otask_task_create", arguments={...}) → execute
+```
+
+---
+
+## Finding the Workspace
+
+```python
+# Always use compact mode — returns UUID slugs and names
+teams = otask_teams_list(compact=true)
+
+# Verify auth status for a specific workspace
+auth = otask_auth_status(ws_slug="866076a5-0711-4045-8b42-00d5b1e6f70c")
+
+# Resolve by name if needed
+ws = otask_workspace_resolve(query="test workspace")
+```
+
+### Critical: `ws_slug` is Always a UUID
+
+**NEVER** pass the workspace display name as `ws_slug` — the API returns 404.
+
+| Wrong | Right |
+|-------|-------|
+| `ws_slug="test workspace"` | `ws_slug="866076a5-0711-4045-8b42-00d5b1e6f70c"` |
+| `ws_slug="Argument"` | Copy UUID from `otask_teams_list` |
+
+---
+
+## Test Workspace
+
+All testing and development operations use the **test workspace**:
+
+- **Name:** test workspace (display name in API: "Argument")
+- **ws_slug:** `866076a5-0711-4045-8b42-00d5b1e6f70c`
+- **ID:** 11025
+
+Never switch to other workspaces without an explicit request.
+
+---
+
+## Common Pitfalls and How to Avoid Them
+
+### 1. `project_id` is Required on New Workspaces
+
+On workspaces with no default project, `otask_task_create` fails with 422:
+
+```
+Error: project_id is required
+→ Hint: Call otask_project_create first, then pass project_id
+→ Alternative tool: otask_project_create
+```
+
+**Fix:** Create a project first, then use its ID.
+
+### 2. Reminders Are UI-Only
+
+`otask_task_set_reminder` returns `_meta.ui_only_until_upstream_fix=true` — the upstream API returns 422 for all payload types. Reminders can only be set via the oTask web UI.
+
+**Do NOT** retry with different payload formats; this is a known upstream bug (#004).
+
+### 3. KB Content Must Be CKEditor HTML
+
+oTask stores KB article content and task descriptions in CKEditor 5 HTML — **not Markdown**.
+
+**Before** `otask_article_create` / `otask_article_update`:
+```python
+otask_help(topic="articles")
+# or
+otask_list_prompts(name="kb-markup")
+```
+
+**Before** writing task `description`:
+```python
+otask_help(topic="task-description")
+# or
+otask_list_prompts(name="task-description-markup")
+```
+
+**After** writing, check `_meta.content_*_warning` or `_meta.description_*_warning` — fix and retry if warnings appear.
+
+### 4. Internal Links Use `/ws/{ws_slug}/…` Paths
+
+| Resource | Path |
+|----------|------|
+| KB article | `/ws/{ws_slug}/document/{article_slug}` |
+| Task | `/ws/{ws_slug}/tasks/{task_slug}` |
+
+**NEVER** use:
+- `api.otask.ru/...` (API hostname)
+- `/articles/...` (wrong route — use `/document/`)
+- Bare URLs as link text
+- Markdown `[text](url)` syntax
+
+Compact reference: `otask_list_prompts(name="kb-links")`
+
+### 5. Destructive Operations Require Confirm
+
+All delete/destroy operations via `otask_call` use a two-step preview gate:
+
+```python
+# Step 1: Preview (no side effects)
+otask_call(tool_name="otask_payments_delete", arguments={"ids": [123]})
+# → Returns entities, impact, retry info
+
+# Step 2: Confirm
+otask_call(
+    tool_name="otask_payments_delete",
+    arguments={"ids": [123], "confirm_destructive": true}
+)
+```
+
+**For `otask_payments_delete`:** use `ids=[...]` parameter (not `payment_ids`).
+**For `otask_storage_delete`:** use **slug** values (not numeric IDs) — find slugs via `otask_storage_browse`.
+
+### 6. CRM Deal Workflow
+
+Creating deals requires a 3-step preflight because `funnel_id` and `status_id` are required:
+
+```python
+# Step 1: List available funnels
+funnels = otask_crm_funnels_list(ws_slug="...")
+funnel_id = funnels["data"][0]["id"]
+
+# Step 2: Get statuses for that funnel
+statuses = otask_crm_funnel_statuses_list(
+    ws_slug="...",
+    funnel_id=funnel_id
+)
+status_id = statuses["data"][0]["id"]  # first status = initial stage
+
+# Step 3: Create deal
+otask_crm_deal_create(
+    ws_slug="...",
+    funnel_id=funnel_id,
+    status_id=status_id,
+    name="New Deal"
+)
+```
+
+**Note:** CRM auto-optimization (single-step deal creation) is coming in a future release (WS2).
+
+### 7. Batch Calls Are Parallel — Not Sequential
+
+`otask_call_batch` runs up to 5 calls in parallel via `asyncio.gather`. Do NOT use it for dependent chained calls (create → patch → delete) — race conditions will occur. Use sequential `otask_call` for dependencies.
+
+### 8. `otask_comment_add` Naming
+
+The comment tool is named `otask_comment_add` (not `otask_task_comment_create`). The parameter is `comment` (not `text`). Use `otask_tool_search(query="комментарий")` if you forget.
+
+---
+
+## Caching Behavior
+
+In v1.8.0+, the following read tools cache results for 120 seconds:
+
+- `otask_projects_list`
+- `otask_members_list`
+- `otask_crm_funnels_list`
+- `otask_teams_list`
+
+Cached responses include `_meta.cached: true` and `_meta.cache_age_seconds`.
+
+To manually invalidate the cache:
+```python
+otask_cache_invalidate(tool_name="otask_projects_list")  # single tool
+otask_cache_invalidate()  # all cached tools
+```
+
+Cache is automatically invalidated on create/delete operations in the same domain.
+
+---
+
+## Profile Selection
+
+Choose the right tool profile for your task:
+
+| Profile | Use Case | Tool Count |
+|---------|----------|------------|
+| `meta` | Discovery only — search, schema, help | 6 |
+| `core` | Daily task/project work | ~30 |
+| `consolidated` | Universal mixed-use, compact tools | 214 |
+| `full` | Complete catalog for edge cases | 274 |
+| `tasks-only` | Task-focused operations | ~50 |
+
+Set via `OTASK_TOOL_PROFILE` env var or `--profile` flag.
+
+---
+
+## Error Self-Correction
+
+oTask MCP errors include `hint` and `alternative_tool` fields. Always read them before retrying:
+
+```json
+{
+  "ok": false,
+  "error": "Project not found",
+  "hint": "Verify project_slug or project_id via otask_projects_list.",
+  "alternative_tool": "otask_projects_list"
+}
+```
+
+Common error codes:
+- `not_found` — verify identifiers with list/get tools
+- `validation_failed` — check `otask_tool_schema` for required params
+- `feature_unavailable` — plan-gated endpoint (use CRM companies instead of clients)
+- `invalid_ws_slug` — UUID format required, not display name
+- `missing_ws_slug` — set `OTASK_DEFAULT_WS_SLUG` or pass explicitly
+
+---
+
+## Marking Tasks Complete
+
+To mark a task as done:
+
+1. **Change status:** `otask_task_patch(status="done")` or `otask_task_patch(board_column_id=<done_column_id>)`
+2. **Check response:** `_meta.status` and `_meta.resolved_board_column_id` must show completion
+3. **Checklist items:** Use `otask_task_checklist_change_status` for each item (NOT checkboxes in description)
+4. **Subtasks:** Mark each subtask done individually before the parent
+
+Do NOT just edit the `description` with "✅ Выполнено" — that does NOT change the actual status.
+
+---
+
+## CI and Quality
+
+The project maintains:
+- **747+ tests** — pytest with async mode
+- **ruff** — strict linting
+- **mypy** — type checking
+- **CI** — runs on every PR via GitHub Actions
+
+All tests must pass before a release.

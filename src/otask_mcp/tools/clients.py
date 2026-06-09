@@ -7,7 +7,6 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
-from ..client import OtaskAPIError
 from ..context import ToolContext
 from ..server_core import (
     _compact_params,
@@ -15,7 +14,6 @@ from ..server_core import (
     _extract_ws_slug_from_endpoint,
     _is_missing,
     _missing_ws_error,
-    _normalize_error,
     _normalize_success,
     _resolve_ws_slug,
     _validation_error,
@@ -126,10 +124,10 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         )
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
@@ -164,10 +162,10 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             return _validation_error(method=method, endpoint=endpoint, error="Client update body must not be empty")
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -187,10 +185,10 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
         body = _compact_params({"format": format})
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body or None)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body or None)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann())
@@ -210,10 +208,10 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         body = _compact_params({"file": file_content, "format": format, "content": file_content})
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body or None)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body or None)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -228,10 +226,10 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
@@ -253,10 +251,10 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         if not effective_ids:
             return _validation_error(method=method, endpoint=endpoint, error="client_ids must not be empty")
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json={"lists": effective_ids})
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json={"lists": effective_ids})
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     return {

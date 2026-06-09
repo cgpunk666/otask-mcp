@@ -52,6 +52,7 @@ _RU_EN: dict[str, str] = {
     "дерево": "tree",
     "исполнитель": "performer",
     "исполнители": "performers",
+    "исполнителя": "performer",
     "назначить": "assign",
     "дедлайн": "deadline",
     "срок": "deadline",
@@ -165,6 +166,7 @@ _RU_EN: dict[str, str] = {
     "удалить": "delete",
     "получить": "get",
     "добавить": "add",
+    "посмотреть": "view",
     "переместить": "move",
     "выполнить": "complete",
     "выполнено": "complete",
@@ -206,6 +208,8 @@ _QUERY_NAME_HINTS: dict[str, tuple[str, ...]] = {
     "clients": ("client", "crm", "company"),
     "company": ("company", "crm", "client"),
     "companies": ("company", "crm", "client"),
+    "view": ("view", "display", "show"),
+    "add": ("add", "create", "comment"),
 }
 
 # Preferred tools to surface first for intent tokens (REG-C01 / assign-performer flow).
@@ -231,6 +235,31 @@ _QUERY_PRIORITY_TOOLS: dict[str, tuple[str, ...]] = {
     ),
     "completed": (
         "otask_task_complete",
+        "otask_task_patch",
+    ),
+    "create": (
+        "otask_task_create",
+        "otask_project_create",
+        "otask_crm_deal_create",
+    ),
+    "delete": (
+        "otask_task_delete",
+        "otask_payments_delete",
+        "otask_crm_deal_delete",
+    ),
+    "view": (
+        "otask_tasks_list",
+        "otask_projects_list",
+        "otask_crm_deals_list",
+    ),
+    "payment": (
+        "otask_payment_create",
+        "otask_payments_list",
+        "otask_payments_delete",
+    ),
+    "member": (
+        "otask_member_resolve",
+        "otask_members_list",
         "otask_task_patch",
     ),
 }
@@ -408,6 +437,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "Mark tasks done with otask_task_complete — see otask_help(topic='complete-task').",
         ],
         "next_tool": "otask_teams_list",
+        "related_topics": ["ws_slug", "workspace-setup", "tasks-overview"],
     },
     "ws_slug": {
         "summary": "What ws_slug is and how to find the correct workspace UUID.",
@@ -420,6 +450,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "otask_teams_list shows all workspaces you can access with their slugs.",
         ],
         "next_tool": "otask_teams_list",
+        "related_topics": ["getting_started", "workspace-setup"],
     },
     "assign-performer": {
         "summary": "Assign a performer to a task using their user_id.",
@@ -438,6 +469,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "With merge=True (default), other fields are preserved.",
         ],
         "next_tool": "otask_member_resolve",
+        "related_topics": ["members", "create-task", "update-task"],
     },
     "create-subtask": {
         "summary": "Create a subtask under an existing parent task.",
@@ -459,6 +491,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "To comment on tasks use otask_comment_add (not otask_task_comment_create).",
         ],
         "next_tool": "otask_task_create_subtask",
+        "related_topics": ["create-task", "tasks-overview"],
     },
     "create-task": {
         "summary": "Create a task in a workspace (project_id required on empty workspaces).",
@@ -485,6 +518,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "Never paste api.otask.ru, otask.ru/.../articles/, or bare URLs — they break or are not clickable.",
         ],
         "next_tool": "otask_project_create",
+        "related_topics": ['create-project', 'create-subtask', 'task-description', 'assign-performer'],
     },
     "update-task": {
         "summary": "Safely update task fields without resetting others.",
@@ -503,6 +537,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "Links must be HTML <a href=\"/ws/{ws_slug}/document/{slug}\"> — not Markdown or plain URL text.",
         ],
         "next_tool": "otask_task_patch",
+        "related_topics": ['create-task', 'task-description', 'manage-priorities', 'complete-task'],
     },
     "task-description": {
         "summary": "Task description format — CKEditor HTML and internal links (same rules as KB articles).",
@@ -532,6 +567,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "Write tools attach _meta warnings (description_*_warning) when format looks wrong.",
         ],
         "next_tool": "otask_task_patch",
+        "related_topics": ['kb-links', 'articles', 'create-task', 'update-task'],
     },
     "kb-links": {
         "summary": "Internal link format for KB articles and task descriptions (alias for task-description + articles).",
@@ -555,6 +591,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "Forbidden: api.otask.ru, otask.ru/.../articles/, Markdown [text](url), bare URLs in text.",
         ],
         "next_tool": "otask_help",
+        "related_topics": ['task-description', 'articles'],
     },
     "complete-task": {
         "summary": "Mark tasks complete via kanban status (board column), not description text.",
@@ -579,6 +616,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "Subtasks: call otask_task_complete for each subtask, then the parent.",
         ],
         "next_tool": "otask_task_complete",
+        "related_topics": ['update-task', 'boards'],
     },
     "create-project": {
         "summary": "Create a new project with optional board.",
@@ -593,6 +631,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "Use otask_project_boards_compact_list to discover board_id and column_id.",
         ],
         "next_tool": "otask_project_create",
+        "related_topics": ['create-task', 'boards'],
     },
     "manage-priorities": {
         "summary": "Set and understand task/project priorities.",
@@ -608,6 +647,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "See reference_data in otask_workspace_overview for full list.",
         ],
         "next_tool": "otask_workspace_overview",
+        "related_topics": ['create-task', 'update-task'],
     },
     "payments": {
         "summary": "List, create, and analyze payments.",
@@ -628,6 +668,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "otask_payment_categories_list returns category IDs for filtering.",
         ],
         "next_tool": "otask_payments_list",
+        "related_topics": ['workspace-setup'],
     },
     "articles": {
         "summary": "Create and manage knowledge base articles.",
@@ -657,6 +698,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "MD→HTML: # title → <h2>; **bold** → <strong>; [text](url) → <a href=\"url\">text</a>.",
         ],
         "next_tool": "otask_articles_list",
+        "related_topics": ['kb-links', 'task-description'],
     },
     "crm-deal": {
         "summary": "Manage CRM deals through funnel stages.",
@@ -674,6 +716,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "Use otask_crm_funnel_statuses_list to discover valid status_id values.",
         ],
         "next_tool": "otask_crm_funnels_list",
+        "related_topics": ['crm-delete'],
     },
     "crm-delete": {
         "summary": "Delete CRM companies and contacts safely.",
@@ -691,6 +734,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "Set ``verify_deletion=False`` only when you intentionally skip the post-delete list check.",
         ],
         "next_tool": "otask_crm_companies_list",
+        "related_topics": ['crm-deal'],
     },
     "boards": {
         "summary": "Work with kanban boards and columns (plan-gate asymmetry documented).",
@@ -715,6 +759,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "Plan-gated tools are tagged [restricted/plan-gated] in otask_tool_search.",
         ],
         "next_tool": "otask_project_create",
+        "related_topics": ['create-project', 'complete-task'],
     },
     "performance": {
         "summary": "Reduce token usage with compact tools and schema summaries.",
@@ -733,6 +778,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "otask_call(compact=True) strips envelope noise but does not shrink raw list payloads.",
         ],
         "next_tool": "otask_tasks_compact_list",
+        "related_topics": ['tasks-overview', 'getting_started'],
     },
     "members": {
         "summary": "Find and manage workspace members.",
@@ -747,6 +793,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "Accepts name, email, slug, or numeric id.",
         ],
         "next_tool": "otask_member_resolve",
+        "related_topics": ['assign-performer', 'workspace-setup'],
     },
     "tasks-overview": {
         "summary": "Get a quick overview of tasks across workspace.",
@@ -762,6 +809,7 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "otask_tasks_for_member for all tasks of a specific person.",
         ],
         "next_tool": "otask_workspace_overview",
+        "related_topics": ['getting_started', 'performance'],
     },
     "workspace-setup": {
         "summary": "Configure workspace connection and defaults.",
@@ -775,6 +823,25 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "and several board list tools — tagged [restricted/plan-gated] in otask_tool_search.",
         ],
         "next_tool": "otask_teams_list",
+        "related_topics": ["getting_started", "ws_slug", "members"],
+    },
+    "all-topics": {
+        "summary": "Index of all available help topics.",
+        "tools": ["otask_help"],
+        "example": "otask_help(topic='all-topics')",
+        "tips": [
+            "Pick a topic from related_topics and call otask_help(topic='...').",
+            "Use otask_help() without topic to see the list of available topics.",
+        ],
+        "next_tool": "otask_help",
+        "related_topics": [
+            "getting_started", "ws_slug", "assign-performer", "create-subtask",
+            "create-task", "update-task", "task-description", "kb-links",
+            "complete-task", "create-project", "manage-priorities",
+            "payments", "articles", "crm-deal", "crm-delete",
+            "boards", "performance", "members", "tasks-overview",
+            "workspace-setup",
+        ],
     },
 }
 
@@ -1436,12 +1503,13 @@ def register_discovery_tools(
         tool_domain = classify_domain(tool_name)
         tool_action = classify_operation(tool_name)
 
-        result = {
+        params = getattr(tool_obj, "parameters", None) or {}
+        result: dict[str, Any] = {
             "tool_name": tool_name,
             "description": (tool_obj.description or "").strip(),
             "domain": tool_domain,
             "action": tool_action,
-            "parameters": tool_obj.parameters,
+            "parameters": params,
             "exposed": exposed,
         }
         if not exposed:
@@ -1450,6 +1518,11 @@ def register_discovery_tools(
                 "Tool is hidden in the current profile; full JSON Schema is included below. "
                 "Invoke via otask_call(tool_name, args)."
             )
+            # Surfacing properties and required from _FULL_TOOL_REGISTRY (#002).
+            if isinstance(params, dict):
+                result["properties"] = params.get("properties", {})
+                result["required"] = params.get("required", [])
+            result.setdefault("_meta", {})["schema_source"] = "full_registry_readonly"
 
         # ── Cache write ────────────────────────────────────────────────
         if len(_SCHEMA_CACHE) < _SCHEMA_CACHE_MAXSIZE:
@@ -1526,6 +1599,7 @@ def register_discovery_tools(
                 "Tool is hidden in the current profile. Use otask_tool_schema for full JSON Schema, "
                 "then otask_call(tool_name, args)."
             )
+            result.setdefault("_meta", {})["schema_source"] = "full_registry_readonly"
 
         # ── Cache write ────────────────────────────────────────────────
         if len(_SCHEMA_CACHE) < _SCHEMA_CACHE_MAXSIZE:
@@ -1550,7 +1624,7 @@ def register_discovery_tools(
         ``error_code=confirmation_required`` with entity preview (read-only get/list)
         and a ``retry`` payload — no delete is executed.
 
-        Hidden non-destructive tools resolve via ``_FULL_TOOL_REGISTRY`` in meta/core.
+        Hidden tools (both destructive and non-destructive) resolve via ``_FULL_TOOL_REGISTRY`` in meta/core. Destructive tools additionally require ``confirm_destructive=True``.
 
         ``compact`` (default True): strips verbose metadata from successful responses.
         """

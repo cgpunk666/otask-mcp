@@ -6,13 +6,11 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 
-from ..client import OtaskAPIError
 from ..server_core import (
     _compact_params,
     _do_request,
     _is_missing,
     _missing_ws_error,
-    _normalize_error,
     _normalize_success,
     _resolve_ws_slug,
     _validation_error,
@@ -277,10 +275,11 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
             }
         )
         client = shared.ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+
+        if err is not None:
+
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
@@ -309,10 +308,11 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
             )
 
         client = shared.ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+
+        if err is not None:
+
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
@@ -392,10 +392,11 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
 
         body = _compact_params({"project_slug": project_slug, "board_slug": board_slug})
         client = shared.ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body or None)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body or None, ws_slug=resolved_ws)
+
+        if err is not None:
+
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
@@ -416,10 +417,11 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
 
         body = {"position": position}
         client = shared.ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+
+        if err is not None:
+
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -440,10 +442,11 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
 
         body = _compact_params({"project_slug": project_slug, "format": format})
         client = shared.ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body or None)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body or None, ws_slug=resolved_ws)
+
+        if err is not None:
+
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -459,10 +462,11 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
         client = shared.ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, ws_slug=resolved_ws)
+
+        if err is not None:
+
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     return collect_task_tool_exports(locals())

@@ -7,14 +7,13 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
-from ..client import OtaskAPIError
 from ..context import ToolContext
 from ..server_core import (
+    _cached_list_call,
     _compact_params,
     _do_request,
     _is_missing,
     _missing_ws_error,
-    _normalize_error,
     _normalize_success,
     _resolve_ws_slug,
     _validation_error,
@@ -83,19 +82,25 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         Set ``compact=True`` (recommended for agents) to return only ``id``,
         ``slug``, and ``name`` per workspace — omits heavy nested fields such as
         ``role.groups`` and keeps responses under ~5 KB.
+
+        Note: Results are cached for 120s. Use ``otask_cache_invalidate``
+        to force a fresh fetch.
         """
 
         method = "GET"
         config = ctx.config_factory()
         endpoint = "/api/v1/teams"
 
-        client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint)
-        if err is not None:
-            return err
-        if compact:
-            data = _compact_teams_payload(data)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+        async def _fetch() -> dict[str, Any]:
+            client = ctx.get_client(config)
+            data, err = await _do_request(client, config, method, endpoint)
+            if err is not None:
+                return err
+            if compact:
+                data = _compact_teams_payload(data)
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        return await _cached_list_call("otask_teams_list", "", {"compact": compact}, _fetch)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     async def otask_workspace_resolve(
@@ -106,6 +111,9 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         Searches available teams/workspaces. Returns the matching workspace
         with its UUID slug, name, and match confidence.
         Use this when you know a workspace name but not its UUID slug.
+
+        Supports an alias map: e.g. ``"test workspace"`` → ``"Argument"`` (the
+        real API name).
         """
 
         method = "GET"
@@ -127,8 +135,21 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             if slug:
                 candidates.append({"slug": str(slug), "name": str(name)})
 
+        # ── Workspace name alias map ──────────────────────────────────
+        _WS_NAME_ALIASES: dict[str, str] = {
+            "test workspace": "Argument",
+        }
+
         # Ranked matching
         q_lower = query.lower()
+        aliased_from: str = ""
+
+        # Check alias map first
+        resolved_name = _WS_NAME_ALIASES.get(q_lower)
+        if resolved_name is not None:
+            aliased_from = query
+            q_lower = resolved_name.lower()
+
         ranked: list[dict[str, Any]] = []
         for c in candidates:
             n_lower = c["name"].lower()
@@ -150,6 +171,11 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
                 "ok": False,
                 "error": f"No workspace matching '{query}'",
                 "available": available,
+                ** (
+                    {"_meta": {"aliased_from": aliased_from}}
+                    if aliased_from
+                    else {}
+                ),
             }
 
         best = top_matches[0]
@@ -163,6 +189,11 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             "matches": top_matches,
             "ambiguous": len(ranked) > 1,
             "available": available,
+            ** (
+                {"_meta": {"aliased_from": aliased_from}}
+                if aliased_from
+                else {}
+            ),
         }
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -204,10 +235,11 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         body = _compact_params({"name": name, "permissions": permissions})
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+
+        if err is not None:
+
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
@@ -230,10 +262,11 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         if not body:
             return _validation_error(method=method, endpoint=endpoint, error="Role update body must not be empty")
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+
+        if err is not None:
+
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
@@ -289,10 +322,11 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         endpoint = "/api/v1/users"
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint)
+
+        if err is not None:
+
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
@@ -307,10 +341,11 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
         body = _compact_params(settings or {})
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body or None)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body or None)
+
+        if err is not None:
+
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
@@ -337,10 +372,11 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             return _validation_error(method=method, endpoint=endpoint, error="Update body must not be empty")
 
         client = ctx.get_client(config)
-        try:
-            data = await client.request(method, endpoint, json=body)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
+        data, err = await _do_request(client, config, method, endpoint, json=body)
+
+        if err is not None:
+
+            return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     return {
