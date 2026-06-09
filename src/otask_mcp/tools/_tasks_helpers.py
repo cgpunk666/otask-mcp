@@ -24,8 +24,10 @@ from ..server_core import (
     _validation_error,
 )
 from ._envelopes import (
+    apply_kanban_placements,
     build_task_tags_update_body,
     extract_boards_from_payload,
+    extract_kanban_placements_from_board_payload,
     extract_status_columns_from_calendar,
     extract_subtasks_from_task,
     extract_tag_ids_from_task,
@@ -235,6 +237,260 @@ def replace_task_items_in_payload(payload: Any, tasks: list[dict[str, Any]]) -> 
         return updated
     return tasks
 
+def resolve_column_filter_ids(
+    *,
+    column_value: str | int | None,
+    status_id: int | str | None,
+    columns: list[dict[str, Any]],
+) -> set[str] | None:
+    """Resolve MCP column filters to concrete board column ids."""
+
+    if column_value in (None, "") and status_id in (None, ""):
+        return None
+
+    resolved: set[str] = set()
+    if status_id not in (None, ""):
+        resolved.add(str(status_id))
+    if column_value not in (None, ""):
+        text = str(column_value).strip()
+        if text.isdigit():
+            resolved.add(text)
+        else:
+            col_id = find_board_column_for_status(columns, text)
+            if col_id is not None:
+                resolved.add(str(col_id))
+            else:
+                normalized = text.casefold().replace("-", "_").replace(" ", "_")
+                for column in columns:
+                    col_id = column_identifier(column)
+                    if col_id is None:
+                        continue
+                    name = column_display_name(column)
+                    if normalized in name.replace("_", " ") or normalized in name:
+                        resolved.add(str(col_id))
+    return resolved or None
+
+
+def _project_ref_from_task(task: dict[str, Any]) -> str | None:
+    project_id = task.get("project_id")
+    if project_id is not None:
+        return str(project_id)
+    project_obj = task.get("project")
+    if isinstance(project_obj, dict):
+        for field in ("slug", "id"):
+            value = project_obj.get(field)
+            if value is not None and str(value).strip():
+                return str(value)
+    return None
+
+
+async def load_project_kanban_placements(
+    client: Any,
+    config: OtaskConfig,
+    ws_slug: str,
+    project_ref: str | int,
+) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    """Load authoritative kanban placements for a project board."""
+
+    project_text = str(project_ref).strip()
+    if not project_text:
+        return {}, [], {}
+
+    boards_endpoint = f"/api/v1/ws/{ws_slug}/projects/{project_text}/boards"
+    boards_data, boards_err = await _do_request(
+        client,
+        config,
+        "GET",
+        boards_endpoint,
+        ws_slug=ws_slug,
+    )
+    if boards_err is not None:
+        return {}, [], {}
+
+    boards = _extract_items(
+        boards_data,
+        candidate_keys=("boards", "items", "records", "data"),
+    )
+    if not boards:
+        boards = extract_boards_from_payload(boards_data)
+    if not boards:
+        return {}, [], {}
+
+    board = boards[0]
+    board_slug = board.get("slug") or board.get("id")
+    if board_slug is None:
+        return {}, [], {}
+
+    board_endpoint = f"/api/v1/ws/{ws_slug}/projects/{project_text}/boards/{board_slug}"
+    board_data, board_err = await _do_request(
+        client,
+        config,
+        "GET",
+        board_endpoint,
+        ws_slug=ws_slug,
+    )
+    if board_err is not None:
+        return {}, [], {}
+
+    placements, columns = extract_kanban_placements_from_board_payload(board_data)
+    if not columns:
+        columns = extract_columns_from_boards(boards, board.get("id"))
+    source = {"project": project_text, "board": str(board_slug)}
+    return placements, columns, source
+
+
+def _board_column_filter_requested(
+    *,
+    column_value: str | int | None,
+    status_id: int | str | None,
+) -> bool:
+    """True when MCP should resolve/filter by kanban board column, not workflow status."""
+
+    if column_value is not None and not _is_missing(column_value):
+        return True
+    if status_id is None or _is_missing(status_id):
+        return False
+    text = str(status_id).strip()
+    if text.isdigit():
+        return True
+    normalized = text.casefold().replace("-", "_")
+    kanban_aliases = {
+        "done",
+        "completed",
+        "complete",
+        "todo",
+        "new",
+        "in_progress",
+        "in progress",
+        "blocked",
+        "review",
+    }
+    return normalized in kanban_aliases or normalized.replace("_", " ") in kanban_aliases
+
+
+async def enrich_tasks_kanban_columns(
+    client: Any,
+    config: OtaskConfig,
+    ws_slug: str | None,
+    tasks: list[dict[str, Any]],
+    *,
+    project: str | int | None = None,
+    column_value: str | int | None = None,
+    status_id: int | str | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    """Merge board kanban columns into list rows; return columns for filtering."""
+
+    meta: dict[str, Any] = {}
+    if not ws_slug or not tasks:
+        return tasks, [], meta
+
+    explicit_project = project is not None and not _is_missing(project) and str(project).strip()
+    column_filter = _board_column_filter_requested(column_value=column_value, status_id=status_id)
+    if not explicit_project and not column_filter:
+        return tasks, [], meta
+
+    merged_index: dict[str, dict[str, Any]] = {}
+    columns: list[dict[str, Any]] = []
+    sources: list[dict[str, Any]] = []
+
+    project_refs: list[str] = []
+    if explicit_project:
+        project_refs = [str(project).strip()]
+    elif column_filter:
+        seen_projects: set[str] = set()
+        for task in tasks:
+            if not isinstance(task, dict):
+                continue
+            project_ref = _project_ref_from_task(task)
+            if project_ref and project_ref not in seen_projects:
+                seen_projects.add(project_ref)
+                project_refs.append(project_ref)
+
+    for project_ref in project_refs:
+        placements, project_columns, source = await load_project_kanban_placements(
+            client,
+            config,
+            ws_slug,
+            project_ref,
+        )
+        if placements:
+            merged_index.update(placements)
+        if project_columns:
+            columns.extend(project_columns)
+        if source:
+            sources.append(source)
+
+    if merged_index:
+        enriched_tasks, updated_count = apply_kanban_placements(tasks, merged_index)
+        if updated_count:
+            meta["kanban_enriched"] = True
+            meta["kanban_tasks_updated"] = updated_count
+        tasks = enriched_tasks
+    if sources:
+        meta["kanban_sources"] = sources
+    if columns:
+        deduped: dict[str, dict[str, Any]] = {}
+        for column in columns:
+            col_id = column.get("id")
+            if col_id is not None:
+                deduped[str(col_id)] = column
+        columns = list(deduped.values())
+        meta["board_columns"] = [
+            {key: column.get(key) for key in ("id", "name", "type", "slug")}
+            for column in columns
+        ]
+    return tasks, columns, meta
+
+
+async def finalize_task_list_rows(
+    client: Any,
+    config: OtaskConfig,
+    ws_slug: str | None,
+    tasks: list[dict[str, Any]],
+    *,
+    project: str | int | None = None,
+    search: str | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    column_value: str | int | None = None,
+    status_id: int | str | None = None,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Enrich kanban columns and apply client-side filters ignored by upstream."""
+
+    meta: dict[str, Any] = {}
+    tasks, columns, enrich_meta = await enrich_tasks_kanban_columns(
+        client,
+        config,
+        ws_slug,
+        tasks,
+        project=project,
+        column_value=column_value,
+        status_id=status_id,
+    )
+    meta.update(enrich_meta)
+
+    column_ids = None
+    if _board_column_filter_requested(column_value=column_value, status_id=status_id):
+        column_ids = resolve_column_filter_ids(
+            column_value=column_value,
+            status_id=status_id,
+            columns=columns,
+        )
+    filtered_tasks, client_filtered = post_filter_tasks(
+        tasks,
+        project=project,
+        search=search,
+        date_from=date_from,
+        date_to=date_to,
+        column_ids=column_ids,
+    )
+    if client_filtered:
+        meta["filtered_client_side"] = True
+    if column_ids is not None:
+        meta["column_filter_ids"] = sorted(column_ids)
+    return filtered_tasks, meta
+
+
 async def list_tasks_with_search_fallback(
     client: Any,
     config: Any,
@@ -246,6 +502,8 @@ async def list_tasks_with_search_fallback(
     search: str | None,
     date_from: str | None,
     date_to: str | None,
+    column_value: str | int | None = None,
+    status_id: int | str | None = None,
     ws_slug: str | None,
 ) -> tuple[Any, dict[str, Any] | None, dict[str, Any]]:
     """Fetch tasks, applying client-side search when upstream filters fail."""
@@ -263,13 +521,20 @@ async def list_tasks_with_search_fallback(
         return None, err, meta
 
     tasks = _extract_task_items(data)
-    filtered_tasks, client_filtered = post_filter_tasks(
+    filtered_tasks, finalize_meta = await finalize_task_list_rows(
+        client,
+        config,
+        ws_slug,
         tasks,
         project=project,
         search=search,
         date_from=date_from,
         date_to=date_to,
+        column_value=column_value,
+        status_id=status_id,
     )
+    meta.update(finalize_meta)
+
     if search and not filtered_tasks:
         fallback_params = strip_task_search_params(params)
         fallback_data, fallback_err = await _do_request(
@@ -282,22 +547,26 @@ async def list_tasks_with_search_fallback(
         )
         if fallback_err is None:
             fallback_tasks = _extract_task_items(fallback_data)
-            refiltered, client_filtered = post_filter_tasks(
+            refiltered, refilter_meta = await finalize_task_list_rows(
+                client,
+                config,
+                ws_slug,
                 fallback_tasks,
                 project=project,
                 search=search,
                 date_from=date_from,
                 date_to=date_to,
+                column_value=column_value,
+                status_id=status_id,
             )
             if refiltered:
                 data = replace_task_items_in_payload(fallback_data, refiltered)
                 meta["search_refetched"] = True
-                meta["filtered_client_side"] = True
+                meta.update(refilter_meta)
                 return data, None, meta
 
-    if client_filtered:
+    if meta.get("filtered_client_side") or meta.get("kanban_enriched"):
         data = replace_task_items_in_payload(data, filtered_tasks)
-        meta["filtered_client_side"] = True
     return data, None, meta
 
 async def resolve_project_id(
@@ -463,15 +732,17 @@ def normalize_reminder_set_error(
         "mapped_bodies": body_variants,
         "attempts": attempts,
         "upstream_bug": True,
+        "ui_only_until_upstream_fix": True,
         "note": (
+            "Reminders are UI-only until upstream fixes POST /tasks/{slug}/reminder. "
             "MCP mapped remind_at to API field date (and time when provided) and retried "
             "form-urlencoded and JSON with ISO and d.m.Y date formats. The oTask API still "
             "returns 422 «Дата обязательна» — the reminder route appears not to read POST bodies."
         ),
     }
     err["hint"] = (
-        "Known upstream oTask API issue (POST /tasks/{slug}/reminder ignores request body). "
-        "MCP-side remind_at→date mapping is correct; set reminders in the oTask UI until backend fix. "
+        "Reminders are available only through the oTask UI until the upstream reminder route "
+        "accepts POST bodies (known API issue). MCP-side remind_at→date mapping is correct. "
         "Use otask_task_remove_reminder (DELETE) to clear an existing reminder."
     )
     err.pop("alternative_tool", None)
@@ -622,6 +893,10 @@ async def auto_discover_board_column_id(
 
 def task_done_flag(task: dict[str, Any]) -> bool:
     """Best-effort done/completed detector across common oTask payload shapes."""
+
+    board_column = task.get("board_column")
+    if isinstance(board_column, dict) and column_type(board_column) == "completed":
+        return True
 
     for key in ("is_done", "done", "completed", "is_completed", "closed"):
         value = task.get(key)

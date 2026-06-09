@@ -104,6 +104,7 @@ async def test_tasks_compact_list_extracts_nested_tasks_and_preserves_cyrillic(f
             "title": "Созвон с Игорем",
             "end_at": "2026-05-20T12:00:00Z",
             "localtz_end_at": "2026-05-20T15:00:00+03:00",
+            "board_column_id": None,
             "status": {"id": 2, "name": "В работе"},
             "column": None,
             "column_name": None,

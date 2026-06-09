@@ -17,6 +17,7 @@ from ..server_core import (
     _validation_error,
 )
 from ._envelopes import (
+    attach_create_response_meta,
     build_task_move_update_body,
     extract_created_task_identity,
     first_present,
@@ -143,6 +144,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
             result["task_slug"] = slug
             result["task_url"] = f"{config.base_url}/{resolved_ws}/tasks/{slug}"
 
+        attach_create_response_meta(result, data)
         attach_description_format_warning(result, description)
         return result
 

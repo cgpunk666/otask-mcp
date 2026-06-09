@@ -137,7 +137,7 @@ async def test_storage_rename_validates_required_fields(fake_setup: dict[str, An
 
 
 async def test_storage_delete_sends_ids_in_json_body(fake_setup: dict[str, Any]) -> None:
-    result = await server.otask_storage_delete(media_ids=[10, 20, 30])
+    result = await server.otask_storage_delete(media_ids=["slug-10", "slug-20", "slug-30"])
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
@@ -146,12 +146,12 @@ async def test_storage_delete_sends_ids_in_json_body(fake_setup: dict[str, Any])
         "method": "DELETE",
         "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media/destroy",
         "params": None,
-        "json": {"lists": [10, 20, 30]},
+        "json": {"lists": ["slug-10", "slug-20", "slug-30"]},
     }
 
 
 async def test_storage_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
-    result = await server.otask_storage_delete(media_ids=[5], ws_slug="00000000-0000-0000-0000-000000000011")
+    result = await server.otask_storage_delete(media_ids=["slug-5"], ws_slug="00000000-0000-0000-0000-000000000011")
 
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000011/storages/media/destroy"
 

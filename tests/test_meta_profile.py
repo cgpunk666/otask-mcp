@@ -146,7 +146,7 @@ async def test_help_fuzzy_match() -> None:
     result = await server.otask_help(topic="board")
 
     assert result["topic"] == "boards"
-    assert result["guide"]["summary"] == "Work with kanban boards and columns."
+    assert "plan-gate asymmetry" in result["guide"]["summary"]
     assert "otask_board_snapshot" in result["guide"]["tools"]
 
 
@@ -193,7 +193,7 @@ async def test_help_known_next_tools() -> None:
         "members": "otask_member_resolve",
         "workspace-setup": "otask_teams_list",
         "tasks-overview": "otask_workspace_overview",
-        "boards": "otask_project_board_columns_list",
+        "boards": "otask_project_create",
     }
     for topic, expected_next in cases.items():
         result = await server.otask_help(topic=topic)

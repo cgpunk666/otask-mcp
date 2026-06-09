@@ -243,12 +243,32 @@ def classify_operation(tool_name: str) -> str:
     return "read"
 
 
+PLAN_GATED_TOOLS: frozenset[str] = frozenset({
+    "otask_clients_list",
+    "otask_workspace_statistics",
+    "otask_project_boards_list",
+    "otask_project_boards_compact_list",
+    "otask_boards_compact_list",
+    "otask_project_board_columns_list",
+    "otask_board_columns_list",
+})
+
+
+def is_plan_gated_tool(tool_name: str) -> bool:
+    """Return True when a tool may return plan-gated 403/404 on some workspaces."""
+
+    return tool_name in PLAN_GATED_TOOLS
+
+
 def domain_tag(tool_name: str) -> str:
     """Return a tag like '[tasks/read]' for a tool."""
 
     domain = classify_domain(tool_name)
     operation = classify_operation(tool_name)
-    return f"[{domain}/{operation}]"
+    tag = f"[{domain}/{operation}]"
+    if is_plan_gated_tool(tool_name):
+        return f"{tag} [restricted/plan-gated]"
+    return tag
 
 
 def build_inventory(tool_names: list[str]) -> dict[str, Any]:

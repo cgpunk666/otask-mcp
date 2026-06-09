@@ -657,6 +657,172 @@ def resolve_priority_id(
     }
 
 
+def task_reference_keys(task: dict[str, Any]) -> list[str]:
+    """Stable lookup keys for merging kanban placement onto list rows."""
+
+    keys: list[str] = []
+    for field in ("slug", "id"):
+        value = task.get(field)
+        if value is not None and str(value).strip():
+            keys.append(f"{field}:{value}")
+    return keys
+
+
+def _board_payload_root(payload: Any) -> Any:
+    if isinstance(payload, dict):
+        nested = payload.get("data")
+        if isinstance(nested, dict):
+            return nested
+        return payload
+    return payload
+
+
+def extract_kanban_placements_from_board_payload(
+    payload: Any,
+) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    """Build task→column placement index from a project board payload.
+
+    The workspace ``GET /tasks`` list often returns a stale ``board_column_id``
+    (typically the first column). Board payloads reflect the kanban columns
+    agents see in the UI.
+    """
+
+    index: dict[str, dict[str, Any]] = {}
+    columns_by_id: dict[str, dict[str, Any]] = {}
+    root = _board_payload_root(payload)
+
+    def _register_column(column: dict[str, Any]) -> dict[str, Any] | None:
+        col_id = column.get("id") or column.get("task_column_id") or column.get("board_column_id")
+        if col_id is None:
+            return None
+        normalized = {
+            "id": col_id,
+            "name": column.get("name") or column.get("title"),
+            "type": column.get("type"),
+            "slug": column.get("slug"),
+        }
+        columns_by_id[str(col_id)] = normalized
+        return normalized
+
+    def _register_task(task: dict[str, Any], column: dict[str, Any] | None, column_id: Any) -> None:
+        col_id = column_id
+        if col_id is None and column is not None:
+            col_id = column.get("id")
+        placement: dict[str, Any] = {}
+        if col_id is not None:
+            placement["board_column_id"] = col_id
+        if column is not None:
+            placement["board_column"] = column
+            if column.get("name"):
+                placement["column_name"] = column.get("name")
+        if not placement:
+            return
+        for key in task_reference_keys(task):
+            index[key] = placement
+
+    column_groups: list[Any] = []
+    if isinstance(root, dict):
+        for key in ("columns", "statuses", "board_columns", "task_columns", "task_statuses"):
+            value = root.get(key)
+            if isinstance(value, list):
+                column_groups.extend(value)
+            elif isinstance(value, dict):
+                column_groups.extend(item for item in value.values() if isinstance(item, dict))
+
+    for group in column_groups:
+        if not isinstance(group, dict):
+            continue
+        column = _register_column(group)
+        nested_tasks = (
+            group.get("tasks")
+            or group.get("items")
+            or group.get("records")
+            or group.get("cards")
+            or []
+        )
+        if isinstance(nested_tasks, dict):
+            nested_tasks = list(nested_tasks.values())
+        if not isinstance(nested_tasks, list):
+            continue
+        col_id = group.get("id") or group.get("task_column_id") or group.get("board_column_id")
+        for task in nested_tasks:
+            if isinstance(task, dict):
+                _register_task(task, column, col_id)
+
+    flat_tasks = unwrap_list(payload, keys=("tasks", "items", "records", "data"))
+    for task in flat_tasks:
+        if not isinstance(task, dict):
+            continue
+        keys = task_reference_keys(task)
+        if any(key in index for key in keys):
+            continue
+        column = _column_from_task(task)
+        if column is not None and column.get("id") is not None:
+            normalized = {
+                "id": column.get("id"),
+                "name": column.get("name"),
+                "type": None,
+                "slug": column.get("slug"),
+            }
+            columns_by_id[str(column["id"])] = normalized
+            _register_task(task, normalized, column.get("id"))
+
+    columns = list(columns_by_id.values())
+    columns.sort(
+        key=lambda item: (
+            str(item.get("position") or ""),
+            str(item.get("name") or ""),
+            str(item.get("id") or ""),
+        )
+    )
+    return index, columns
+
+
+def apply_kanban_placements(
+    tasks: list[dict[str, Any]],
+    placements: dict[str, dict[str, Any]],
+) -> tuple[list[dict[str, Any]], int]:
+    """Overlay board-derived kanban fields onto ``GET /tasks`` rows."""
+
+    if not placements:
+        return tasks, 0
+
+    updated = 0
+    enriched: list[dict[str, Any]] = []
+    for task in tasks:
+        if not isinstance(task, dict):
+            enriched.append(task)
+            continue
+        merged = dict(task)
+        placement: dict[str, Any] | None = None
+        for key in task_reference_keys(merged):
+            candidate = placements.get(key)
+            if candidate is not None:
+                placement = candidate
+                break
+        if placement is None:
+            enriched.append(merged)
+            continue
+
+        changed = False
+        new_col_id = placement.get("board_column_id")
+        if new_col_id is not None and merged.get("board_column_id") != new_col_id:
+            merged["board_column_id"] = new_col_id
+            changed = True
+        board_column = placement.get("board_column")
+        if isinstance(board_column, dict):
+            merged["board_column"] = board_column
+            changed = True
+        column_name = placement.get("column_name")
+        if column_name and merged.get("column_name") != column_name:
+            merged["column_name"] = column_name
+            changed = True
+        if changed:
+            updated += 1
+        enriched.append(merged)
+    return enriched, updated
+
+
 def post_filter_tasks(
     tasks: list[dict[str, Any]],
     *,
@@ -664,10 +830,14 @@ def post_filter_tasks(
     search: str | None = None,
     date_from: str | None = None,
     date_to: str | None = None,
+    column_ids: set[str] | None = None,
 ) -> tuple[list[dict[str, Any]], bool]:
     """Client-side task filtering when API query params are ignored."""
 
-    if not any(value not in (None, "") for value in (project, search, date_from, date_to)):
+    if not any(
+        value not in (None, "")
+        for value in (project, search, date_from, date_to)
+    ) and not column_ids:
         return tasks, False
 
     filtered: list[dict[str, Any]] = []
@@ -680,6 +850,10 @@ def post_filter_tasks(
             continue
         if (date_from or date_to) and not _task_end_at_in_range(task, date_from, date_to):
             continue
+        if column_ids is not None:
+            col_id = task.get("board_column_id")
+            if col_id is None or str(col_id) not in column_ids:
+                continue
         filtered.append(task)
     return filtered, True
 
@@ -767,6 +941,80 @@ def extract_boards_from_payload(payload: Any) -> list[dict[str, Any]]:
         if synthesized:
             return synthesized
     return []
+
+
+def extract_board_identity_from_payload(payload: Any) -> dict[str, Any] | None:
+    """Extract board_id/slug from heterogeneous create/get payloads."""
+
+    boards = extract_boards_from_payload(payload)
+    if boards:
+        board = boards[0]
+        board_id = board.get("id") or board.get("board_id")
+        board_slug = board.get("slug")
+        if board_id is not None or board_slug:
+            return {
+                "board_id": board_id,
+                "board_slug": board_slug,
+                "name": board.get("name") or board.get("title"),
+            }
+
+    if not isinstance(payload, dict):
+        return None
+
+    def _from_obj(obj: dict[str, Any]) -> dict[str, Any] | None:
+        raw_board = obj.get("board")
+        board_obj: dict[str, Any] = raw_board if isinstance(raw_board, dict) else {}
+        board_id = obj.get("board_id") or board_obj.get("id")
+        board_slug = obj.get("board_slug") or board_obj.get("slug")
+        if board_id is None and board_slug is None:
+            return None
+        return {
+            "board_id": board_id,
+            "board_slug": board_slug,
+            "name": board_obj.get("name") or board_obj.get("title"),
+        }
+
+    # Look deeper: task_create nests board at data.data.task.{board, board_id}
+    data_inner = payload.get("data")
+    data2_inner = data_inner.get("data") if isinstance(data_inner, dict) else None
+
+    for node in (
+        payload,
+        data_inner,
+        payload.get("project"),
+        payload.get("task"),
+        payload.get("item"),
+        payload.get("result"),
+        data2_inner.get("task") if isinstance(data2_inner, dict) else None,
+        data_inner.get("task") if isinstance(data_inner, dict) else None,
+    ):
+        if isinstance(node, dict):
+            found = _from_obj(node)
+            if found is not None:
+                return found
+    return None
+
+
+def attach_create_response_meta(
+    result: dict[str, Any],
+    payload: Any,
+    *,
+    project_identity: tuple[str | None, int | str | None] | None = None,
+) -> None:
+    """Attach _meta.board (and optional project identity) to create envelopes."""
+
+    meta: dict[str, Any] = {}
+    board = extract_board_identity_from_payload(payload)
+    if board is not None:
+        meta["board"] = board
+    if project_identity is not None:
+        project_slug, project_id = project_identity
+        if project_slug:
+            meta["project_slug"] = project_slug
+        if project_id is not None:
+            meta["project_id"] = project_id
+    if meta:
+        result.setdefault("_meta", {}).update(meta)
 
 
 def extract_status_columns_from_calendar(payload: Any) -> list[dict[str, Any]]:

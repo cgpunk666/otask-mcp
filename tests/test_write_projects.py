@@ -132,6 +132,63 @@ async def test_project_create_uses_explicit_workspace(fake_setup: dict[str, Any]
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000002/projects/create"
 
 
+async def test_project_create_posts_folder_deadline_and_company_fields(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_project_create(
+        name="Foldered project",
+        folder_id=115,
+        end_at="2026-07-09",
+        company_id=20305,
+    )
+
+    assert result["ok"] is True
+    assert last_request(fake_setup)["json"] == {
+        "name": "Foldered project",
+        "folder_id": 115,
+        "end_at": "2026-07-09",
+        "company_id": 20305,
+    }
+
+
+async def test_project_patch_posts_partial_update(fake_setup: dict[str, Any]) -> None:
+    result = await server.otask_project_patch(
+        "proj-1",
+        folder_id=115,
+        member_ids=[10117, 11431],
+        end_at="2026-07-09",
+    )
+
+    assert result["ok"] is True
+    assert result["method"] == "PATCH"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1"
+    assert last_request(fake_setup) == {
+        "method": "PATCH",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/projects/proj-1",
+        "params": None,
+        "json": {
+            "folder_id": 115,
+            "member_ids": [10117, 11431],
+            "end_at": "2026-07-09",
+        },
+    }
+
+
+async def test_project_folders_list_reads_folder_catalog(fake_setup: dict[str, Any]) -> None:
+    fake_setup["response"] = {
+        "data": {
+            "folders": [
+                {"id": 115, "name": "TEST", "position": 1},
+                {"id": 114, "name": "SALES", "position": 2},
+            ]
+        }
+    }
+
+    result = await server.otask_project_folders_list()
+
+    assert result["ok"] is True
+    assert result["data"]["count"] == 2
+    assert result["data"]["folders"][0]["name"] == "TEST"
+
+
 async def test_project_update_posts_body_omitting_none(fake_setup: dict[str, Any]) -> None:
     result = await server.otask_project_update("proj-1", name="Updated name", description="Updated desc")
 

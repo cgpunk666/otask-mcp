@@ -570,7 +570,7 @@ async def test_help_fuzzy_match() -> None:
 
     # "board" is a substring of "boards"
     assert result["topic"] == "boards"
-    assert result["guide"]["summary"] == "Work with kanban boards and columns."
+    assert "plan-gate asymmetry" in result["guide"]["summary"]
     assert "otask_board_snapshot" in result["guide"]["tools"]
 
 

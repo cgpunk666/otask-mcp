@@ -27,7 +27,6 @@ from ._envelopes import (
     build_tasks_list_params,
     clamp_tasks_list_payload,
     first_present,
-    post_filter_tasks,
     strip_task_search_params,
 )
 from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
@@ -38,6 +37,7 @@ from ._tasks_helpers import (
     collect_task_tool_exports,
     compact_tree_node,
     fetch_task_subtasks,
+    finalize_task_list_rows,
     list_tasks_with_search_fallback,
     parse_dt,
     resolve_task_identifier,
@@ -91,6 +91,9 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
           payload shape is required.
         - Avoid workspace-wide unfiltered scans; scope by project/performer/date.
         - ``search`` maps to the API ``query`` parameter for title/text search.
+        - When ``project`` is set (recommended), kanban columns are refreshed from
+          the project board API because ``GET /tasks`` may return a stale
+          ``board_column_id``. Use ``column_value='done'`` to list completed tasks.
         """
 
         requested_page_size = limit if limit is not None else per_page
@@ -133,6 +136,8 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
             search=search,
             date_from=end_at_from,
             date_to=end_at_to,
+            column_value=column_value,
+            status_id=status_id,
             ws_slug=_extract_ws_slug_from_endpoint(endpoint),
         )
         if err is not None:
@@ -279,13 +284,19 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
                         filtered_items.append(raw_item)
                 all_raw_items = filtered_items
 
-            all_raw_items, client_filtered = post_filter_tasks(
+            all_raw_items, list_meta = await finalize_task_list_rows(
+                client,
+                config,
+                _extract_ws_slug_from_endpoint(endpoint),
                 [item for item in all_raw_items if isinstance(item, dict)],
                 project=project,
                 search=search,
                 date_from=date_from,
                 date_to=date_to,
+                column_value=column_value,
+                status_id=status_id,
             )
+            filter_meta.update(list_meta)
             if search and not all_raw_items:
                 fallback_params = strip_task_search_params(pag_params)
                 pag_result, pag_err = await _paginate_all(
@@ -305,17 +316,21 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
                         item for item in (pag_result.get("items", []) if pag_result else [])
                         if isinstance(item, dict)
                     ]
-                    all_raw_items, client_filtered = post_filter_tasks(
+                    all_raw_items, fallback_meta = await finalize_task_list_rows(
+                        client,
+                        config,
+                        _extract_ws_slug_from_endpoint(endpoint),
                         all_raw_items,
                         project=project,
                         search=search,
                         date_from=date_from,
                         date_to=date_to,
+                        column_value=column_value,
+                        status_id=status_id,
                     )
                     if all_raw_items:
                         filter_meta["search_refetched"] = True
-            if client_filtered:
-                filter_meta["filtered_client_side"] = True
+                        filter_meta.update(fallback_meta)
 
             items = [_compact_task(task) for task in all_raw_items]
             pag_compact_data = {
@@ -403,13 +418,19 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
             if raw_page_count == 0:
                 break
 
-        all_tasks, client_filtered = post_filter_tasks(
+        all_tasks, list_meta = await finalize_task_list_rows(
+            client,
+            config,
+            _extract_ws_slug_from_endpoint(endpoint),
             all_tasks,
             project=project,
             search=search,
             date_from=date_from,
             date_to=date_to,
+            column_value=column_value,
+            status_id=status_id,
         )
+        filter_meta.update(list_meta)
         if search and not all_tasks:
             fallback_base_params = strip_task_search_params(base_params)
             fallback_tasks: list[dict[str, Any]] = []
@@ -427,17 +448,21 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
                 if fallback_err is not None:
                     break
                 fallback_tasks.extend(_extract_task_items(fallback_data))
-            all_tasks, client_filtered = post_filter_tasks(
+            all_tasks, fallback_meta = await finalize_task_list_rows(
+                client,
+                config,
+                _extract_ws_slug_from_endpoint(endpoint),
                 fallback_tasks,
                 project=project,
                 search=search,
                 date_from=date_from,
                 date_to=date_to,
+                column_value=column_value,
+                status_id=status_id,
             )
             if all_tasks:
                 filter_meta["search_refetched"] = True
-        if client_filtered:
-            filter_meta["filtered_client_side"] = True
+                filter_meta.update(fallback_meta)
 
         items = [_compact_task(task) for task in all_tasks]
         pagination: dict[str, Any] = dict(pagination_last)
@@ -732,6 +757,13 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
             return err
 
         tasks = _extract_task_items(data)
+        tasks, _digest_meta = await finalize_task_list_rows(
+            client,
+            config,
+            resolved_ws,
+            tasks,
+            project=project,
+        )
         now_utc = datetime.now(UTC)
         overdue = [
             task for task in tasks if (dt := parse_dt(task.get("end_at") or task.get("localtz_end_at"))) is not None and dt < now_utc

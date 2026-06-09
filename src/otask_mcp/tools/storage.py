@@ -8,10 +8,12 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations as _TA
 
 from otask_mcp.tools._storage_helpers import (
+    build_media_id_slug_map,
     build_storage_create_folder_body,
     build_storage_upload_file_variants,
     extract_storage_root_folder_slug,
     normalize_optional_storage_slug,
+    split_media_identifiers,
 )
 
 from ..client import OtaskAPIError
@@ -275,7 +277,12 @@ def register_storage_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         media_ids: list[int] | list[str] | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Delete files/folders from storage (batch)."""
+        """Delete files/folders from storage (batch).
+
+        ``media_ids`` expects storage slugs (UUID-like, from ``otask_storage_browse``).
+        Numeric ids are auto-resolved to slugs via a browse preflight; unresolvable
+        numeric ids return a validation error instead of an upstream 404.
+        """
 
         method = "DELETE"
         config = ctx.config_factory()
@@ -288,11 +295,55 @@ def register_storage_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         if not media_ids:
             return _validation_error(method=method, endpoint=endpoint, error="media_ids must not be empty")
 
+        slugs, numeric_ids = split_media_identifiers(media_ids)
         client = ctx.get_client(config)
+        resolved_from_ids: dict[str, str] = {}
+
+        if numeric_ids:
+            browse_endpoint = f"/api/v1/ws/{resolved_ws}/storages"
+            browse_data: Any = None
+            try:
+                browse_data = await client.request("GET", browse_endpoint)
+            except OtaskAPIError as exc:
+                if exc.status_code == 500:
+                    fallback_endpoint = f"/api/v1/ws/{resolved_ws}/storages/media"
+                    try:
+                        browse_data = await client.request("GET", fallback_endpoint)
+                    except OtaskAPIError:
+                        browse_data = None
+                else:
+                    browse_data = None
+
+            id_slug_map = build_media_id_slug_map(browse_data) if browse_data is not None else {}
+            unresolved = [mid for mid in numeric_ids if mid not in id_slug_map]
+            if unresolved:
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint,
+                    error=(
+                        "media_ids must be storage slugs, not numeric ids. "
+                        f"Could not resolve numeric id(s) to slug: {', '.join(unresolved)}. "
+                        "Use the 'slug' field from otask_storage_browse."
+                    ),
+                    field="media_ids",
+                )
+            for mid in numeric_ids:
+                resolved_from_ids[mid] = id_slug_map[mid]
+                slugs.append(id_slug_map[mid])
+
         try:
-            data = await client.request(method, endpoint, json={"lists": media_ids})
+            data = await client.request(method, endpoint, json={"lists": slugs})
         except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+            err = _normalize_error(exc, method=method, endpoint=endpoint)
+            if exc.status_code == 404:
+                err["hint"] = (
+                    "Storage delete expects slugs from otask_storage_browse "
+                    "(field 'slug'), not numeric ids."
+                )
+            return err
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        if resolved_from_ids:
+            result.setdefault("_meta", {})["resolved_media_ids"] = resolved_from_ids
+        return result
 
     return {"otask_storage_browse": otask_storage_browse, "otask_storage_create_folder": otask_storage_create_folder, "otask_storage_upload": otask_storage_upload, "otask_storage_download": otask_storage_download, "otask_storage_rename": otask_storage_rename, "otask_storage_delete": otask_storage_delete}

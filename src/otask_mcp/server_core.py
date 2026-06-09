@@ -6,6 +6,7 @@ using the helpers=globals() service-locator pattern.
 
 from __future__ import annotations
 
+import re
 import time
 import uuid
 from typing import Any
@@ -56,6 +57,7 @@ def _normalize_success(*, method: str, endpoint: str, data: Any) -> dict[str, An
 
 _FEATURE_GATED_ENDPOINT_HINTS = (
     "/kanbans",
+    "/boards",
     "/payments",
     "/finance",
     "/clients",
@@ -103,6 +105,66 @@ def _error_code_for_endpoint(status_code: int | None, endpoint: str, *, body: An
         return "forbidden"
     return "request_failed"
 
+_WS_SLUG_IN_PATH = re.compile(r"/ws/([^/]+)")
+
+
+def _not_found_hint_and_alternative(*, endpoint: str, error_code: str) -> tuple[str | None, str | None]:
+    """Return contextual hint/alternative_tool for HTTP 404 not_found errors."""
+
+    if error_code != "not_found":
+        return None, None
+
+    ep = endpoint.casefold()
+    ws_match = _WS_SLUG_IN_PATH.search(endpoint)
+    if ws_match is not None:
+        ws_part = ws_match.group(1)
+        if validate_ws_slug(ws_part) is not None:
+            return (
+                f"Invalid ws_slug {ws_part!r}: must be a workspace UUID from otask_teams_list, "
+                "not the workspace display name.",
+                "otask_teams_list",
+            )
+
+    if "/projects/" in ep:
+        if "/boards" in ep or "/board" in ep:
+            return (
+                "Project board read endpoints may return 404 on plan-gated workspaces while boards "
+                "are still auto-created on project/task create. Check _meta.board on "
+                "otask_project_create / otask_task_create, or otask_help(topic='boards').",
+                "otask_project_create",
+            )
+        return (
+            "Project not found. Verify project_slug or project_id via otask_projects_list.",
+            "otask_projects_list",
+        )
+
+    if "/tasks/" in ep:
+        return (
+            "Task not found. Verify task_slug from otask_tasks_list or otask_task_get.",
+            "otask_tasks_list",
+        )
+
+    if "/document/" in ep or "/articles/" in ep:
+        return (
+            "Article not found. Verify slug via otask_articles_list.",
+            "otask_articles_list",
+        )
+
+    if ws_match is not None:
+        rest = endpoint.split("/ws/", 1)[-1]
+        segments = [segment for segment in rest.split("/") if segment]
+        if len(segments) <= 1:
+            return (
+                "Workspace not found. Use the UUID slug from otask_teams_list — not the display name.",
+                "otask_teams_list",
+            )
+
+    return (
+        "Resource not found. Verify identifiers with the matching list/get tool.",
+        None,
+    )
+
+
 def _normalize_error(error: OtaskAPIError, *, method: str, endpoint: str) -> dict[str, Any]:
     """Wrap a normalized client error with endpoint metadata.
 
@@ -138,12 +200,29 @@ def _normalize_error(error: OtaskAPIError, *, method: str, endpoint: str) -> dic
             "This is an upstream server issue, not an MCP request-mapping bug. "
             "See docs/troubleshooting.md#storage-upstream-500."
         )
-    elif error.status_code == 404 and "/ws/" in endpoint and error_code == "not_found":
-        hint = (
-            "Workspace not found. Use UUID slug (not human name). "
-            "Check otask_teams_list for available slugs."
-        )
-        alternative_tool = "otask_teams_list"
+    elif error.status_code == 404 and "/ws/" in endpoint:
+        nf_hint, nf_alt = _not_found_hint_and_alternative(endpoint=endpoint, error_code=error_code)
+        if nf_hint is not None:
+            hint = nf_hint
+        if nf_alt is not None:
+            alternative_tool = nf_alt
+    elif error.status_code == 422 and "/tasks/create" in endpoint.casefold():
+        body_text = str(error.body).casefold()
+        if any(token in body_text for token in ("проект", "project", "выберите")):
+            hint = (
+                "project_id is required when the workspace has no default project. "
+                "Call otask_project_create first, then pass project_id from the response. "
+                "See otask_help(topic='create-task')."
+            )
+            alternative_tool = "otask_project_create"
+        else:
+            required_hints = ("required", "обязател", "не найден")
+            if any(h in body_text for h in required_hints):
+                hint = (
+                    "API requires specific fields. "
+                    "Use otask_task_patch with merge=True for safe partial updates."
+                )
+                alternative_tool = "otask_task_patch"
     elif error.status_code == 422:
         body_text = str(error.body).casefold()
         required_hints = ("required", "обязател", "не найден")
@@ -479,9 +558,10 @@ def _compact_task(task: dict[str, Any]) -> dict[str, Any]:
         "title": task.get("name") or task.get("title"),
         "end_at": task.get("end_at"),
         "localtz_end_at": task.get("localtz_end_at"),
+        "board_column_id": task.get("board_column_id"),
         "status": status,
         "column": column,
-        "column_name": column.get("name") if isinstance(column, dict) else None,
+        "column_name": column.get("name") if isinstance(column, dict) else task.get("column_name"),
         "status_name": status.get("name") if isinstance(status, dict) else None,
         "performers": performers,
         "project": _pick_name(task.get("project")),

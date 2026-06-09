@@ -5,9 +5,31 @@ All notable changes to **oTask API MCP** (`otask-mcp`) will be documented in thi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.7.0] — 2026-06-09
 
 ### Added
+
+- **Kanban list enrichment (WIP completion):** `_project_helpers.py`, board-column overlay for `otask_tasks_list` via project board fetch; `column_value` / `column_ids` post-filters; `_meta.kanban_enriched` on enriched lists
+- **Create envelopes:** `_meta.board` (and `project_slug`/`project_id` on project create) extracted from create responses
+- **`otask_help` topic index:** calling without `topic` returns available topics + summaries (use `topic='all'` for full guides)
+- **Plan-gated tool tagging:** `[restricted/plan-gated]` in `domain_tag` / `otask_tool_search` for clients, workspace statistics, board list tools
+- **Hidden-tool discovery:** `otask_tool_search` adds `schema_via` / `hidden_hint`; `otask_tool_schema` / `otask_schema_summary` add `invoke_via` + `schema_hint` when `exposed=false`
+- **Tests:** `tests/test_milestone_backlog.py`, `tests/test_kanban_list_enrichment.py`, `tests/test_audit_0609_fixes.py`
+
+### Changed
+
+- **`otask_project_update_tags`:** structured `endpoint_not_found` + deprecation hint on upstream 404 (route unavailable on many workspaces)
+- **`otask_help` topic `boards`:** documents plan-gate asymmetry; board_id/slug via create `_meta.board`
+- **`otask_task_create` 422:** structured hint + `alternative_tool: otask_project_create` when project is required
+- **`otask_task_set_reminder`:** `_meta.ui_only_until_upstream_fix` + clearer UI-only hint on upstream 422
+- **`otask_tool_search` RU:** filters weak `desc_contains`/`weak` hits after translation before cap-30; single-token queries (e.g. «задача» → `task`) promote core task tools (`task_create`/`tasks_list`/`task_get`) to top-3 (#audit-0609)
+- **404 hints:** distinguish invalid ws_slug vs workspace vs project vs task not found (`server_core._not_found_hint_and_alternative`)
+- **`/boards` endpoints:** classified as plan-gated feature_unavailable where applicable
+- **`otask_task_column_create` (#030):** applies default `color` `#579DF8` when omitted (API requires it despite optional schema) with `_meta.default_color_applied`; structured hint on upstream 422 about color
+- **`otask_storage_delete` (#031):** numeric `media_ids` auto-resolved to slugs via storage browse preflight (`_meta.resolved_media_ids`); unresolvable numeric ids return validation error pointing to `otask_storage_browse` slug field instead of upstream 404; 404 responses include slug hint
+- **`otask_crm_deal_delete` preview (#032):** destructive preview unwraps nested GET payloads so `entities` include deal `id`, `title` (name), and `slug` — parity with payments preview; `deal_id` added to preview fallback keys
+
+### Added (prior unreleased)
 
 - **KB article markup enforcement:** CKEditor HTML required; `_meta.content_*_warning` for Markdown, bad internal links (`api.otask.ru`, `/articles/`), and unicode checkboxes; help topic `articles` with todo-list examples
 - **Task description markup enforcement:** same HTML rules as KB; `_meta.description_*_warning` on `otask_task_create` / `otask_task_patch`; help topics `task-description` and `kb-links`
@@ -15,10 +37,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`otask_list_prompts`:** discovery tool to list or fetch markup prompt text when the client has no prompts UI; included in **meta** profile
 - **Server instructions:** global hints for KB HTML, task description links, and prompt/help workflow
 
-### Changed
+### Changed (prior unreleased)
 
 - **Docs:** README KB/markup section, cookbook recipes, guardrails template, troubleshooting for format warnings
 - **`otask_help`:** cross-references to `otask_list_prompts` in `articles`, `task-description`, and `kb-links` topics
+
+### Fixed
+
+- **#033 `_meta.board` on create:** `extract_board_identity_from_payload` now traverses `data.data.task.board` nesting in task_create responses; project_create performs a best-effort `GET /projects/{slug}/boards` follow-up fetch and attaches the first board to `_meta`
 
 ## [1.6.1] - 2026-06-03
 

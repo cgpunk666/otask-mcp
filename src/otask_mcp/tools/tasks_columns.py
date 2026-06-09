@@ -29,6 +29,9 @@ from ._tasks_helpers import (
 def register_tasks_columns_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -> dict[str, Any]:
     """Register tools; ``shared`` holds ctx and registration-time caches."""
 
+    # oTask API rejects column create without color (422) although docs imply optional.
+    DEFAULT_COLUMN_COLOR = "#579DF8"
+
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     async def otask_custom_fields_list(ws_slug: str | None = None) -> dict[str, Any]:
         """List task custom field definitions."""
@@ -304,7 +307,12 @@ def register_tasks_columns_tools(mcp_server: FastMCP, *, shared: TaskToolsShared
         color: str | None = None,
         board_id: int | str | None = None,
     ) -> dict[str, Any]:
-        """Create a task board column."""
+        """Create a task board column.
+
+        The oTask API requires ``color`` (hex like ``#579DF8``) even though it
+        is not marked required upstream; when omitted, MCP applies a default
+        color and reports it in ``_meta.default_color_applied``.
+        """
 
         method = "POST"
         config = shared.ctx.config_factory()
@@ -317,13 +325,25 @@ def register_tasks_columns_tools(mcp_server: FastMCP, *, shared: TaskToolsShared
         if _is_missing(name):
             return _validation_error(method=method, endpoint=endpoint, error="Missing required field: name", missing_fields=["name"])
 
-        body = _compact_params({"name": name, "color": color, "board_id": board_id})
+        default_color_applied = _is_missing(color)
+        effective_color = DEFAULT_COLUMN_COLOR if default_color_applied else color
+
+        body = _compact_params({"name": name, "color": effective_color, "board_id": board_id})
         client = shared.ctx.get_client(config)
         try:
             data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+            err = _normalize_error(exc, method=method, endpoint=endpoint)
+            if exc.status_code == 422 and "цвет" in str(exc.body).casefold():
+                err["hint"] = (
+                    "oTask API requires 'color' (hex string like '#579DF8') for column create. "
+                    "Pass color explicitly or rely on the MCP default."
+                )
+            return err
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        if default_color_applied:
+            result.setdefault("_meta", {})["default_color_applied"] = DEFAULT_COLUMN_COLOR
+        return result
 
     @mcp_server.tool(annotations=_ann(idi=True))
     async def otask_task_column_update(

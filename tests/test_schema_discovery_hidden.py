@@ -44,6 +44,8 @@ async def test_tool_schema_returns_hidden_tool_from_full_registry(meta_profile_v
     assert result["tool_name"] == hidden_tool
     assert result["exposed"] is False
     assert isinstance(result.get("parameters"), dict)
+    assert result.get("invoke_via") == "otask_call"
+    assert "schema_hint" in result
 
 
 async def test_schema_summary_returns_hidden_tool_from_full_registry(meta_profile_view: dict[str, Any]) -> None:
@@ -56,8 +58,21 @@ async def test_schema_summary_returns_hidden_tool_from_full_registry(meta_profil
     assert result.get("ok", True) is not False
     assert result["tool_name"] == hidden_tool
     assert result["exposed"] is False
+    assert result["invoke_via"] == "otask_call"
     assert "summary" in result
     assert isinstance(result.get("required_params"), list)
+
+
+async def test_tool_search_hidden_tool_includes_schema_path(meta_profile_view: dict[str, Any]) -> None:
+    del meta_profile_view
+
+    result = await server.otask_tool_search(query="otask_tasks_list")
+
+    hidden = [row for row in result["tools"] if row["name"] == "otask_tasks_list"]
+    assert hidden
+    assert hidden[0]["exposed"] is False
+    assert hidden[0]["schema_via"] == "otask_tool_schema"
+    assert "otask_call" in hidden[0]["hidden_hint"]
 
 
 async def test_schema_discovery_unknown_tool_still_errors(meta_profile_view: dict[str, Any]) -> None:

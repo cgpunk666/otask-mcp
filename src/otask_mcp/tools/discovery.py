@@ -17,14 +17,15 @@ from mcp.types import ToolAnnotations as _TA
 
 from ..context import ToolContext
 from ..endpoints import search_endpoints
+from ..prompts_markup import MARKUP_PROMPT_NAMES, markup_prompt_text
 from ..server_core import (
     _validation_error,
 )
-from ..prompts_markup import MARKUP_PROMPT_NAMES, markup_prompt_text
 from ..tool_inventory import (
     classify_domain,
     classify_operation,
     domain_tag,
+    is_plan_gated_tool,
 )
 from ._destructive_preview import (
     execute_otask_call as _execute_otask_call,
@@ -231,6 +232,21 @@ _QUERY_PRIORITY_TOOLS: dict[str, tuple[str, ...]] = {
     "completed": (
         "otask_task_complete",
         "otask_task_patch",
+    ),
+}
+
+# Promoted only for bare single-token queries (e.g. RU «задача» → "task"),
+# so multi-word intents like "delete task" keep their specific ordering.
+_SINGLE_TOKEN_PRIORITY_TOOLS: dict[str, tuple[str, ...]] = {
+    "task": (
+        "otask_task_create",
+        "otask_tasks_list",
+        "otask_task_get",
+    ),
+    "tasks": (
+        "otask_tasks_list",
+        "otask_task_create",
+        "otask_task_get",
     ),
 }
 
@@ -677,22 +693,28 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
         "next_tool": "otask_crm_companies_list",
     },
     "boards": {
-        "summary": "Work with kanban boards and columns.",
+        "summary": "Work with kanban boards and columns (plan-gate asymmetry documented).",
         "tools": [
             "otask_board_snapshot",
             "otask_project_board_columns_list",
             "otask_project_boards_compact_list",
+            "otask_project_create",
+            "otask_task_create",
             "otask_task_move",
             "otask_task_columns",
         ],
-        "example": "otask_project_board_columns_list(ws_slug='<your-ws-slug>', project_slug='my-project')",
+        "example": "otask_project_create(ws_slug='<your-ws-slug>', name='My Project')  # check _meta.board",
         "tips": [
-            "Use otask_project_board_columns_list to list column ids for status resolution.",
-            "Use otask_project_boards_compact_list to find board_id and column IDs.",
-            "otask_task_move to change task column (stage).",
-            "otask_board_snapshot gives full board state in one call.",
+            "On some workspaces, otask_project_boards_list / board_columns_list return 404 (plan-gated) "
+            "while otask_project_create and otask_task_create still auto-create a board.",
+            "When list endpoints are gated, read board_id/board_slug from _meta.board on create responses "
+            "instead of boards_list.",
+            "Use otask_project_board_columns_list to list column ids when the endpoint is available.",
+            "Use otask_project_boards_compact_list to find board_id and column IDs when plan allows.",
+            "otask_task_move changes task column (stage). otask_board_snapshot gives full board state in one call.",
+            "Plan-gated tools are tagged [restricted/plan-gated] in otask_tool_search.",
         ],
-        "next_tool": "otask_project_board_columns_list",
+        "next_tool": "otask_project_create",
     },
     "performance": {
         "summary": "Reduce token usage with compact tools and schema summaries.",
@@ -749,6 +771,8 @@ HELP_TOPICS: dict[str, dict[str, Any]] = {
             "Set OTASK_DEFAULT_WS_SLUG env var to avoid passing ws_slug every call.",
             "Use UUID slug (not human name) for workspace.",
             "otask_teams_list shows available workspaces with their slugs.",
+            "Some tools return 403/404 on lower plans: otask_clients_list, otask_workspace_statistics, "
+            "and several board list tools — tagged [restricted/plan-gated] in otask_tool_search.",
         ],
         "next_tool": "otask_teams_list",
     },
@@ -874,6 +898,8 @@ def _promote_priority_tools(
         for name in _QUERY_PRIORITY_TOOLS.get(tok, ()):
             if name not in priority_names:
                 priority_names.append(name)
+    if not priority_names and len(tokens) == 1:
+        priority_names = list(_SINGLE_TOKEN_PRIORITY_TOOLS.get(tokens[0], ()))
     if not priority_names:
         return results
 
@@ -892,13 +918,29 @@ def _cap_search_results(
     auto_expanded: bool,
 ) -> list[dict[str, Any]]:
     """Limit noisy post-translation / synonym-expanded result sets."""
+
     if not results:
         return results
+    if ru_expanded:
+        results = _filter_ru_noisy_results(results)
     if ru_expanded or auto_expanded:
         return results[:_SEARCH_MAX_RESULTS_RU]
     if len(results) > _SEARCH_MAX_RESULTS_RU:
         return results[:_SEARCH_MAX_RESULTS_RU]
     return results
+
+
+_RU_STRONG_RELEVANCE_KINDS = frozenset({"exact_name", "name_start", "name_contains", "word_match"})
+
+
+def _filter_ru_noisy_results(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Drop weak fuzzy hits after RU translation when stronger matches exist."""
+
+    strong = [row for row in results if row.get("relevance_kind") in _RU_STRONG_RELEVANCE_KINDS]
+    if len(strong) >= 3:
+        return strong
+    without_weak = [row for row in results if row.get("relevance_kind") != "weak"]
+    return without_weak or results[: min(len(results), _SEARCH_MAX_RESULTS_RU)]
 
 
 def _find_related_tools(tool_name: str, domain: str, all_tools: dict[str, Any]) -> list[str]:
@@ -1076,7 +1118,7 @@ def register_discovery_tools(
     # ── otask_help ──────────────────────────────────────────────────────
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    async def otask_help(topic: str = "all") -> dict[str, Any]:
+    async def otask_help(topic: str | None = None) -> dict[str, Any]:
         """Get usage guidance for common oTask workflows.
 
         Returns a summary, relevant tool names, example call, tips, and
@@ -1084,12 +1126,10 @@ def register_discovery_tools(
 
         **Topics**: getting_started, ws_slug, assign-performer, create-task, create-subtask,
         update-task, task-description, kb-links, create-project, manage-priorities, payments,
-        articles, crm-deal, boards, members, tasks-overview, workspace-setup, all (default)
+        articles, crm-deal, boards, members, tasks-overview, workspace-setup, all
 
-        When called without a topic, returns the full guide for all topics.
+        When called without ``topic``, returns a topic index. Use ``topic='all'`` for every guide.
         """
-
-        normalized = _canonical_help_topic(topic)
 
         _tools = mcp_server._tool_manager._tools
         is_restricted = len(_tools) < 10
@@ -1099,6 +1139,23 @@ def register_discovery_tools(
             if is_restricted
             else None
         )
+
+        if topic is None or (isinstance(topic, str) and not topic.strip()):
+            return {
+                "ok": True,
+                "topic": None,
+                "available_topics": list(HELP_TOPICS.keys()),
+                "topic_summaries": {
+                    name: entry["summary"] for name, entry in HELP_TOPICS.items()
+                },
+                "usage": (
+                    "Call otask_help(topic='<name>') for one workflow guide, "
+                    "or otask_help(topic='all') for the full guide set."
+                ),
+                "profile_warning": profile_warning,
+            }
+
+        normalized = _canonical_help_topic(topic)
 
         if normalized == "all":
             # Build tools_status: for each topic, check callability of each tool
@@ -1228,7 +1285,7 @@ def register_discovery_tools(
                 if q_norm and not _matches_query_tokens(q_norm, tool_name, description):
                     continue
 
-                relevance = _compute_relevance(query, tool_name, description)
+                relevance = _compute_relevance(q or "", tool_name, description)
                 related = _find_related_tools(tool_name, tool_domain, search_tools)
                 example_args = _infer_example_args(tool_obj)
                 required_params = _extract_required_params(tool_obj)
@@ -1240,12 +1297,25 @@ def register_discovery_tools(
                     "category": tool_category,
                     "action": tool_action,
                     "tag": tool_tag,
+                    "plan_gated": is_plan_gated_tool(tool_name),
                     "relevance_score": relevance["score"],
                     "relevance_kind": relevance["kind"],
                     "required_params": required_params,
                     "related_tools": related,
                     "example_args": example_args,
                     "exposed": tool_name in _tools,
+                    **(
+                        {
+                            "invoke_via": "otask_call",
+                            "schema_via": "otask_tool_schema",
+                            "hidden_hint": (
+                                "Tool hidden in current profile — use otask_tool_schema for full "
+                                "JSON Schema, then otask_call(tool_name, args)."
+                            ),
+                        }
+                        if tool_name not in _tools
+                        else {}
+                    ),
                 })
 
             results.sort(key=_search_result_sort_key)
@@ -1374,6 +1444,12 @@ def register_discovery_tools(
             "parameters": tool_obj.parameters,
             "exposed": exposed,
         }
+        if not exposed:
+            result["invoke_via"] = "otask_call"
+            result["schema_hint"] = (
+                "Tool is hidden in the current profile; full JSON Schema is included below. "
+                "Invoke via otask_call(tool_name, args)."
+            )
 
         # ── Cache write ────────────────────────────────────────────────
         if len(_SCHEMA_CACHE) < _SCHEMA_CACHE_MAXSIZE:
@@ -1444,6 +1520,12 @@ def register_discovery_tools(
             "example_args": _infer_example_args(tool_obj),
             "exposed": exposed,
         }
+        if not exposed:
+            result["invoke_via"] = "otask_call"
+            result["schema_hint"] = (
+                "Tool is hidden in the current profile. Use otask_tool_schema for full JSON Schema, "
+                "then otask_call(tool_name, args)."
+            )
 
         # ── Cache write ────────────────────────────────────────────────
         if len(_SCHEMA_CACHE) < _SCHEMA_CACHE_MAXSIZE:

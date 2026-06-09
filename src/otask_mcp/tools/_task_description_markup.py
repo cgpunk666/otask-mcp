@@ -49,10 +49,8 @@ def description_has_plain_urls(content: str | None) -> bool:
     if not content or not str(content).strip():
         return False
     stripped = _strip_hrefs_and_anchors(str(content))
-    if not _PLAIN_URL_RE.search(stripped):
-        return False
     # External URLs (e.g. Google Drive) in plain text are also non-clickable in oTask.
-    return True
+    return bool(_PLAIN_URL_RE.search(stripped))
 
 
 def description_has_bad_links(content: str | None) -> bool:

@@ -177,6 +177,26 @@ def _entity_from_record(
     return entity
 
 
+def _unwrap_record(data: dict[str, Any]) -> dict[str, Any]:
+    """Unwrap nested API payloads (``{"data": {...}}``, ``{"deal": {...}}``)
+    so identity fields (id/name/slug) are visible to entity extraction."""
+
+    current = data
+    for _ in range(3):
+        if _first_present(current, "id", "deal_id", "payment_id", "task_id") is not None or _first_present(
+            current, "name", "title", "subject"
+        ) is not None:
+            return current
+        for key in ("data", "deal", "item", "record", "result"):
+            nested = current.get(key)
+            if isinstance(nested, dict):
+                current = nested
+                break
+        else:
+            return current
+    return current
+
+
 def _entities_from_preview_data(
     tool_name: str,
     call_kwargs: dict[str, Any],
@@ -199,6 +219,7 @@ def _entities_from_preview_data(
             "company_id",
             "contact_slug",
             "deal_slug",
+            "deal_id",
             "funnel",
             "status",
             "media_ids",
@@ -240,7 +261,8 @@ def _entities_from_preview_data(
             return entities
 
     if isinstance(data, dict):
-        entities.append(_entity_from_record(data, entity_type=entity_type, fallback=fallback))
+        record = _unwrap_record(data)
+        entities.append(_entity_from_record(record, entity_type=entity_type, fallback=fallback))
         return entities
 
     if isinstance(data, list):

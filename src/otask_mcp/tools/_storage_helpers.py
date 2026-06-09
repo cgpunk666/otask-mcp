@@ -65,3 +65,45 @@ def build_storage_upload_file_variants(*, filename: str, file_bytes: bytes) -> l
         {"media": file_tuple},
         {"files[]": file_tuple},
     ]
+
+
+def split_media_identifiers(
+    media_ids: list[int] | list[str],
+) -> tuple[list[str], list[str]]:
+    """Split media identifiers into (slugs, numeric_ids) as strings."""
+
+    slugs: list[str] = []
+    numeric_ids: list[str] = []
+    for raw in media_ids:
+        text = str(raw).strip()
+        if not text:
+            continue
+        if text.isdigit():
+            numeric_ids.append(text)
+        else:
+            slugs.append(text)
+    return slugs, numeric_ids
+
+
+def build_media_id_slug_map(payload: Any) -> dict[str, str]:
+    """Map numeric media id (str) → slug from storage browse payloads."""
+
+    mapping: dict[str, str] = {}
+
+    def _walk(node: Any, depth: int = 0) -> None:
+        if depth > 6:
+            return
+        if isinstance(node, dict):
+            node_id = node.get("id")
+            slug = node.get("slug")
+            if node_id is not None and isinstance(slug, str) and slug.strip():
+                mapping.setdefault(str(node_id), slug.strip())
+            for value in node.values():
+                if isinstance(value, (dict, list)):
+                    _walk(value, depth + 1)
+        elif isinstance(node, list):
+            for item in node:
+                _walk(item, depth + 1)
+
+    _walk(payload)
+    return mapping

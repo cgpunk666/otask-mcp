@@ -92,11 +92,9 @@ async def test_task_set_reminder_upstream_422_includes_meta(fake_setup: dict[str
 
     assert result["ok"] is False
     assert result["_meta"]["upstream_bug"] is True
-    assert result["_meta"]["mapped_bodies"]["dmy"] == {
-        "date": "01.06.2026",
-        "time": "10:00",
-    }
+    assert result["_meta"]["ui_only_until_upstream_fix"] is True
+    assert "UI only" in result["_meta"]["note"] or "UI-only" in result["_meta"]["note"]
     assert len(result["_meta"]["attempts"]) == 4
-    assert "upstream" in result["hint"].casefold()
+    assert "ui" in result["hint"].casefold()
     assert result.get("alternative_tool") is None
     assert len(fake_setup["clients"][0].requests) == 4

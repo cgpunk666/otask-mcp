@@ -24,9 +24,25 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
-from ._envelopes import extract_boards_from_payload, first_present, payment_type_id
+from ._envelopes import (
+    attach_create_response_meta,
+    extract_board_identity_from_payload,
+    extract_boards_from_payload,
+    first_present,
+    payment_type_id,
+)
 from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 from ._pagination import paginate_all as _paginate_all
+from ._project_helpers import (
+    extract_created_project_identity,
+    extract_project_member_ids,
+    fetch_project_folders,
+    normalize_member_ids,
+    normalize_optional_id,
+    project_followup_needed,
+    request_project_patch,
+    resolve_project_folder_id,
+)
 from .compact_output import apply_compact_output as _apply_compact_output
 
 
@@ -758,6 +774,133 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
     # ---------------------------------------------------------------------------
 
 
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    async def otask_project_folders_list(
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """List project sidebar folders in a workspace (for folder_id / folder_name resolution)."""
+
+        method = "GET"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/folders"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+
+        client = ctx.get_client(config)
+        folders, source_endpoint = await fetch_project_folders(client, resolved_ws)
+        payload: dict[str, Any] = {
+            "folders": [
+                {
+                    "id": folder.get("id"),
+                    "name": folder.get("name") or folder.get("title"),
+                    "position": folder.get("position"),
+                }
+                for folder in folders
+            ],
+            "count": len(folders),
+        }
+        if source_endpoint:
+            payload["source_endpoint"] = source_endpoint
+        else:
+            payload["hint"] = (
+                "No project folders endpoint returned data. Pass folder_id explicitly "
+                "or confirm the folder id in the oTask UI."
+            )
+        return _normalize_success(
+            method=method,
+            endpoint=source_endpoint or endpoint_template.format(ws_slug=resolved_ws),
+            data=payload,
+        )
+
+
+    async def _apply_project_followup_patch(
+        client: Any,
+        resolved_ws: str,
+        create_payload: Any,
+        *,
+        folder_id: int | str | None,
+        member_ids: list[int | str] | None,
+        end_at: str | None,
+        company_id: int | str | None,
+        create_body: dict[str, Any],
+        omitted_on_fallback: set[str] | None = None,
+    ) -> dict[str, Any] | None:
+        slug, _project_id = extract_created_project_identity(create_payload)
+        if not slug:
+            return None
+
+        present_member_ids = extract_project_member_ids(create_payload)
+        needs_member_sync = bool(
+            member_ids and not all(member_id in present_member_ids for member_id in member_ids)
+        )
+        response_folder_id = create_payload.get("folder_id") if isinstance(create_payload, dict) else None
+        followup_body = project_followup_needed(
+            folder_id=folder_id,
+            member_ids=member_ids if needs_member_sync else None,
+            end_at=end_at,
+            company_id=company_id,
+            create_body=create_body,
+            omitted_on_fallback=omitted_on_fallback,
+        )
+        if (
+            folder_id is not None
+            and response_folder_id not in (None, 0)
+            and normalize_optional_id(folder_id) == normalize_optional_id(response_folder_id)
+        ):
+            followup_body.pop("folder_id", None)
+        if not followup_body:
+            return None
+
+        try:
+            patch_data, patch_method, patch_endpoint = await request_project_patch(
+                client,
+                resolved_ws,
+                slug,
+                followup_body,
+            )
+            return {
+                "ok": True,
+                "method": patch_method,
+                "endpoint": patch_endpoint,
+                "body": followup_body,
+                "data": patch_data,
+            }
+        except OtaskAPIError as patch_exc:
+            return _normalize_error(
+                patch_exc,
+                method="PATCH",
+                endpoint=f"/api/v1/ws/{resolved_ws}/projects/{slug}",
+            )
+
+
+    async def _fetch_and_attach_project_board(
+        client: Any,
+        resolved_ws: str,
+        data: Any,
+        result: dict[str, Any],
+    ) -> None:
+        """Fetch the auto-created board for a new project and attach to ``_meta``.
+
+        Project ``create`` responses do not include board info. This best-effort
+        follow-up calls ``GET /projects/{slug}/boards`` and attaches the first board
+        to ``result["_meta"]["board"]``.
+        """
+        project_slug, __ = extract_created_project_identity(data)
+        if not project_slug:
+            return
+        try:
+            board_data = await client.request(
+                "GET",
+                f"/api/v1/ws/{resolved_ws}/projects/{project_slug}/boards",
+            )
+        except OtaskAPIError:
+            return
+        board = extract_board_identity_from_payload(board_data)
+        if board is not None:
+            result.setdefault("_meta", {})["board"] = board
+
+
     @mcp_server.tool(annotations=_ann())
     async def otask_project_create(
         name: str | None = None,
@@ -765,9 +908,18 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         status_id: int | str | None = None,
         member_ids: list[int] | list[str] | None = None,
         board_id: int | str | None = None,
+        folder_id: int | str | None = None,
+        folder_name: str | None = None,
+        end_at: str | None = None,
+        company_id: int | str | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Create a new oTask project in a workspace."""
+        """Create a new oTask project in a workspace.
+
+        Optional ``folder_id`` or ``folder_name`` place the project in a sidebar
+        folder. ``member_ids`` are user ids from ``otask_members_list``. If the
+        create response omits members or folder, a follow-up project patch runs.
+        """
 
         method = "POST"
         config = ctx.config_factory()
@@ -785,29 +937,20 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
                 missing_fields=["name"],
             )
 
-        def _normalize_optional_id(value: int | str | None) -> int | str | None:
-            if value is None:
-                return None
-            if isinstance(value, str):
-                stripped = value.strip()
-                if not stripped:
-                    return None
-                if stripped.isdigit():
-                    return int(stripped)
-                return stripped
-            return value
+        client = ctx.get_client(config)
+        normalized_status_id = normalize_optional_id(status_id)
+        normalized_board_id = normalize_optional_id(board_id)
+        normalized_member_ids = normalize_member_ids(member_ids)
+        normalized_company_id = normalize_optional_id(company_id)
 
-        normalized_status_id = _normalize_optional_id(status_id)
-        normalized_board_id = _normalize_optional_id(board_id)
-
-        normalized_member_ids: list[int | str] | None = None
-        if member_ids:
-            collected: list[int | str] = []
-            for member_id in member_ids:
-                normalized_member_id = _normalize_optional_id(member_id)
-                if normalized_member_id is not None:
-                    collected.append(normalized_member_id)
-            normalized_member_ids = collected or None
+        resolved_folder_id, folder_err = await resolve_project_folder_id(
+            client,
+            resolved_ws,
+            folder_id=folder_id,
+            folder_name=folder_name,
+        )
+        if folder_err is not None:
+            return _validation_error(method=method, endpoint=endpoint, error=folder_err, field="folder_name")
 
         body = _compact_params(
             {
@@ -816,21 +959,48 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
                 "status_id": normalized_status_id,
                 "member_ids": normalized_member_ids,
                 "board_id": normalized_board_id,
+                "folder_id": resolved_folder_id,
+                "end_at": end_at,
+                "company_id": normalized_company_id,
             }
         )
 
-        client = ctx.get_client(config)
         try:
             data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             if exc.status_code == 500:
                 retry_body = _compact_params({"name": name, "description": description})
                 if retry_body != body:
+                    omitted_on_fallback = {key for key in body if key not in retry_body}
                     try:
                         data = await client.request(method, endpoint, json=retry_body)
                         result = _normalize_success(method=method, endpoint=endpoint, data=data)
                         result["fallback"] = True
                         result["fallback_reason"] = "project_create_optional_fields_retry"
+                        if omitted_on_fallback:
+                            result.setdefault("_meta", {})["omitted_on_fallback"] = sorted(omitted_on_fallback)
+                        followup = await _apply_project_followup_patch(
+                            client,
+                            resolved_ws,
+                            data,
+                            folder_id=resolved_folder_id,
+                            member_ids=normalized_member_ids,
+                            end_at=end_at,
+                            company_id=normalized_company_id,
+                            create_body=retry_body,
+                            omitted_on_fallback=omitted_on_fallback,
+                        )
+                        if followup is not None:
+                            result["followup_patch"] = followup
+                            if followup.get("ok") and followup.get("data") is not None:
+                                data = followup["data"]
+                                result["data"] = data
+                        await _fetch_and_attach_project_board(client, resolved_ws, data, result)
+                        attach_create_response_meta(
+                            result,
+                            data,
+                            project_identity=extract_created_project_identity(data),
+                        )
                         return result
                     except OtaskAPIError as retry_exc:
                         exc = retry_exc
@@ -843,7 +1013,93 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
                 err["upstream"] = True
                 return err
             return _normalize_error(exc, method=method, endpoint=endpoint)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        followup = await _apply_project_followup_patch(
+            client,
+            resolved_ws,
+            data,
+            folder_id=resolved_folder_id,
+            member_ids=normalized_member_ids,
+            end_at=end_at,
+            company_id=normalized_company_id,
+            create_body=body,
+        )
+        if followup is not None:
+            result["followup_patch"] = followup
+            if followup.get("ok") and followup.get("data") is not None:
+                data = followup["data"]
+                result["data"] = data
+        await _fetch_and_attach_project_board(client, resolved_ws, data, result)
+        attach_create_response_meta(
+            result,
+            data,
+            project_identity=extract_created_project_identity(data),
+        )
+        return result
+
+
+    @mcp_server.tool(annotations=_ann(idi=True))
+    async def otask_project_patch(
+        project_slug: str,
+        ws_slug: str | None = None,
+        name: str | None = None,
+        description: str | None = None,
+        status_id: int | str | None = None,
+        member_ids: list[int] | list[str] | None = None,
+        folder_id: int | str | None = None,
+        folder_name: str | None = None,
+        end_at: str | None = None,
+        company_id: int | str | None = None,
+    ) -> dict[str, Any]:
+        """Partially update a project (folder, members, deadlines, metadata)."""
+
+        method = "PATCH"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/projects/{project_slug}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, project_slug=project_slug)
+
+        client = ctx.get_client(config)
+        resolved_folder_id, folder_err = await resolve_project_folder_id(
+            client,
+            resolved_ws,
+            folder_id=folder_id,
+            folder_name=folder_name,
+        )
+        if folder_err is not None:
+            return _validation_error(method=method, endpoint=endpoint, error=folder_err, field="folder_name")
+
+        body = _compact_params(
+            {
+                "name": name,
+                "description": description,
+                "status_id": normalize_optional_id(status_id),
+                "member_ids": normalize_member_ids(member_ids),
+                "folder_id": resolved_folder_id,
+                "end_at": end_at,
+                "company_id": normalize_optional_id(company_id),
+            }
+        )
+        if not body:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Project patch body must not be empty",
+            )
+
+        try:
+            data, used_method, used_endpoint = await request_project_patch(
+                client,
+                resolved_ws,
+                project_slug,
+                body,
+            )
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=used_method, endpoint=used_endpoint, data=data)
 
 
     @mcp_server.tool(annotations=_ann(idi=True))
@@ -1037,6 +1293,19 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         try:
             data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
+            if exc.status_code == 404:
+                err = _normalize_error(exc, method=method, endpoint=endpoint)
+                err["error_code"] = "endpoint_not_found"
+                err["hint"] = (
+                    "POST /projects/{slug}/update-tags returns 404 on many workspaces — the upstream "
+                    "route appears unavailable. Attach tags via otask_task_patch(tags=…) on tasks instead."
+                )
+                err["_meta"] = {
+                    "upstream_route": "unavailable",
+                    "tool_status": "deprecated",
+                    "alternative": "otask_task_patch",
+                }
+                return err
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -1676,5 +1945,5 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    return {"otask_projects_list": otask_projects_list, "otask_project_get": otask_project_get, "otask_project_boards_list": otask_project_boards_list, "otask_project_boards_compact_list": otask_project_boards_compact_list, "otask_project_board_columns_list": otask_project_board_columns_list, "otask_project_board_tasks_list": otask_project_board_tasks_list, "otask_board_snapshot": otask_board_snapshot, "otask_report_members": otask_report_members, "otask_report_projects": otask_report_projects, "otask_report_tasks": otask_report_tasks, "otask_report_subtasks": otask_report_subtasks, "otask_project_create": otask_project_create, "otask_project_update": otask_project_update, "otask_project_close": otask_project_close, "otask_project_delete": otask_project_delete, "otask_project_statistics": otask_project_statistics, "otask_project_tasks": otask_project_tasks, "otask_project_summary": otask_project_summary, "otask_project_update_tags": otask_project_update_tags, "otask_board_create": otask_board_create, "otask_board_update": otask_board_update, "otask_board_delete": otask_board_delete, "otask_board_tasks": otask_board_tasks, "otask_projects_export": otask_projects_export, "otask_projects_import_example": otask_projects_import_example, "otask_project_notes": otask_project_notes, "otask_project_note_create": otask_project_note_create, "otask_project_note_update": otask_project_note_update, "otask_project_note_delete": otask_project_note_delete, "otask_project_media": otask_project_media, "otask_project_media_create_folder": otask_project_media_create_folder, "otask_project_media_destroy": otask_project_media_destroy, "otask_project_applications": otask_project_applications, "otask_project_payments": otask_project_payments, "otask_project_payment_create": otask_project_payment_create, "otask_project_update_description": otask_project_update_description, "otask_project_update_pinned": otask_project_update_pinned}
+    return {"otask_projects_list": otask_projects_list, "otask_project_get": otask_project_get, "otask_project_folders_list": otask_project_folders_list, "otask_project_boards_list": otask_project_boards_list, "otask_project_boards_compact_list": otask_project_boards_compact_list, "otask_project_board_columns_list": otask_project_board_columns_list, "otask_project_board_tasks_list": otask_project_board_tasks_list, "otask_board_snapshot": otask_board_snapshot, "otask_report_members": otask_report_members, "otask_report_projects": otask_report_projects, "otask_report_tasks": otask_report_tasks, "otask_report_subtasks": otask_report_subtasks, "otask_project_create": otask_project_create, "otask_project_patch": otask_project_patch, "otask_project_update": otask_project_update, "otask_project_close": otask_project_close, "otask_project_delete": otask_project_delete, "otask_project_statistics": otask_project_statistics, "otask_project_tasks": otask_project_tasks, "otask_project_summary": otask_project_summary, "otask_project_update_tags": otask_project_update_tags, "otask_board_create": otask_board_create, "otask_board_update": otask_board_update, "otask_board_delete": otask_board_delete, "otask_board_tasks": otask_board_tasks, "otask_projects_export": otask_projects_export, "otask_projects_import_example": otask_projects_import_example, "otask_project_notes": otask_project_notes, "otask_project_note_create": otask_project_note_create, "otask_project_note_update": otask_project_note_update, "otask_project_note_delete": otask_project_note_delete, "otask_project_media": otask_project_media, "otask_project_media_create_folder": otask_project_media_create_folder, "otask_project_media_destroy": otask_project_media_destroy, "otask_project_applications": otask_project_applications, "otask_project_payments": otask_project_payments, "otask_project_payment_create": otask_project_payment_create, "otask_project_update_description": otask_project_update_description, "otask_project_update_pinned": otask_project_update_pinned}
 

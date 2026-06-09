@@ -12,6 +12,7 @@ from mcp.server.fastmcp import FastMCP
 from .client import OtaskClient
 from .config import OtaskConfig
 from .context import ToolContext, build_tool_context
+from .prompts import register_mcp_prompts
 from .server_core import (
     _do_request,
     _extract_ws_slug_from_endpoint,
@@ -19,8 +20,8 @@ from .server_core import (
 )
 from .tool_inventory import classify_domain, expand_domains
 from .tool_inventory import domain_tag as _domain_tag
-from .tools._pagination import paginate_all as _paginate_all  # noqa: F401 — accessed via globals()
 from .tools._article_markup import SERVER_INSTRUCTIONS_KB_MARKUP
+from .tools._pagination import paginate_all as _paginate_all  # noqa: F401 — accessed via globals()
 from .tools._task_completion import SERVER_INSTRUCTIONS_TASK_COMPLETION
 from .tools._task_description_markup import SERVER_INSTRUCTIONS_TASK_DESCRIPTION
 from .tools.accounts import register_accounts_tools
@@ -33,7 +34,6 @@ from .tools.consolidated_crm import register_consolidated_crm_tools
 from .tools.consolidated_finance_members import register_consolidated_finance_members_tools
 from .tools.consolidated_simple import register_consolidated_simple_tools
 from .tools.crm import register_crm_tools
-from .prompts import register_mcp_prompts
 from .tools.discovery import register_discovery_tools
 from .tools.finance import register_finance_tools
 from .tools.members import register_members_tools

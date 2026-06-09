@@ -136,10 +136,11 @@ def register_post160_ctx_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict
     @mcp_server.tool(annotations=_ctx_ann())
     async def otask_project_change_position(
         project_slug: str,
-        position: int | str,
+        position: int | str | None = None,
+        folder_id: int | str | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Change sort position of a project."""
+        """Change sort position of a project and/or move it to a sidebar folder."""
 
         return await _simple(
             ctx,
@@ -147,7 +148,7 @@ def register_post160_ctx_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict
             endpoint_template="/api/v1/ws/{ws_slug}/projects/{project_slug}/change-position",
             ws_slug=ws_slug,
             path_params={"project_slug": project_slug},
-            json_body={"position": position},
+            json_body=_compact_params({"position": position, "folder_id": folder_id}),
         )
 
     @mcp_server.tool(annotations=_ctx_ann())
