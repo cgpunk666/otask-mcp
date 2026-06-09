@@ -1,6 +1,6 @@
 # oTask API Coverage Matrix
 
-> v1.6.1 catalog (274 tools, 230/242 mapped). Run `python scripts/generate_coverage_matrix.py` to refresh.
+> v1.8.0 catalog (274 tools, 230/242 mapped). Run `python scripts/generate_coverage_matrix.py` to refresh.
 
 ## Summary
 

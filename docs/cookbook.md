@@ -2,7 +2,7 @@
 
 Ниже — типовые сценарии использования инструментов `otask-mcp` из MCP-клиента.
 
-> Обновлено для v1.6.1: **274** tools (full), **214** consolidated exposed, `otask_tool_search` (124-term RU→EN, `category` filter, `required_params`), bulk cleanup, CRM bulk delete (`crm-delete` help topic), `otask_task_complete`.
+> Обновлено для v1.8.0: **274** tools (full), **214** consolidated exposed, `otask_tool_search` (124-term RU→EN, `category` filter, `required_params`), bulk cleanup, CRM bulk delete (`crm-delete` help topic), `otask_task_complete`, read cache, `outputSchema`, agent playbook.
 >
 > Ранее для v1.0.0: добавлены рецепты для Consolidated Tools.
 >

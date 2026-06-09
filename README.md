@@ -12,14 +12,14 @@
 
 ## Коротко о важном
 
-- Версия: **1.8.0** (Unreleased)
+- Версия: **1.8.0**
 - Python: **3.11+**
 - Инструментов: **274** (full profile; consolidated exposed **214**; meta — 6 discovery tools, incl. `otask_call_batch`)
 - Покрытие каталога API: **95%** (230/242 endpoints mapped; см. `docs/coverage-matrix.md`)
 - Тестов: **747**
 - **Async:** `httpx.AsyncClient`; `otask_call_batch` — до 5 параллельных вызовов
 - Default профиль инструментов: **`meta`** (минимум tool-noise)
-- Ключевые фичи: batch-вызовы, response compaction (auto-strip метаданных), schema cache, search auto-expand (124-term RU→EN словарь / domain синонимы), bulk workspace cleanup
+- Ключевые фичи: batch-вызовы, response compaction (auto-strip метаданных), schema cache, search auto-expand (124-term RU→EN словарь / domain синонимы), bulk workspace cleanup, read cache (TTL 120s), `outputSchema` (top-20 tools), CRM auto-funnel, comment/workspace aliases, agent playbook
 - Режимы работы (профили):
   - `meta` — discovery/scenario-first, минимальный набор для навигации и роутинга.
   - `core` — повседневная работа по задачам/проектам без лишнего шума.
@@ -27,8 +27,21 @@
   - `full` — полный каталог инструментов для edge-cases и глубокого админства.
   - scoped-профили — узкие доменные срезы (tasks/crm/projects/finance и т.д.).
 
-### Новое в v1.8.0 (Unreleased)
+### Новое в v1.8.0
 
+- **Read cache (C2):** TTL-based кеш (120s, 200 entries) для `projects_list`, `members_list`, `funnels_list`, `teams_list`; авто-инвалидация при create/delete; `otask_cache_invalidate`
+- **`outputSchema` (C3):** JSON-схемы ответов для top-20 инструментов — LLM точнее парсит результаты
+- **Agent Playbook (C1):** `docs/agent-playbook.md` — структурированный гид для Cursor-агентов по workflow, pitfalls, кешированию, профилям
+- **Hidden tool JSON Schema (#002):** `otask_raw_request` больше не «чёрный ящик» — полная input-схема через `tools/list`
+- **CRM auto-funnel (#006/#007):** `funnel_id` опционален в `otask_crm_deal_create` — авто-выбор первой воронки; статус авто-резолвится
+- **Comment alias (#009):** `otask_task_comment_create` — алиас для `otask_comment_add`, снижает confusion с именованием
+- **Workspace name aliases (#010):** `ws_slug` принимает display-name для известных workspace (авто-резолв в UUID)
+- **Help `related_topics` (B6):** кросс-ссылки между help-топиками + `all-topics` индекс
+- **Unified `_do_request` (B5):** единая обработка ошибок, ретраев и логирования для всех инструментов
+- **Descriptor sync (#022):** `otask_call` description в `tools/list` всегда соответствует рантайму
+- **Parameter examples + RU multi-word search tests (C4):** примеры параметров в схемах; тесты для русского поиска из нескольких слов
+- **Payment slug normalization (#017):** единый формат slug в ответах платежей
+- **`test_meta_integration` in CI (#016):** интеграционный тест meta-инструментов в CI-пайплайне
 - **Post-1.6.0 gap closure:** +50 tools (projects media/import, task intervals/custom fields, workspace admin, CRM bulk delete и др.) — см. `docs/coverage-matrix.md`
 - **CRM bulk delete:** slug-aware company/contact delete с post-delete verification; help topic `crm-delete`
 - **Live E2E:** `scripts/comprehensive_live_test_space_2.py` + отчёт `docs/LIVE-E2E-test_space_2-2026-06-03.md`
@@ -86,7 +99,7 @@ git clone https://github.com/pafozz/otask-mcp.git
 cd otask-mcp
 ```
 
-Для воспроизводимой установки пиньте тег: `git checkout v1.7.0` (или актуальный из [CHANGELOG.md](CHANGELOG.md)).
+Для воспроизводимой установки пиньте тег: `git checkout v1.8.0` (или актуальный из [CHANGELOG.md](CHANGELOG.md)).
 
 > Старые release zip на GitHub лучше не раздавать клиентам — только clone или pin по тегу.
 
@@ -223,7 +236,7 @@ Generic HTTP к `/api/v1/` для эндпоинтов без typed tool. **Вы
 ```bash
 cd otask-mcp
 git fetch --tags
-git checkout v1.7.0       # целевая версия
+git checkout v1.8.0       # целевая версия
 pip install -e .
 ```
 
@@ -246,7 +259,7 @@ pip install -e .
 
 ### For integrators
 
-**Version policy:** This project uses SemVer 2.0.0. PATCH and MINOR releases are backward-compatible — safe to upgrade without config changes. MAJOR releases include migration notes in CHANGELOG.md. Pin Git tags (`v1.7.0`) or PyPI versions (`otask-mcp==1.7.0`) for reproducible deployments.
+**Version policy:** This project uses SemVer 2.0.0. PATCH and MINOR releases are backward-compatible — safe to upgrade without config changes. MAJOR releases include migration notes in CHANGELOG.md. Pin Git tags (`v1.8.0`) or PyPI versions (`otask-mcp==1.8.0`) for reproducible deployments.
 
 **Rollback:** `git checkout v<prev> && pip install -e .` — environment variables are stable across PATCH/MINOR releases.
 

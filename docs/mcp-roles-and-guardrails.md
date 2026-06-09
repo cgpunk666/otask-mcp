@@ -1,6 +1,6 @@
 # MCP roles, guardrails, and onboarding prompts
 
-> otask-mcp v1.6.1 · 2026-06-03
+> otask-mcp v1.8.0 · 2026-06-10
 
 This document explains how **message roles** work in MCP clients, which oTask MCP tools are **dangerous** (mutations / bypass), and how to wire **guardrails** so agents do not mutate production data by accident.
 

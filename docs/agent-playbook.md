@@ -137,7 +137,17 @@ otask_call(
 
 ### 6. CRM Deal Workflow
 
-Creating deals requires a 3-step preflight because `funnel_id` and `status_id` are required:
+In v1.8.0+, `funnel_id` is optional — the first available funnel is auto-selected:
+
+```python
+# Minimal (auto-funnel + auto-status)
+otask_crm_deal_create(
+    ws_slug="...",
+    name="New Deal"
+)
+```
+
+For explicit funnel control, use the 3-step preflight:
 
 ```python
 # Step 1: List available funnels
@@ -160,15 +170,13 @@ otask_crm_deal_create(
 )
 ```
 
-**Note:** CRM auto-optimization (single-step deal creation) is coming in a future release (WS2).
-
 ### 7. Batch Calls Are Parallel — Not Sequential
 
 `otask_call_batch` runs up to 5 calls in parallel via `asyncio.gather`. Do NOT use it for dependent chained calls (create → patch → delete) — race conditions will occur. Use sequential `otask_call` for dependencies.
 
-### 8. `otask_comment_add` Naming
+### 8. Comment Tool Naming
 
-The comment tool is named `otask_comment_add` (not `otask_task_comment_create`). The parameter is `comment` (not `text`). Use `otask_tool_search(query="комментарий")` if you forget.
+The primary comment tool is `otask_comment_add`. In v1.8.0+, `otask_task_comment_create` is available as an alias — both work identically. The parameter is `comment` (not `text`). Use `otask_tool_search(query="комментарий")` if you forget.
 
 ---
 

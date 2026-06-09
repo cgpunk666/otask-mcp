@@ -13,7 +13,7 @@
   - *Evidence-driven quality*: каждое требование подтверждается тестами/метриками.
   - *Backward compatibility first*: несовместимые изменения только через контролируемый процесс.
 
-## Current status: v1.6.1 ✅ RELEASED
+## Current status: v1.8.0 ✅ RELEASED
 
 - **274 tools** (full profile; **214** consolidated exposed — see [tool-inventory.md](tool-inventory.md))
 - **95% API catalog coverage** (230/242 endpoints — see [coverage-matrix.md](coverage-matrix.md))
