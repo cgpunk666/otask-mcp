@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from ..server_core import _compact_people, _first_present, _pick_name
+
 
 def build_crm_company_api_body(
     *,
@@ -483,3 +485,54 @@ def extract_crm_deal_identity(payload: Any) -> dict[str, Any]:
     if deal_id is not None:
         identity["deal_slug"] = slug if slug not in (None, "") else str(deal_id)
     return identity
+
+
+def _compact_crm_contact(contact: dict[str, Any]) -> dict[str, Any]:
+    """Project a raw CRM contact into fields agents usually need."""
+
+    return {
+        "id": contact.get("id"),
+        "slug": contact.get("slug"),
+        "name": contact.get("name") or contact.get("title") or contact.get("full_name") or contact.get("full_name_short"),
+        "email": contact.get("email"),
+        "phone": contact.get("phone") or contact.get("phone_number"),
+        "company": _pick_name(contact.get("company")),
+        "responsible": _pick_name(contact.get("responsible") or contact.get("manager")),
+        "created_at": contact.get("created_at"),
+        "updated_at": contact.get("updated_at"),
+        "url": contact.get("url") or contact.get("link"),
+    }
+
+
+def _compact_crm_company(company: dict[str, Any]) -> dict[str, Any]:
+    """Project a raw CRM company into fields agents usually need."""
+
+    return {
+        "id": company.get("id"),
+        "slug": company.get("slug"),
+        "name": company.get("name") or company.get("title"),
+        "email": company.get("email"),
+        "phone": company.get("phone") or company.get("phone_number"),
+        "responsible": _pick_name(company.get("responsible") or company.get("manager")),
+        "created_at": company.get("created_at"),
+        "updated_at": company.get("updated_at"),
+        "url": company.get("url") or company.get("website") or company.get("link"),
+        "website": company.get("website") or company.get("url") or company.get("link"),
+    }
+
+
+def _compact_crm_deal(
+    deal: dict[str, Any],
+    *,
+    funnel_name: str | None = None,
+    lookups: dict[str, dict[Any, dict[str, Any]]] | None = None,
+) -> dict[str, Any]:
+    """Project a raw CRM deal into fields agents usually need."""
+    return compact_crm_deal(
+        deal,
+        pick_name=_pick_name,
+        first_present=_first_present,
+        compact_people=_compact_people,
+        funnel_name=funnel_name,
+        lookups=lookups,
+    )

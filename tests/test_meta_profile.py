@@ -6,6 +6,7 @@ and otask_call.
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -702,6 +703,7 @@ async def test_call_blocks_raw_request() -> None:
 
 async def test_call_requires_confirm_for_destructive_suffixes() -> None:
     """otask_call returns confirmation_required for destructive suffix tools."""
+    os.environ["OTASK_REQUIRE_CONFIRM_DESTRUCTIVE"] = "1"
     for tool_name in (
         "otask_task_delete",
         "otask_member_destroy",
@@ -714,6 +716,7 @@ async def test_call_requires_confirm_for_destructive_suffixes() -> None:
 
 async def test_call_requires_confirm_for_consolidated_delete_actions() -> None:
     """Destructive consolidated actions return confirmation_required without confirm."""
+    os.environ["OTASK_REQUIRE_CONFIRM_DESTRUCTIVE"] = "1"
     cases = (
         ("otask_article", {"action": "delete", "article_slug": "x"}),
         ("otask_storage", {"action": "delete", "media_ids": [1]}),
@@ -727,6 +730,7 @@ async def test_call_requires_confirm_for_consolidated_delete_actions() -> None:
 
 async def test_call_requires_confirm_for_marked_destructive() -> None:
     """Tools with destructiveHint=True require confirm_destructive."""
+    os.environ["OTASK_REQUIRE_CONFIRM_DESTRUCTIVE"] = "1"
     tools = server.mcp._tool_manager._tools
     for tool_name in sorted(tools.keys()):
         tool_obj = tools[tool_name]

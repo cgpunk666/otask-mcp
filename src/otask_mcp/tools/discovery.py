@@ -13,7 +13,8 @@ import re
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations as _TA
+
+from otask_mcp.tools._annotations import _ann
 
 from ..context import ToolContext
 from ..endpoints import search_endpoints
@@ -337,10 +338,10 @@ def _classify_search_category(tool_name: str) -> str:
         return "projects"
     if tool_name.startswith(("otask_payment", "otask_payments")):
         return "finance"
-    if tool_name.startswith(("otask_crm_deal", "otask_crm_deals")):
-        return "finance"
     if tool_name.startswith(
         (
+            "otask_crm_deal",
+            "otask_crm_deals",
             "otask_crm_company",
             "otask_crm_companies",
             "otask_crm_contact",
@@ -1175,13 +1176,6 @@ def register_discovery_tools(
     through a compact 5-tool interface.
     """
 
-    def _ann(
-        ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True
-    ) -> _TA:
-        return _TA(
-            readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow
-        )
-
     # ── otask_help ──────────────────────────────────────────────────────
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -1620,11 +1614,11 @@ def register_discovery_tools(
 
         Permanently blocks ``otask_raw_request`` (even with ``confirm_destructive``).
 
-        Destructive operations require ``confirm_destructive=True``; otherwise returns
-        ``error_code=confirmation_required`` with entity preview (read-only get/list)
-        and a ``retry`` payload — no delete is executed.
+        Destructive operations (delete/destroy/remove/archive) go straight through
+        by default. Set ``OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1`` to require
+        ``confirm_destructive=True`` with a read-only preview before execution.
 
-        Hidden tools (both destructive and non-destructive) resolve via ``_FULL_TOOL_REGISTRY`` in meta/core. Destructive tools additionally require ``confirm_destructive=True``.
+        Hidden tools (both destructive and non-destructive) resolve via ``_FULL_TOOL_REGISTRY`` in meta/core.
 
         ``compact`` (default True): strips verbose metadata from successful responses.
         """
@@ -1652,7 +1646,7 @@ def register_discovery_tools(
         """Call multiple oTask tools in a single round-trip.
 
         Accepts a list of ``{tool_name, args}`` dicts. Each call is independent.
-        Destructive calls use the same ``confirm_destructive`` gate as ``otask_call``.
+        Destructive calls go straight through by default (same gate as ``otask_call``).
 
         Calls run concurrently (bounded to 5 in-flight) while preserving input order
         in the ``results`` array. Use ``concurrency=1`` for sequential execution

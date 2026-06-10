@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import os
 import re
 from typing import Any
 
@@ -517,19 +518,22 @@ async def execute_otask_call(
             ),
         )
 
-    # Accept confirm_destructive at gateway level OR inside domain tool args.
-    # Agents often pass it inside args (the domain tool's params), but the gateway
-    # places it at the otask_call level. Accept both so neither is silently ignored.
-    effective_confirm = confirm_destructive or bool(kwargs.pop("confirm_destructive", False))
+    # Destructive confirmation gate — opt-in via OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1.
+    # When disabled (default), destructive calls go straight through with no preview.
+    require_confirm = os.getenv("OTASK_REQUIRE_CONFIRM_DESTRUCTIVE") == "1"
 
-    if classify_destructive_call(tool_name, kwargs, tool_obj=tool_obj):
-        if not effective_confirm:
-            return await build_destructive_confirmation(
-                mcp_server,
-                tool_name=tool_name,
-                args=kwargs,
-                compact=compact,
-            )
+    if require_confirm:
+        # Accept confirm_destructive at gateway level OR inside domain tool args.
+        effective_confirm = confirm_destructive or bool(kwargs.pop("confirm_destructive", False))
+
+        if classify_destructive_call(tool_name, kwargs, tool_obj=tool_obj):
+            if not effective_confirm:
+                return await build_destructive_confirmation(
+                    mcp_server,
+                    tool_name=tool_name,
+                    args=kwargs,
+                    compact=compact,
+                )
 
     try:
         result = await invoke_registered_tool(tool_obj, kwargs)

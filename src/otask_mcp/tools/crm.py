@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations as _TA
 
 from otask_mcp.tools._crm_bulk_delete import (
     apply_delete_verification_meta,
@@ -14,12 +13,14 @@ from otask_mcp.tools._crm_bulk_delete import (
     resolve_contact_ids_for_bulk_delete,
 )
 from otask_mcp.tools._crm_helpers import (
+    _compact_crm_company,
+    _compact_crm_contact,
+    _compact_crm_deal,
     build_crm_company_api_body,
     build_crm_contact_api_body,
     build_crm_custom_field_maps,
     build_crm_deal_api_body,
     build_deal_list_lookups,
-    compact_crm_deal,
     enrich_crm_company_record,
     extract_crm_deal_identity,
     fetch_crm_company_custom_field_definitions,
@@ -33,83 +34,24 @@ from ..context import ToolContext
 from ..server_core import (
     _compact_collection_response,
     _compact_params,
-    _compact_people,
     _do_request,
     _extract_items,
     _extract_ws_slug_from_endpoint,
-    _first_present,
     _is_missing,
     _missing_ws_error,
     _normalize_error,
     _normalize_success,
-    _pick_name,
     _post_json,
     _resolve_ws_slug,
     _validation_error,
 )
+from ._annotations import _ann
 from ._pagination import paginate_all as _paginate_all
 
 
 def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
     """Register CRM-domain tools on the provided FastMCP instance."""
 
-    def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
-        return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
-
-
-    # ------------------------------------------------------------------
-    # CRM helper functions (closures over shared helpers)
-    # ------------------------------------------------------------------
-
-    def _compact_crm_contact(contact: dict[str, Any]) -> dict[str, Any]:
-        """Project a raw CRM contact into fields agents usually need."""
-
-
-        return {
-            "id": contact.get("id"),
-            "slug": contact.get("slug"),
-            "name": contact.get("name") or contact.get("title") or contact.get("full_name") or contact.get("full_name_short"),
-            "email": contact.get("email"),
-            "phone": contact.get("phone") or contact.get("phone_number"),
-            "company": _pick_name(contact.get("company")),
-            "responsible": _pick_name(contact.get("responsible") or contact.get("manager")),
-            "created_at": contact.get("created_at"),
-            "updated_at": contact.get("updated_at"),
-            "url": contact.get("url") or contact.get("link"),
-        }
-
-    def _compact_crm_company(company: dict[str, Any]) -> dict[str, Any]:
-        """Project a raw CRM company into fields agents usually need."""
-
-        return {
-            "id": company.get("id"),
-            "slug": company.get("slug"),
-            "name": company.get("name") or company.get("title"),
-            "email": company.get("email"),
-            "phone": company.get("phone") or company.get("phone_number"),
-            "responsible": _pick_name(company.get("responsible") or company.get("manager")),
-            "created_at": company.get("created_at"),
-            "updated_at": company.get("updated_at"),
-            "url": company.get("url") or company.get("website") or company.get("link"),
-            "website": company.get("website") or company.get("url") or company.get("link"),
-        }
-
-    def _compact_crm_deal(
-        deal: dict[str, Any],
-        *,
-        funnel_name: str | None = None,
-        lookups: dict[str, dict[Any, dict[str, Any]]] | None = None,
-    ) -> dict[str, Any]:
-        """Project a raw CRM deal into fields agents usually need."""
-
-        return compact_crm_deal(
-            deal,
-            pick_name=_pick_name,
-            first_present=_first_present,
-            compact_people=_compact_people,
-            funnel_name=funnel_name,
-            lookups=lookups,
-        )
 
     def _resolve_slug_identifier(
         slug: str | int | None,

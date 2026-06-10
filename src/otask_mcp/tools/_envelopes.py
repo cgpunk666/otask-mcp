@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
 from ..client import OtaskAPIError
+from ..server_core import _do_request, _validation_error
 
 DEFAULT_LIST_KEYS: tuple[str, ...] = (
     "data",
@@ -87,8 +89,10 @@ def payment_type_id(raw: Any) -> int | None:
 
     if isinstance(raw, str):
         stripped = raw.strip().lower()
-        if stripped.isdigit():
-            value = int(stripped)
+        # Normalize Unicode (e.g. superscript digits '¹' → '1') before int conversion
+        normalized = unicodedata.normalize("NFKC", stripped)
+        if normalized.isdigit():
+            value = int(normalized)
             return value if value in (100, 200) else None
         return _PAYMENT_TYPE_ALIASES.get(stripped)
 
@@ -1604,3 +1608,48 @@ def normalize_export_format(format: str | None) -> tuple[str | None, str | None]
         supported = ", ".join(sorted(VALID_EXPORT_FORMATS))
         return None, f"Invalid export format {format!r}; supported: {supported}"
     return normalized, None
+
+
+async def _fetch_payment_object(
+    client: Any,
+    config: Any,
+    *,
+    resolved_ws: str,
+    payment_slug: str,
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """Load current payment state for merge-before-update flows."""
+
+    get_endpoint = f"/api/v1/ws/{resolved_ws}/payments/{payment_slug}"
+    payment_obj: dict[str, Any] | None = None
+    try:
+        current_data = await client.request("GET", get_endpoint)
+        payment_obj = extract_payment_object(current_data)
+    except OtaskAPIError:
+        payment_obj = None
+    if payment_obj:
+        return payment_obj, None
+
+    list_endpoint = f"/api/v1/ws/{resolved_ws}/payments"
+    list_data, list_err = await _do_request(
+        client,
+        config,
+        "GET",
+        list_endpoint,
+        params={"per_page": 100, "page": 1},
+        ws_slug=resolved_ws,
+    )
+    if list_err is not None:
+        return {}, list_err
+
+    for payment in extract_payment_items(list_data):
+        if not isinstance(payment, dict):
+            continue
+        if str(payment.get("slug")) == str(payment_slug):
+            return payment, None
+        if str(payment.get("id")) == str(payment_slug):
+            return payment, None
+    return {}, _validation_error(
+        method="GET",
+        endpoint=get_endpoint,
+        error=f"Payment not found for slug: {payment_slug}",
+    )

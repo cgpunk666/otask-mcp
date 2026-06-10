@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations as _TA
 
 from ..client import OtaskAPIError
 from ..context import ToolContext
@@ -20,16 +19,14 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
+from ._annotations import _ann
 from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 from ._pagination import paginate_all as _paginate_all
 from .compact_output import apply_compact_output as _apply_compact_output
 
 
 def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
-    """Register members tools on the provided FastMCP instance."""
-
-    def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
-        return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
+    """Register member-domain tools on the provided FastMCP instance."""
 
 
 

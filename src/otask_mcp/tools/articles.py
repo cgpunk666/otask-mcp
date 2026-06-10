@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations as _TA
 
 from ..context import ToolContext
 from ..server_core import (
@@ -17,6 +16,7 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
+from ._annotations import _ann
 from ._article_markup import (
     ARTICLE_CHECKBOX_FORMAT_DOC,
     ARTICLE_CONTENT_FORMAT_DOC,
@@ -28,10 +28,7 @@ from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 
 
 def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
-    """Register knowledge-base article tools on the provided FastMCP instance."""
-
-    def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
-        return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
+    """Register article/knowledge-base tools on the provided FastMCP instance."""
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     async def otask_articles_list(
@@ -260,7 +257,6 @@ def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         data, err = await _do_request(client, config, method, endpoint)
         if err is not None:
             return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     return {

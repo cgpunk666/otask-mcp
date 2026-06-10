@@ -6,7 +6,6 @@ from datetime import datetime
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations as _TA
 
 from ..client import OtaskAPIError
 from ..context import ToolContext
@@ -21,7 +20,9 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
+from ._annotations import _ann
 from ._envelopes import (
+    _fetch_payment_object,
     build_category_create_body,
     build_payment_create_body,
     build_payments_query_params,
@@ -29,7 +30,6 @@ from ._envelopes import (
     extract_category_list,
     extract_entity_slug,
     extract_payment_items,
-    extract_payment_object,
     filter_payments_by_member,
     first_present,
     flatten_category_tree,
@@ -45,55 +45,8 @@ from ._pagination import paginate_all as _paginate_all
 
 
 def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
-    """Register finance tools on the provided FastMCP instance."""
+    """Register finance-domain tools on the provided FastMCP instance."""
 
-    def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
-        return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
-
-
-    async def _fetch_payment_object(
-        client: Any,
-        config: Any,
-        *,
-        resolved_ws: str,
-        payment_slug: str,
-    ) -> tuple[dict[str, Any], dict[str, Any] | None]:
-        """Load current payment state for merge-before-update flows."""
-
-        get_endpoint = f"/api/v1/ws/{resolved_ws}/payments/{payment_slug}"
-        payment_obj: dict[str, Any] | None = None
-        try:
-            current_data = await client.request("GET", get_endpoint)
-            payment_obj = extract_payment_object(current_data)
-        except OtaskAPIError:
-            payment_obj = None
-        if payment_obj:
-            return payment_obj, None
-
-        list_endpoint = f"/api/v1/ws/{resolved_ws}/payments"
-        list_data, list_err = await _do_request(
-            client,
-            config,
-            "GET",
-            list_endpoint,
-            params={"per_page": 100, "page": 1},
-            ws_slug=resolved_ws,
-        )
-        if list_err is not None:
-            return {}, list_err
-
-        for payment in extract_payment_items(list_data):
-            if not isinstance(payment, dict):
-                continue
-            if str(payment.get("slug")) == str(payment_slug):
-                return payment, None
-            if str(payment.get("id")) == str(payment_slug):
-                return payment, None
-        return {}, _validation_error(
-            method="GET",
-            endpoint=get_endpoint,
-            error=f"Payment not found for slug: {payment_slug}",
-        )
 
     async def _resolve_payment_identifier(
         payment_slug: str | int | None,
@@ -462,7 +415,6 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         data, err = await _do_request(client, config, method, endpoint, json={"lists": effective_ids})
         if err is not None:
             return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))

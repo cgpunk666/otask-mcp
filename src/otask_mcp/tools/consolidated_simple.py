@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations as _TA
 
 from otask_mcp.tools._article_markup import (
     ARTICLE_CHECKBOX_FORMAT_DOC,
@@ -32,19 +31,14 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
+from ._annotations import _ann
 
 
-def register_consolidated_simple_tools(
-    mcp_server: FastMCP, *, ctx: ToolContext
-) -> dict[str, Any]:
+def register_consolidated_simple_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
     """Register three consolidated action-dispatched tools.
 
     Returns a dict of {tool_name: tool_function} for the three tools.
     """
-
-    # -- local _ann (NOT from helpers) ------------------------------------
-    def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
-        return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
 
     # -- helper proxies ---------------------------------------------------
 

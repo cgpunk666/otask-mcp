@@ -590,10 +590,10 @@ async def test_task_move_uses_expected_endpoint(fake_setup: dict[str, Any]) -> N
 
     assert result["ok"] is True
     assert result["method"] == "POST"
-    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/move"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/update"
     req = last_request(fake_setup)
     assert req["method"] == "POST"
-    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/move"
+    assert req["path"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/abc-1/update"
     assert req["json"] == {"board_column_id": 5}
 
 
@@ -601,7 +601,7 @@ async def test_task_move_uses_explicit_workspace(fake_setup: dict[str, Any]) -> 
     fake_setup["response"] = {"ok": True, "id": 1}
     result = await server.otask_task_move(task_slug="abc-1", board_column_id=3, ws_slug="00000000-0000-0000-0000-000000000002")
 
-    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000002/tasks/abc-1/move"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000002/tasks/abc-1/update"
 
 
 async def test_task_move_returns_error_on_api_failure(fake_setup: dict[str, Any]) -> None:

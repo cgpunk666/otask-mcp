@@ -203,6 +203,7 @@ def test_unwrap_record_nested_data() -> None:
 async def test_crm_deal_delete_preview_includes_id_and_name(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setenv("OTASK_REQUIRE_CONFIRM_DESTRUCTIVE", "1")
     def _mock_deal_get(**_kwargs: Any) -> dict[str, Any]:
         return {
             "ok": True,

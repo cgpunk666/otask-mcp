@@ -643,7 +643,29 @@ def _enrich_tool_schemas() -> None:
 def main() -> None:
     """Run the MCP server using stdio transport."""
     global _FULL_TOOL_REGISTRY
+    import logging
+    logger = logging.getLogger("otask_mcp")
+
+    config = _config_factory()
+    profile = os.getenv("OTASK_TOOL_PROFILE", "meta")
+    profile_count = len(mcp._tool_manager._tools)
+
+    if not config.has_credentials:
+        logger.warning(
+            "otask-mcp starting without credentials — all tools will return 401. "
+            "Set OTASK_API_TOKEN or OTASK_USER+OTASK_PASSWORD."
+        )
+
     _enrich_tool_schemas()
     _FULL_TOOL_REGISTRY = dict(mcp._tool_manager._tools)
     apply_tool_profile(mcp)
+
+    filtered = len(mcp._tool_manager._tools)
+    logger.info(
+        "otask-mcp v%s starting (profile=%s, tools=%d→%d, ws=%s, creds=%s)",
+        __import__("otask_mcp").__version__,
+        profile, profile_count, filtered,
+        config.default_ws_slug or "unset",
+        "api_token" if config.uses_api_token else ("login" if config.has_credentials else "NONE"),
+    )
     mcp.run()

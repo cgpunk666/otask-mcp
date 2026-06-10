@@ -9,7 +9,6 @@ from datetime import datetime
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations as _TA
 
 from ..client import OtaskAPIError
 from ..context import ToolContext
@@ -24,6 +23,7 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
+from ._annotations import _ann
 from ._envelopes import (
     build_category_create_body,
     build_payment_create_body,
@@ -45,10 +45,6 @@ def register_consolidated_finance_members_tools(
     mcp_server: FastMCP, *, ctx: ToolContext
 ) -> None:
     """Register consolidated finance and member tools."""
-
-    # -- local _ann (NOT from helpers) ------------------------------------
-    def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
-        return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
 
     # -- helper proxies ---------------------------------------------------
 

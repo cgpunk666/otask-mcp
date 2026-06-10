@@ -417,8 +417,10 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
             if raw_page_count == 0:
                 break
 
-        # Clamp client-side when API ignores per_page (upstream issue)
-        if not auto_paginate and isinstance(per_page, int) and per_page > 0:
+        # Clamp client-side when API ignores per_page (upstream issue).
+        # Only clamp when NOT using multi-page auto-pagination via max_pages,
+        # since max_pages is explicitly requesting multiple pages to be merged.
+        if not auto_paginate and pages_to_fetch <= 1 and isinstance(per_page, int) and per_page > 0:
             if len(all_tasks) > per_page:
                 all_tasks = all_tasks[:per_page]
 

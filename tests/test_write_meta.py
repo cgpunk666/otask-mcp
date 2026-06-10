@@ -191,7 +191,7 @@ async def test_tag_create_uses_explicit_workspace(fake_setup: dict[str, Any]) ->
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000014/tags/create"
 
 
-@pytest.mark.parametrize("kwargs", [{}, {"name": ""}, {"name": " "}, {"name": "bug", "model_type": ""}])
+@pytest.mark.parametrize("kwargs", [{"model_type": "task"}, {"name": "", "model_type": "task"}, {"name": " ", "model_type": "task"}, {"name": "bug", "model_type": ""}])
 async def test_tag_create_validates_name_is_required(fake_setup: dict[str, Any], kwargs: dict[str, Any]) -> None:
     result = await server.otask_tag_create(**kwargs)
 
@@ -268,7 +268,7 @@ async def test_v04_write_tools_return_safe_error_when_ws_missing(fake_setup: dic
         (server.otask_custom_field_delete, {"field_id": 1}, "/api/v1/ws/{ws_slug}/tasks/custom-fields/{field_id}"),
         (server.otask_custom_field_option_create, {"field_id": 1, "value": "V"}, "/api/v1/ws/{ws_slug}/tasks/custom-fields/{field_id}/options"),
         (server.otask_custom_field_option_delete, {"field_id": 1, "option_id": 1}, "/api/v1/ws/{ws_slug}/tasks/custom-fields/{field_id}/options/{option_id}"),
-        (server.otask_tag_create, {"name": "T"}, "/api/v1/ws/{ws_slug}/tags/create"),
+        (server.otask_tag_create, {"name": "T", "model_type": "task"}, "/api/v1/ws/{ws_slug}/tags/create"),
         (server.otask_tag_update, {"tag_id": 1, "name": "T"}, "/api/v1/ws/{ws_slug}/tags/{tag_id}/update"),
         (server.otask_tag_delete, {"tag_id": 1}, "/api/v1/ws/{ws_slug}/tags/{tag_id}/destroy"),
     ]

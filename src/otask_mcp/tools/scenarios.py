@@ -11,18 +11,12 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations as _TA
+
+from ._annotations import _ann
 
 
 def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
     """Register scenario facades on the provided FastMCP instance."""
-
-    def _ann(
-        ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True
-    ) -> _TA:
-        return _TA(
-            readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow
-        )
 
     # ── internal helpers ────────────────────────────────────────────────────
 

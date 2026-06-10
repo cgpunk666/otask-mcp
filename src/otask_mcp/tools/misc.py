@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations as _TA
 
 from ..client import OtaskAPIError
 from ..context import ToolContext
@@ -22,13 +21,11 @@ from ..server_core import (
     _validation_error,
 )
 from ..utils.read_cache import get_read_cache
+from ._annotations import _ann
 
 
 def register_misc_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
     """Register misc tools on the provided FastMCP instance."""
-
-    def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
-        return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     async def otask_health() -> dict[str, Any]:

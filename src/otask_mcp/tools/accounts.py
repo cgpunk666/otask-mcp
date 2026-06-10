@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations as _TA
 
 from ..context import ToolContext
 from ..server_core import (
@@ -18,6 +17,7 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
+from ._annotations import _ann
 
 
 def _extract_teams_from_payload(data: Any) -> list[dict[str, Any]]:
@@ -56,22 +56,17 @@ def _compact_teams_payload(data: Any) -> Any:
             return {**data, "data": compact_rows, "compact": True}
         if isinstance(data.get("data"), dict):
             inner = dict(data["data"])
-            if "teams" in inner:
-                inner["teams"] = compact_rows
-            else:
-                inner["teams"] = compact_rows
+            inner["teams"] = compact_rows
             return {**data, "data": inner, "compact": True}
         return {"teams": compact_rows, "compact": True}
     if isinstance(data, list):
         return compact_rows
-    return compact_rows
+
+
 
 
 def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
-    """Register accounts-domain tools on the provided FastMCP instance."""
-
-    def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
-        return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
+    """Register account (chart-of-accounts) tools on the provided FastMCP instance."""
 
 
 

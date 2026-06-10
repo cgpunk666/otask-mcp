@@ -57,6 +57,7 @@ async def test_task_delete_without_confirm_returns_preview(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Delete without confirm → confirmation_required + entities from get preview."""
+    monkeypatch.setenv("OTASK_REQUIRE_CONFIRM_DESTRUCTIVE", "1")
     delete_called = False
 
     def _delete(**kwargs: Any) -> dict[str, Any]:
@@ -104,6 +105,7 @@ async def test_task_delete_with_confirm_invokes_delete(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """confirm_destructive=True runs the delete tool."""
+    monkeypatch.setenv("OTASK_REQUIRE_CONFIRM_DESTRUCTIVE", "1")
     delete_called = False
 
     def _delete(**kwargs: Any) -> dict[str, Any]:
@@ -138,6 +140,7 @@ async def test_consolidated_article_delete_without_confirm(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Consolidated action=delete uses same confirmation envelope."""
+    monkeypatch.setenv("OTASK_REQUIRE_CONFIRM_DESTRUCTIVE", "1")
     article_slug = "art-1"
     delete_called = False
 
@@ -174,8 +177,11 @@ async def test_consolidated_article_delete_without_confirm(
     assert result["entities"][0].get("slug") == article_slug
 
 
-async def test_raw_request_still_blocked_with_confirm() -> None:
+async def test_raw_request_still_blocked_with_confirm(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """otask_raw_request stays permanently blocked."""
+    monkeypatch.setenv("OTASK_REQUIRE_CONFIRM_DESTRUCTIVE", "1")
     result = await server.otask_call(
         tool_name="otask_raw_request",
         args={"method": "DELETE", "path": "/api/v1/ws/x/tasks/y"},
@@ -191,6 +197,7 @@ async def test_batch_destructive_item_gets_confirmation_required(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Batch returns per-item confirmation_required without executing delete."""
+    monkeypatch.setenv("OTASK_REQUIRE_CONFIRM_DESTRUCTIVE", "1")
     delete_called = False
 
     def _delete(**kwargs: Any) -> dict[str, Any]:

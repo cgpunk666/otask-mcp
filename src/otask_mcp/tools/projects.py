@@ -6,7 +6,6 @@ import asyncio
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations as _TA
 
 from ..client import OtaskAPIError
 from ..context import ToolContext
@@ -27,6 +26,7 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
+from ._annotations import _ann
 from ._envelopes import (
     attach_create_response_meta,
     extract_board_identity_from_payload,
@@ -51,9 +51,6 @@ from .compact_output import apply_compact_output as _apply_compact_output
 
 def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
     """Register project/board/report-domain tools on the provided FastMCP instance."""
-
-    def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
-        return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
 
 
     # ------------------------------------------------------------------

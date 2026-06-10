@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations as _TA
 
+from otask_mcp.tools._annotations import _ann
 from otask_mcp.tools._crm_bulk_delete import (
     _coerce_numeric_id,
     find_companies_still_present,
@@ -100,9 +100,6 @@ def _match_entities(items: list[dict[str, Any]], prefix: str) -> list[dict[str, 
 
 def register_workspace_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
     """Register workspace maintenance tools on the provided FastMCP instance."""
-
-    def _ann(ro: bool = False, de: bool = False, idi: bool = False, ow: bool = True) -> _TA:
-        return _TA(readOnlyHint=ro, destructiveHint=de, idempotentHint=idi, openWorldHint=ow)
 
     async def _collect_crm_deals_by_prefix(
         client: Any,

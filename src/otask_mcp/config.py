@@ -45,7 +45,7 @@ class OtaskConfig:
             default_ws_slug=os.getenv("OTASK_DEFAULT_WS_SLUG") or None,
             timeout=timeout,
             enable_raw_request=os.getenv("OTASK_ENABLE_RAW_REQUEST") == "1",
-            max_retries=int(os.getenv("OTASK_MAX_RETRIES", "3")),
+            max_retries=min(max(int(os.getenv("OTASK_MAX_RETRIES", "3")), 0), 10),
         )
 
     @property
