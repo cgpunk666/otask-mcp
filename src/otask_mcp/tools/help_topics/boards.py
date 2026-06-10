@@ -1,0 +1,6 @@
+"""Help topic: boards"""
+from typing import Any
+
+
+def load() -> dict[str, Any]:
+    return {'summary': 'Work with kanban boards and columns (plan-gate asymmetry documented).', 'tools': ['otask_board_snapshot', 'otask_project_board_columns_list', 'otask_project_boards_compact_list', 'otask_project_create', 'otask_task_create', 'otask_task_move', 'otask_task_columns'], 'example': "otask_project_create(ws_slug='<your-ws-slug>', name='My Project')  # check _meta.board", 'tips': ['On some workspaces, otask_project_boards_list / board_columns_list return 404 (plan-gated) while otask_project_create and otask_task_create still auto-create a board.', 'When list endpoints are gated, read board_id/board_slug from _meta.board on create responses instead of boards_list.', 'Use otask_project_board_columns_list to list column ids when the endpoint is available.', 'Use otask_project_boards_compact_list to find board_id and column IDs when plan allows.', 'otask_task_move changes task column (stage). otask_board_snapshot gives full board state in one call.', 'Plan-gated tools are tagged [restricted/plan-gated] in otask_tool_search.'], 'next_tool': 'otask_project_create', 'related_topics': ['create-project', 'complete-task']}

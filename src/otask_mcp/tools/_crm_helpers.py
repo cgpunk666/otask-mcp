@@ -296,8 +296,15 @@ def build_crm_deal_api_body(
     contact_id: int | str | None = None,
     company_id: int | str | None = None,
     description: str | None = None,
+    custom_fields: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Map MCP deal fields to oTask API request body keys."""
+    """Map MCP deal fields to oTask API request body keys.
+
+    ``custom_fields``: dict of raw API key-value pairs (e.g. ``{"_42": "value"}``).
+    Pass display-name-keyed fields (``{"Tier": "A"}``) via the tool-level
+    ``custom_fields`` parameter on deal_create/update, which resolves names to
+    ``_{id}`` keys when definitions are available.
+    """
 
     body: dict[str, Any] = {}
     if name is not None:
@@ -314,6 +321,8 @@ def build_crm_deal_api_body(
         body["companies"] = [company_id]
     if contact_id is not None:
         body["contacts"] = [contact_id]
+    if custom_fields:
+        body.update(custom_fields)
     return body
 
 

@@ -1,0 +1,6 @@
+"""Help topic: articles"""
+from typing import Any
+
+
+def load() -> dict[str, Any]:
+    return {'summary': 'Create and manage knowledge base articles.', 'tools': ['otask_article_create', 'otask_article_update', 'otask_article_get', 'otask_articles_list', 'otask_list_prompts'], 'example': 'otask_article_create(ws_slug=\'<your-ws-slug>\', name=\'Guide\', content=\'<h2>Guide</h2><p>See <a href="/ws/<ws-slug>/tasks/<task-slug>">task</a> and <a href="/ws/<ws-slug>/document/<article-slug>">article</a>.</p>\')', 'tips': ["The 'name' parameter maps to API field 'title'.", "Call otask_help(topic='articles') or otask_list_prompts(name='kb-markup') before otask_article_create or otask_article_update.", 'Content must be CKEditor 5 HTML — Markdown displays broken in the UI.', 'Headings: <h2>/<h3>; bold: <strong>; links: <a href="url">text</a>.', 'Internal links: task → /ws/{ws_slug}/tasks/{task_slug}; KB article → /ws/{ws_slug}/document/{article_slug} (never api.otask.ru or /articles/).', 'Checkboxes: use <ul class="todo-list"> with <input type="checkbox" disabled>, not unicode ☐/☑ in table cells.', 'Lists: <ul><li>...</li></ul>; tables: <table><tbody><tr><td>...</td></tr></tbody></table>.', 'MD→HTML: # title → <h2>; **bold** → <strong>; [text](url) → <a href="url">text</a>.'], 'next_tool': 'otask_articles_list', 'related_topics': ['kb-links', 'task-description']}

@@ -351,7 +351,6 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -394,7 +393,6 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -478,7 +476,6 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         data, err = await _do_request(client, config, method, endpoint, json=body or None, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -503,7 +500,6 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -528,7 +524,6 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         data, err = await _do_request(client, config, method, endpoint, json=body or None, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -548,7 +543,6 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         data, err = await _do_request(client, config, method, endpoint, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 

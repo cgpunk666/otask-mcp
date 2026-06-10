@@ -529,6 +529,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
     async def otask_crm_deal(
         action: str,
         deal_slug: str | None = None,
+        deal_id: int | str | None = None,
         name: str | None = None,
         description: str | None = None,
         budget: float | int | str | None = None,
@@ -543,9 +544,11 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
         per_page: int | None = None,
         include_raw: bool = False,
         auto_paginate: bool = False,
+        custom_fields: dict[str, Any] | None = None,
+        completed: bool | int | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        f"""Manage CRM deals. Actions: ``list``, ``list_compact``, ``get``, ``create``, ``update``, ``delete``.
+        f"""Manage CRM deals. Actions: ``list``, ``list_compact``, ``get``, ``create``, ``update``, ``delete``, ``duplicate``, ``complete``.
 
         ``list``: Raw deal list for a funnel (``funnel`` id required; {LIST_PAGINATION_DOC}).
         ``list_compact``: Compact deal list with projection (``funnel`` id required).
@@ -553,6 +556,8 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
         ``create``: Create a deal (``name`` is required; ``funnel_id``/``status_id`` auto-resolve when omitted).
         ``update``: Update a deal by ``deal_slug``.
         ``delete``: Delete a deal by ``deal_slug`` (permanent).
+        ``duplicate``: Duplicate a CRM deal by ``deal_slug`` or ``deal_id``.
+        ``complete``: Mark a deal complete or reopen it (``completed`` boolean toggle).
         """
 
         action = action.strip().lower()
@@ -742,6 +747,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
                 contact_id=contact_id,
                 company_id=company_id,
                 description=description,
+                custom_fields=custom_fields,
             )
 
             try:
@@ -784,6 +790,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
                 contact_id=contact_id,
                 company_id=company_id,
                 description=description,
+                custom_fields=custom_fields,
             )
             if not body:
                 return _validation_error(
@@ -840,10 +847,61 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
                 return err
             return _normalize_success(method=method, endpoint=endpoint, data=data)
 
+        # --- duplicate ---
+        if action == "duplicate":
+            method = "POST"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals/{deal}/duplicate"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            if not _is_missing(deal_slug):
+                resolved_deal = str(deal_slug)
+            elif deal_id is not None and not _is_missing(deal_id):
+                resolved_deal = str(deal_id)
+            else:
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint_template,
+                    error="deal_slug or deal_id must be provided for duplicate action",
+                    field="deal_slug",
+                )
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, deal=resolved_deal)
+            client = ctx.get_client(config)
+            data, err = await _do_request(client, config, method, endpoint, ws_slug=resolved_ws)
+            if err is not None:
+                return err
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        # --- complete ---
+        if action == "complete":
+            method = "PATCH"
+            endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals/{deal}/complete"
+            if not resolved_ws:
+                return _missing_ws_error(method=method, endpoint=endpoint_template)
+            if not _is_missing(deal_slug):
+                resolved_deal = str(deal_slug)
+            elif deal_id is not None and not _is_missing(deal_id):
+                resolved_deal = str(deal_id)
+            else:
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint_template,
+                    error="deal_slug or deal_id must be provided for complete action",
+                    field="deal_slug",
+                )
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, deal=resolved_deal)
+            body = _compact_params({"completed": completed})
+            client = ctx.get_client(config)
+            data, err = await _do_request(
+                client, config, method, endpoint, json=body or None, ws_slug=resolved_ws
+            )
+            if err is not None:
+                return err
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+
         return _validation_error(
             method="POST",
             endpoint="/api/v1/ws/{ws_slug}/crm/deals",
-            error=f"Unknown action '{action}'. Supported: list, list_compact, get, create, update, delete",
+            error=f"Unknown action '{action}'. Supported: list, list_compact, get, create, update, delete, duplicate, complete",
         )
 
     # ==================================================================

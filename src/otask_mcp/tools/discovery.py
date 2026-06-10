@@ -38,152 +38,8 @@ _SCHEMA_CACHE: dict[str, dict[str, Any]] = {}
 _SCHEMA_CACHE_MAXSIZE = 200
 
 # ── Search auto-expand: domain synonyms for 0-result recovery ────────────────
-_RU_EN: dict[str, str] = {
-    # Tasks
-    "задача": "task",
-    "задачи": "tasks",
-    "задач": "tasks",
-    "задачу": "task",
-    "задание": "task",
-    "задания": "task",
-    "тикет": "ticket",
-    "тикеты": "tickets",
-    "подзадача": "subtask",
-    "подзадачи": "subtasks",
-    "дерево": "tree",
-    "исполнитель": "performer",
-    "исполнители": "performers",
-    "исполнителя": "performer",
-    "назначить": "assign",
-    "дедлайн": "deadline",
-    "срок": "deadline",
-    "приоритет": "priority",
-    "статус": "status",
-    "напомнить": "remind",
-    "напоминание": "reminder",
-    "напоминания": "reminder",
-    "календарь": "calendar",
-    "комментарий": "comment",
-    "комментарии": "comments",
-    "трекер": "tracker",
-    "время": "time",
-    "таймер": "timer",
-    "список": "list",
-    "поиск": "search",
-    # Projects
-    "проект": "project",
-    "проекты": "projects",
-    "проектов": "projects",
-    "архивировать": "archive",
-    "пин": "pin",
-    "доска": "board",
-    "доски": "boards",
-    "колонка": "column",
-    "колонки": "columns",
-    "этап": "stage",
-    "этапы": "stage",
-    # Finance
-    "платёж": "payment",
-    "платеж": "payment",
-    "платежи": "payments",
-    "платежа": "payment",
-    "оплата": "payment",
-    "счёт": "invoice",
-    "счет": "invoice",
-    "счета": "invoices",
-    "расход": "expense",
-    "расходы": "expense",
-    "доход": "income",
-    "доходы": "income",
-    "транзакция": "transaction",
-    "транзакции": "transaction",
-    "финансы": "finance",
-    "финансовый": "finance",
-    "бюджет": "budget",
-    "категория": "category",
-    "категории": "categories",
-    # CRM
-    "crm": "crm",
-    "компания": "company",
-    "компании": "companies",
-    "клиент": "client",
-    "клиенты": "clients",
-    "контрагент": "client",
-    "контрагенты": "clients",
-    "сделка": "deal",
-    "сделки": "deals",
-    "контакт": "contact",
-    "контакты": "contacts",
-    "лид": "lead",
-    "лиды": "leads",
-    "воронка": "funnel",
-    "воронки": "funnel",
-    # Storage
-    "файл": "file",
-    "файлы": "files",
-    "хранилище": "storage",
-    "загрузить": "upload",
-    "скачать": "download",
-    "папка": "folder",
-    "папки": "folders",
-    "документ": "document",
-    "документы": "documents",
-    # Articles
-    "статья": "article",
-    "статьи": "articles",
-    "wiki": "wiki",
-    "знания": "knowledge",
-    "знаний": "knowledge",
-    "база": "knowledge",
-    "документация": "documentation",
-    # Members
-    "участник": "member",
-    "участники": "members",
-    "участников": "members",
-    "команда": "team",
-    "пользователь": "user",
-    "пользователи": "users",
-    "роль": "role",
-    "роли": "roles",
-    "приглашение": "invite",
-    "пригласить": "invite",
-    "сотрудник": "member",
-    "сотрудники": "members",
-    # Workspace
-    "воркспейс": "workspace",
-    "рабочее": "workspace",
-    "пространство": "workspace",
-    "обзор": "overview",
-    "очистка": "cleanup",
-    # Discovery
-    "помощь": "help",
-    "справка": "help",
-    "схема": "schema",
-    "инструмент": "tool",
-    "инструменты": "tools",
-    # Common actions
-    "создать": "create",
-    "обновить": "update",
-    "удалить": "delete",
-    "получить": "get",
-    "добавить": "add",
-    "посмотреть": "view",
-    "переместить": "move",
-    "выполнить": "complete",
-    "выполнено": "complete",
-    "выполнен": "complete",
-    "завершить": "complete",
-    "завершено": "complete",
-    "готово": "done",
-    "закрыть": "complete",
-    "отметить": "complete",
-    "отчёт": "report",
-    "отчет": "report",
-    "отчёты": "reports",
-    "отчеты": "reports",
-    "тег": "tag",
-    "теги": "tags",
-}
+# _RU_EN is lazy-imported from ._ru_en_map only when otask_tool_search is called
+# and Russian-language tokens are detected.
 
 # Max tools returned after RU translation / synonym expansion (noisy broad matches).
 _SEARCH_MAX_RESULTS_RU = 30
@@ -199,85 +55,90 @@ _RELEVANCE_KIND_ORDER: dict[str, int] = {
     "no_query": 6,
 }
 
-# Query tokens → tool-name substrings (assign-performer / member discovery).
+# ── Consolidated query config: hints + priority tools for discovery search ──
+# Single source of truth replacing the previous _QUERY_NAME_HINTS,
+# _QUERY_PRIORITY_TOOLS, and _SINGLE_TOKEN_PRIORITY_TOOLS dicts.
+# Each entry may have:
+#   "hints"    — tool-name substrings for broader matching (_QUERY_NAME_HINTS)
+#   "priority" — specific tool names to promote in results (_QUERY_PRIORITY_TOOLS)
+# Entries with priority but no _single_token_only flag apply to multi-token queries.
+_QUERY_CONFIG: dict[str, dict[str, Any]] = {
+    "performer": {
+        "hints": ("member", "members", "performer"),
+        "priority": ("otask_member_resolve", "otask_members_list", "otask_task_patch"),
+    },
+    "performers": {
+        "hints": ("member", "members", "performer"),
+        "priority": ("otask_member_resolve", "otask_members_list", "otask_task_patch"),
+    },
+    "member": {
+        "hints": ("member", "members"),
+        "priority": ("otask_member_resolve", "otask_members_list", "otask_task_patch"),
+    },
+    "members": {
+        "hints": ("member", "members"),
+    },
+    "client": {
+        "hints": ("client", "crm", "company"),
+    },
+    "clients": {
+        "hints": ("client", "crm", "company"),
+    },
+    "company": {
+        "hints": ("company", "crm", "client"),
+    },
+    "companies": {
+        "hints": ("company", "crm", "client"),
+    },
+    "view": {
+        "hints": ("view", "display", "show"),
+        "priority": ("otask_tasks_list", "otask_projects_list", "otask_crm_deals_list"),
+    },
+    "add": {
+        "hints": ("add", "create", "comment"),
+    },
+    "complete": {
+        "priority": ("otask_task_complete", "otask_task_patch", "otask_task_checklist_change_status"),
+    },
+    "done": {
+        "priority": ("otask_task_complete", "otask_task_patch"),
+    },
+    "completed": {
+        "priority": ("otask_task_complete", "otask_task_patch"),
+    },
+    "create": {
+        "priority": ("otask_task_create", "otask_project_create", "otask_crm_deal_create"),
+    },
+    "delete": {
+        "priority": ("otask_task_delete", "otask_payments_delete", "otask_crm_deal_delete"),
+    },
+    "payment": {
+        "priority": ("otask_payment_create", "otask_payments_list", "otask_payments_delete"),
+    },
+    # Single-token-only priorities (only promoted on bare single-token queries)
+    "task": {
+        "priority": ("otask_task_create", "otask_tasks_list", "otask_task_get"),
+        "_single_token_only": True,
+    },
+    "tasks": {
+        "priority": ("otask_tasks_list", "otask_task_create", "otask_task_get"),
+        "_single_token_only": True,
+    },
+}
+
+# Derived dicts for backward compatibility with existing helper functions.
 _QUERY_NAME_HINTS: dict[str, tuple[str, ...]] = {
-    "performer": ("member", "members", "performer"),
-    "performers": ("member", "members", "performer"),
-    "member": ("member", "members"),
-    "members": ("member", "members"),
-    "client": ("client", "crm", "company"),
-    "clients": ("client", "crm", "company"),
-    "company": ("company", "crm", "client"),
-    "companies": ("company", "crm", "client"),
-    "view": ("view", "display", "show"),
-    "add": ("add", "create", "comment"),
+    k: v["hints"] for k, v in _QUERY_CONFIG.items() if "hints" in v
 }
-
-# Preferred tools to surface first for intent tokens (REG-C01 / assign-performer flow).
 _QUERY_PRIORITY_TOOLS: dict[str, tuple[str, ...]] = {
-    "performer": (
-        "otask_member_resolve",
-        "otask_members_list",
-        "otask_task_patch",
-    ),
-    "performers": (
-        "otask_member_resolve",
-        "otask_members_list",
-        "otask_task_patch",
-    ),
-    "complete": (
-        "otask_task_complete",
-        "otask_task_patch",
-        "otask_task_checklist_change_status",
-    ),
-    "done": (
-        "otask_task_complete",
-        "otask_task_patch",
-    ),
-    "completed": (
-        "otask_task_complete",
-        "otask_task_patch",
-    ),
-    "create": (
-        "otask_task_create",
-        "otask_project_create",
-        "otask_crm_deal_create",
-    ),
-    "delete": (
-        "otask_task_delete",
-        "otask_payments_delete",
-        "otask_crm_deal_delete",
-    ),
-    "view": (
-        "otask_tasks_list",
-        "otask_projects_list",
-        "otask_crm_deals_list",
-    ),
-    "payment": (
-        "otask_payment_create",
-        "otask_payments_list",
-        "otask_payments_delete",
-    ),
-    "member": (
-        "otask_member_resolve",
-        "otask_members_list",
-        "otask_task_patch",
-    ),
+    k: v["priority"]
+    for k, v in _QUERY_CONFIG.items()
+    if "priority" in v and not v.get("_single_token_only")
 }
-
-# Promoted only for bare single-token queries (e.g. RU «задача» → "task"),
-# so multi-word intents like "delete task" keep their specific ordering.
 _SINGLE_TOKEN_PRIORITY_TOOLS: dict[str, tuple[str, ...]] = {
-    "task": (
-        "otask_task_create",
-        "otask_tasks_list",
-        "otask_task_get",
-    ),
-    "tasks": (
-        "otask_tasks_list",
-        "otask_task_create",
-        "otask_task_get",
-    ),
+    k: v["priority"]
+    for k, v in _QUERY_CONFIG.items()
+    if "priority" in v and v.get("_single_token_only")
 }
 
 # User-facing search categories (distinct from classify_domain internal tags)
@@ -391,14 +252,84 @@ def _canonical_help_topic(value: str) -> str:
     return re.sub(r"[\s_-]+", "-", (value or "").lower().strip())
 
 
-def _resolve_help_topic(topic: str) -> str | None:
-    """Return the HELP_TOPICS key for *topic*, or None when unknown."""
+# ── Help topics (on-demand loaded from help_topics/ directory) ──────────────
+# Each topic is a separate file under help_topics/ to avoid loading hundreds of
+# lines of markdown on every tool call. Topics are loaded only when otask_help
+# is actually called.
 
+_HELP_TOPIC_NAMES: tuple[str, ...] = (
+    "getting_started",
+    "ws_slug",
+    "assign-performer",
+    "create-subtask",
+    "create-task",
+    "update-task",
+    "task-description",
+    "kb-links",
+    "complete-task",
+    "create-project",
+    "manage-priorities",
+    "payments",
+    "articles",
+    "crm-deal",
+    "crm-delete",
+    "boards",
+    "performance",
+    "members",
+    "tasks-overview",
+    "workspace-setup",
+    "all-topics",
+)
+
+
+def _load_help_topic(topic_name: str) -> dict[str, Any] | None:
+    """Load a single help topic from its file under help_topics/.
+
+    Returns None when the topic does not exist.
+    """
+    import importlib.util
+    import os
+
+    # Hyphenated names (e.g. "all-topics") → underscore module names (e.g. "all_topics")
+    module_name = topic_name.replace("-", "_")
+    filepath = os.path.join(
+        os.path.dirname(__file__),
+        "help_topics",
+        f"{module_name}.py",
+    )
+    if not os.path.isfile(filepath):
+        return None
+    try:
+        spec = importlib.util.spec_from_file_location(
+            f"otask_mcp.tools.help_topics.{module_name}", filepath
+        )
+        if spec is None or spec.loader is None:
+            return None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.load()
+    except Exception:
+        return None
+
+
+def _load_all_help_topics() -> dict[str, dict[str, Any]]:
+    """Load every help topic into a single dict (used for 'all' and index views)."""
+    result: dict[str, dict[str, Any]] = {}
+    for name in _HELP_TOPIC_NAMES:
+        entry = _load_help_topic(name)
+        if entry is not None:
+            result[name] = entry
+    return result
+
+
+def _resolve_help_topic(topic: str) -> str | None:
+    """Return the topic name for *topic*, or None when unknown."""
     normalized = _canonical_help_topic(topic)
     if not normalized:
         return None
 
-    canonical_keys = {_canonical_help_topic(key): key for key in HELP_TOPICS}
+    # Build canonical mapping from known topic names
+    canonical_keys = {_canonical_help_topic(key): key for key in _HELP_TOPIC_NAMES}
 
     if normalized in canonical_keys:
         return canonical_keys[normalized]
@@ -409,443 +340,6 @@ def _resolve_help_topic(topic: str) -> str | None:
 
     return None
 
-
-# ── Help topics ──────────────────────────────────────────────────────────────
-
-HELP_TOPICS: dict[str, dict[str, Any]] = {
-    "getting_started": {
-        "summary": "Connect to oTask and run your first workspace-scoped calls.",
-        "tools": [
-            "otask_teams_list",
-            "otask_workspace_overview",
-            "otask_tool_search",
-            "otask_tool_schema",
-            "otask_call",
-            "otask_help",
-        ],
-        "example": (
-            "1. otask_teams_list() → copy the workspace UUID (ws_slug)\n"
-            "2. otask_workspace_overview(ws_slug='<your-ws-slug>')\n"
-            "3. otask_tool_search(query='task', category='tasks')\n"
-            "4. otask_call(tool_name='otask_tasks_compact_list', args={'ws_slug': '<your-ws-slug>'})"
-        ),
-        "tips": [
-            "ws_slug is the workspace UUID from otask_teams_list — not the human-readable name.",
-            "Pass ws_slug to every workspace-scoped tool unless OTASK_DEFAULT_WS_SLUG is set.",
-            "Discovery flow: otask_workspace_overview → otask_tool_search(category=...) → otask_call.",
-            "For ws_slug details see otask_help(topic='ws_slug').",
-            "Use compact list tools when you only need basic task info — saves ~89% tokens (otask_tasks_compact_list vs otask_tasks_list).",
-            "Mark tasks done with otask_task_complete — see otask_help(topic='complete-task').",
-        ],
-        "next_tool": "otask_teams_list",
-        "related_topics": ["ws_slug", "workspace-setup", "tasks-overview"],
-    },
-    "ws_slug": {
-        "summary": "What ws_slug is and how to find the correct workspace UUID.",
-        "tools": ["otask_teams_list", "otask_workspace_overview", "otask_auth_status"],
-        "example": "otask_teams_list()",
-        "tips": [
-            "ws_slug is a UUID string like '866076a5-0711-4045-8b42-00d5b1e6f70c'.",
-            "Do not use the workspace display name as ws_slug — the API returns 404.",
-            "Set OTASK_DEFAULT_WS_SLUG env var to skip passing ws_slug on every call.",
-            "otask_teams_list shows all workspaces you can access with their slugs.",
-        ],
-        "next_tool": "otask_teams_list",
-        "related_topics": ["getting_started", "workspace-setup"],
-    },
-    "assign-performer": {
-        "summary": "Assign a performer to a task using their user_id.",
-        "tools": [
-            "otask_task_patch",
-            "otask_task_create",
-            "otask_members_list",
-            "otask_member_resolve",
-        ],
-        "example": "otask_task_patch(ws_slug='<your-ws-slug>', task_slug='my-task', performers=[123], merge=True)",
-        "tips": [
-            "Use field 'performers' (array, not 'performer_id'). Accepts user_id integers from otask_member_resolve.",
-            "Alias 'performer_ids' is also accepted and maps to 'performers'.",
-            "Use otask_member_resolve to find user_id by name/email.",
-            "performers is an array of user_id integers.",
-            "With merge=True (default), other fields are preserved.",
-        ],
-        "next_tool": "otask_member_resolve",
-        "related_topics": ["members", "create-task", "update-task"],
-    },
-    "create-subtask": {
-        "summary": "Create a subtask under an existing parent task.",
-        "tools": [
-            "otask_task_create_subtask",
-            "otask_task_set_parent",
-            "otask_task_create",
-            "otask_task_tree",
-        ],
-        "example": (
-            "otask_task_create_subtask(ws_slug='<your-ws-slug>', parent_slug='parent-task', name='Sub-item')\n"
-            "Aliases: parent_task_slug and parent_id map to parent_slug."
-        ),
-        "tips": [
-            "Use otask_task_create_subtask (one call) — required: ws_slug, parent_slug, name.",
-            "parent_slug aliases: parent_task_slug, parent_id (numeric id also accepted).",
-            "Two-step fallback: otask_task_create(..., project_id=...) then otask_task_set_parent.",
-            "Use otask_task_tree to view the full subtask hierarchy.",
-            "To comment on tasks use otask_comment_add (not otask_task_comment_create).",
-        ],
-        "next_tool": "otask_task_create_subtask",
-        "related_topics": ["create-task", "tasks-overview"],
-    },
-    "create-task": {
-        "summary": "Create a task in a workspace (project_id required on empty workspaces).",
-        "tools": [
-            "otask_task_create",
-            "otask_project_create",
-            "otask_projects_list",
-            "otask_task_patch",
-        ],
-        "example": (
-            "otask_task_create(ws_slug='<your-ws-slug>', name='My task', project_id='<project_id>', "
-            "description='<p>See <a href=\"/ws/<ws-slug>/document/<article-slug>\">KB doc</a></p>')"
-        ),
-        "tips": [
-            "project_id is required when the workspace has no default project (API 422 «Выберите проект»).",
-            "On a new/empty workspace: otask_project_create first, then pass project_id from the response.",
-            "Alias project → project_id is accepted on otask_task_create.",
-            "Use otask_projects_list to find an existing project_id.",
-            "Assign performers after create via otask_task_patch(performers=[user_id], merge=True).",
-            "description is CKEditor HTML (same as KB) — call otask_help(topic='task-description') or "
-            "otask_list_prompts(name='task-description-markup') before links.",
-            "KB link: <a href=\"/ws/{ws_slug}/document/{article_slug}\">Title</a>; "
-            "task link: <a href=\"/ws/{ws_slug}/tasks/{task_slug}\">#N Title</a>.",
-            "Never paste api.otask.ru, otask.ru/.../articles/, or bare URLs — they break or are not clickable.",
-        ],
-        "next_tool": "otask_project_create",
-        "related_topics": ['create-project', 'create-subtask', 'task-description', 'assign-performer'],
-    },
-    "update-task": {
-        "summary": "Safely update task fields without resetting others.",
-        "tools": ["otask_task_patch", "otask_task_update", "otask_task_complete"],
-        "example": (
-            "otask_task_patch(ws_slug='<your-ws-slug>', task_slug='my-task', "
-            "description='<p><a href=\"/ws/<ws-slug>/document/<article-slug>\">KB</a></p>', merge=True)"
-        ),
-        "tips": [
-            "Prefer otask_task_patch with merge=True for partial updates.",
-            "otask_task_update requires a full JSON body and may reset unset fields.",
-            "To mark done use otask_task_complete or status='done' — not ✅ in description.",
-            "priority_id: 1=low, 2=medium, 3=high, 4=critical.",
-            "Before patching description with KB/task links: otask_help(topic='task-description') or "
-            "otask_list_prompts(name='task-description-markup').",
-            "Links must be HTML <a href=\"/ws/{ws_slug}/document/{slug}\"> — not Markdown or plain URL text.",
-        ],
-        "next_tool": "otask_task_patch",
-        "related_topics": ['create-task', 'task-description', 'manage-priorities', 'complete-task'],
-    },
-    "task-description": {
-        "summary": "Task description format — CKEditor HTML and internal links (same rules as KB articles).",
-        "tools": [
-            "otask_task_create",
-            "otask_task_patch",
-            "otask_task_get",
-            "otask_article_get",
-            "otask_articles_list",
-            "otask_list_prompts",
-        ],
-        "example": (
-            "otask_task_patch(ws_slug='<ws-slug>', task_slug='<task-slug>', merge=True, "
-            "description='<p>📎 <a href=\"/ws/<ws-slug>/document/<article-slug>\">"
-            "Сценарий и смета</a></p>')"
-        ),
-        "tips": [
-            "Task description uses the same CKEditor 5 HTML editor as KB articles — not Markdown.",
-            "KB article link: <a href=\"/ws/{ws_slug}/document/{article_slug}\">Title</a>.",
-            "Task link: <a href=\"/ws/{ws_slug}/tasks/{task_slug}\">#123 Title</a>.",
-            "Never use api.otask.ru, otask.ru/{ws}/articles/{slug}, or /articles/ paths.",
-            "Plain URL text (without <a href>) is not clickable in the UI — always wrap in <a>.",
-            "Do not use raw URL as link text — use a human-readable title.",
-            "For KB article content rules see otask_help(topic='articles').",
-            "Before writing: otask_list_prompts(name='task-description-markup') or MCP prompt "
-            "task-description-markup (same rules as otask_help).",
-            "Write tools attach _meta warnings (description_*_warning) when format looks wrong.",
-        ],
-        "next_tool": "otask_task_patch",
-        "related_topics": ['kb-links', 'articles', 'create-task', 'update-task'],
-    },
-    "kb-links": {
-        "summary": "Internal link format for KB articles and task descriptions (alias for task-description + articles).",
-        "tools": [
-            "otask_article_create",
-            "otask_task_patch",
-            "otask_help",
-            "otask_list_prompts",
-        ],
-        "example": (
-            "<a href=\"/ws/{ws_slug}/document/{article_slug}\">KB title</a> or "
-            "<a href=\"/ws/{ws_slug}/tasks/{task_slug}\">#42 Task name</a>"
-        ),
-        "tips": [
-            "Panel SPA routes only: /ws/{ws_slug}/document/{slug} (KB) or /tasks/{slug} (task).",
-            "Before otask_article_create/update: otask_help(topic='articles') or "
-            "otask_list_prompts(name='kb-markup').",
-            "Before task description with links: otask_help(topic='task-description') or "
-            "otask_list_prompts(name='task-description-markup').",
-            "Compact link reference: otask_list_prompts(name='kb-links') or MCP prompt kb-links.",
-            "Forbidden: api.otask.ru, otask.ru/.../articles/, Markdown [text](url), bare URLs in text.",
-        ],
-        "next_tool": "otask_help",
-        "related_topics": ['task-description', 'articles'],
-    },
-    "complete-task": {
-        "summary": "Mark tasks complete via kanban status (board column), not description text.",
-        "tools": [
-            "otask_task_complete",
-            "otask_task_patch",
-            "otask_task_move",
-            "otask_project_board_columns_list",
-            "otask_task_checklist_change_status",
-            "otask_task_archive",
-        ],
-        "example": (
-            "otask_task_complete(ws_slug='<your-ws-slug>', task_slug='my-task')\n"
-            "# or: otask_task_patch(..., status='done')"
-        ),
-        "tips": [
-            "Use otask_task_complete when the user says «отметить выполненным» / mark done.",
-            "Do NOT put ✅/«Выполнено» only in description or KB article — that is not task status.",
-            "Verify _meta.resolved_board_column_id in the response; if missing, list board columns and set board_column_id.",
-            "Single-column boards cannot show «done» visually — add a completed column or use archive.",
-            "Checklist rows: otask_task_checklist_change_status (per item), not markdown checkmarks.",
-            "Subtasks: call otask_task_complete for each subtask, then the parent.",
-        ],
-        "next_tool": "otask_task_complete",
-        "related_topics": ['update-task', 'boards'],
-    },
-    "create-project": {
-        "summary": "Create a new project with optional board.",
-        "tools": [
-            "otask_project_create",
-            "otask_board_create",
-            "otask_project_boards_list",
-        ],
-        "example": "otask_project_create(ws_slug='<your-ws-slug>', name='My Project', description='...')",
-        "tips": [
-            "project_id can be UUID or integer.",
-            "Use otask_project_boards_compact_list to discover board_id and column_id.",
-        ],
-        "next_tool": "otask_project_create",
-        "related_topics": ['create-task', 'boards'],
-    },
-    "manage-priorities": {
-        "summary": "Set and understand task/project priorities.",
-        "tools": [
-            "otask_task_patch",
-            "otask_task_create",
-            "otask_workspace_overview",
-        ],
-        "example": "otask_task_patch(ws_slug='<your-ws-slug>', task_slug='urgent-task', priority_id=4)",
-        "tips": [
-            "Task priorities: 1=low, 2=medium, 3=high, 4=critical.",
-            "Project priorities: 100=low, 200=medium, 300=high.",
-            "See reference_data in otask_workspace_overview for full list.",
-        ],
-        "next_tool": "otask_workspace_overview",
-        "related_topics": ['create-task', 'update-task'],
-    },
-    "payments": {
-        "summary": "List, create, and analyze payments.",
-        "tools": [
-            "otask_payments_list",
-            "otask_payment_create",
-            "otask_payment_categories_list",
-            "otask_payment_analytics",
-        ],
-        "example": (
-            "otask_payment_create(ws_slug='<your-ws-slug>', name='Office rent', amount=50000, "
-            "type='expense', date='2026-05-20')"
-        ),
-        "tips": [
-            "Payment types: expense=200, income=100 (aliases or numeric type_id).",
-            "Required: name, date (YYYY-MM-DD), type.",
-            "Use date_from/date_to to scope list results.",
-            "otask_payment_categories_list returns category IDs for filtering.",
-        ],
-        "next_tool": "otask_payments_list",
-        "related_topics": ['workspace-setup'],
-    },
-    "articles": {
-        "summary": "Create and manage knowledge base articles.",
-        "tools": [
-            "otask_article_create",
-            "otask_article_update",
-            "otask_article_get",
-            "otask_articles_list",
-            "otask_list_prompts",
-        ],
-        "example": (
-            "otask_article_create(ws_slug='<your-ws-slug>', name='Guide', "
-            "content='<h2>Guide</h2><p>See <a href=\"/ws/<ws-slug>/tasks/<task-slug>\">"
-            "task</a> and <a href=\"/ws/<ws-slug>/document/<article-slug>\">article</a>.</p>')"
-        ),
-        "tips": [
-            "The 'name' parameter maps to API field 'title'.",
-            "Call otask_help(topic='articles') or otask_list_prompts(name='kb-markup') before "
-            "otask_article_create or otask_article_update.",
-            "Content must be CKEditor 5 HTML — Markdown displays broken in the UI.",
-            "Headings: <h2>/<h3>; bold: <strong>; links: <a href=\"url\">text</a>.",
-            "Internal links: task → /ws/{ws_slug}/tasks/{task_slug}; "
-            "KB article → /ws/{ws_slug}/document/{article_slug} (never api.otask.ru or /articles/).",
-            "Checkboxes: use <ul class=\"todo-list\"> with <input type=\"checkbox\" disabled>, "
-            "not unicode ☐/☑ in table cells.",
-            "Lists: <ul><li>...</li></ul>; tables: <table><tbody><tr><td>...</td></tr></tbody></table>.",
-            "MD→HTML: # title → <h2>; **bold** → <strong>; [text](url) → <a href=\"url\">text</a>.",
-        ],
-        "next_tool": "otask_articles_list",
-        "related_topics": ['kb-links', 'task-description'],
-    },
-    "crm-deal": {
-        "summary": "Manage CRM deals through funnel stages.",
-        "tools": [
-            "otask_crm_deal_create",
-            "otask_crm_deals_list",
-            "otask_crm_funnel_statuses_list",
-            "otask_crm_funnels_list",
-        ],
-        "example": "otask_crm_deal_create(ws_slug='<your-ws-slug>', name='New Deal')",
-        "tips": [
-            "funnel_id and status_id are optional — otask_crm_deal_create auto-selects the first funnel and first status when omitted.",
-            "When specifying funnel_id manually, status_id is auto-resolved to that funnel's first stage if omitted.",
-            "otask_crm_deals_list requires funnel_id — use otask_crm_funnels_list first to get funnel_id.",
-            "Use otask_crm_funnel_statuses_list to discover valid status_id values.",
-        ],
-        "next_tool": "otask_crm_funnels_list",
-        "related_topics": ['crm-delete'],
-    },
-    "crm-delete": {
-        "summary": "Delete CRM companies and contacts safely.",
-        "tools": [
-            "otask_crm_company_delete",
-            "otask_crm_contact_delete",
-            "otask_crm_companies_list",
-            "otask_crm_contacts_list",
-        ],
-        "example": "otask_crm_company_delete(ws_slug='<your-ws-slug>', company_ids=[12345])",
-        "tips": [
-            "Use numeric ``company_ids`` / ``contact_ids`` from list tools — many CRM rows have ``slug: null``.",
-            "``company_slugs`` / ``contact_slugs`` accept UUID strings; numeric strings are treated as ids.",
-            "By default tools verify deletion; ``ok: false`` with ``error_code=delete_not_verified`` means the oTask API returned success but the record still appears (upstream bug) — delete in the oTask UI.",
-            "Set ``verify_deletion=False`` only when you intentionally skip the post-delete list check.",
-        ],
-        "next_tool": "otask_crm_companies_list",
-        "related_topics": ['crm-deal'],
-    },
-    "boards": {
-        "summary": "Work with kanban boards and columns (plan-gate asymmetry documented).",
-        "tools": [
-            "otask_board_snapshot",
-            "otask_project_board_columns_list",
-            "otask_project_boards_compact_list",
-            "otask_project_create",
-            "otask_task_create",
-            "otask_task_move",
-            "otask_task_columns",
-        ],
-        "example": "otask_project_create(ws_slug='<your-ws-slug>', name='My Project')  # check _meta.board",
-        "tips": [
-            "On some workspaces, otask_project_boards_list / board_columns_list return 404 (plan-gated) "
-            "while otask_project_create and otask_task_create still auto-create a board.",
-            "When list endpoints are gated, read board_id/board_slug from _meta.board on create responses "
-            "instead of boards_list.",
-            "Use otask_project_board_columns_list to list column ids when the endpoint is available.",
-            "Use otask_project_boards_compact_list to find board_id and column IDs when plan allows.",
-            "otask_task_move changes task column (stage). otask_board_snapshot gives full board state in one call.",
-            "Plan-gated tools are tagged [restricted/plan-gated] in otask_tool_search.",
-        ],
-        "next_tool": "otask_project_create",
-        "related_topics": ['create-project', 'complete-task'],
-    },
-    "performance": {
-        "summary": "Reduce token usage with compact tools and schema summaries.",
-        "tools": [
-            "otask_tasks_compact_list",
-            "otask_tasks_list",
-            "otask_schema_summary",
-            "otask_tool_schema",
-            "otask_crm_deals_compact_list",
-        ],
-        "example": "otask_tasks_compact_list(ws_slug='<your-ws-slug>', project=<project_id>, max_pages=3)",
-        "tips": [
-            "Use compact list tools when you only need basic task info — saves ~89% tokens.",
-            "Prefer otask_tasks_compact_list over otask_tasks_list for routine triage.",
-            "Use otask_schema_summary before otask_tool_schema when exploring write tools (~81% smaller).",
-            "otask_call(compact=True) strips envelope noise but does not shrink raw list payloads.",
-        ],
-        "next_tool": "otask_tasks_compact_list",
-        "related_topics": ['tasks-overview', 'getting_started'],
-    },
-    "members": {
-        "summary": "Find and manage workspace members.",
-        "tools": [
-            "otask_member_resolve",
-            "otask_members_list",
-            "otask_member_invite",
-        ],
-        "example": "otask_member_resolve(ws_slug='<your-ws-slug>', query='John')",
-        "tips": [
-            "otask_member_resolve returns user_id needed for task performers.",
-            "Accepts name, email, slug, or numeric id.",
-        ],
-        "next_tool": "otask_member_resolve",
-        "related_topics": ['assign-performer', 'workspace-setup'],
-    },
-    "tasks-overview": {
-        "summary": "Get a quick overview of tasks across workspace.",
-        "tools": [
-            "otask_workspace_overview",
-            "otask_tasks_digest",
-            "otask_tasks_for_member",
-        ],
-        "example": "otask_tasks_digest(ws_slug='<your-ws-slug>', performer='John')",
-        "tips": [
-            "otask_workspace_overview for high-level summary with reference_data.",
-            "otask_tasks_digest for overdue/unassigned/review/stale slices.",
-            "otask_tasks_for_member for all tasks of a specific person.",
-        ],
-        "next_tool": "otask_workspace_overview",
-        "related_topics": ['getting_started', 'performance'],
-    },
-    "workspace-setup": {
-        "summary": "Configure workspace connection and defaults.",
-        "tools": ["otask_teams_list", "otask_workspace_overview", "otask_auth_status"],
-        "example": "otask_teams_list()",
-        "tips": [
-            "Set OTASK_DEFAULT_WS_SLUG env var to avoid passing ws_slug every call.",
-            "Use UUID slug (not human name) for workspace.",
-            "otask_teams_list shows available workspaces with their slugs.",
-            "Some tools return 403/404 on lower plans: otask_clients_list, otask_workspace_statistics, "
-            "and several board list tools — tagged [restricted/plan-gated] in otask_tool_search.",
-        ],
-        "next_tool": "otask_teams_list",
-        "related_topics": ["getting_started", "ws_slug", "members"],
-    },
-    "all-topics": {
-        "summary": "Index of all available help topics.",
-        "tools": ["otask_help"],
-        "example": "otask_help(topic='all-topics')",
-        "tips": [
-            "Pick a topic from related_topics and call otask_help(topic='...').",
-            "Use otask_help() without topic to see the list of available topics.",
-        ],
-        "next_tool": "otask_help",
-        "related_topics": [
-            "getting_started", "ws_slug", "assign-performer", "create-subtask",
-            "create-task", "update-task", "task-description", "kb-links",
-            "complete-task", "create-project", "manage-priorities",
-            "payments", "articles", "crm-deal", "crm-delete",
-            "boards", "performance", "members", "tasks-overview",
-            "workspace-setup",
-        ],
-    },
-}
-
 # ── Relevance scoring helpers ────────────────────────────────────────────────
 
 def _tokenize_query(value: str) -> list[str]:
@@ -855,6 +349,11 @@ def _tokenize_query(value: str) -> list[str]:
 
 def _translate_ru_query(query: str) -> tuple[str, bool]:
     """Replace known Russian tokens with English equivalents for tool-name search."""
+
+    # Lazy-import RU→EN map — only loaded when otask_tool_search is called
+    # with Russian-language tokens.
+    from ._ru_en_map import _RU_EN  # type: ignore[import-unused]
+
     tokens = _tokenize_query(query)
     if not tokens:
         return query, False
@@ -1202,13 +701,17 @@ def register_discovery_tools(
         )
 
         if topic is None or (isinstance(topic, str) and not topic.strip()):
+            # Index view — only load topic summaries (no full entries)
+            topic_summaries: dict[str, str] = {}
+            for name in _HELP_TOPIC_NAMES:
+                entry = _load_help_topic(name)
+                if entry is not None:
+                    topic_summaries[name] = entry["summary"]
             return {
                 "ok": True,
                 "topic": None,
-                "available_topics": list(HELP_TOPICS.keys()),
-                "topic_summaries": {
-                    name: entry["summary"] for name, entry in HELP_TOPICS.items()
-                },
+                "available_topics": list(_HELP_TOPIC_NAMES),
+                "topic_summaries": topic_summaries,
                 "usage": (
                     "Call otask_help(topic='<name>') for one workflow guide, "
                     "or otask_help(topic='all') for the full guide set."
@@ -1219,9 +722,10 @@ def register_discovery_tools(
         normalized = _canonical_help_topic(topic)
 
         if normalized == "all":
-            # Build tools_status: for each topic, check callability of each tool
+            # Load all topics into guide
+            all_topics = _load_all_help_topics()
             guide: dict[str, dict[str, Any]] = {}
-            for name, entry in HELP_TOPICS.items():
+            for name, entry in all_topics.items():
                 tools_status = {
                     tn: {"callable": tn in _tools}
                     for tn in entry["tools"]
@@ -1236,22 +740,23 @@ def register_discovery_tools(
                 "ok": True,
                 "topic": "all",
                 "guide": guide,
-                "available_topics": list(HELP_TOPICS.keys()),
+                "available_topics": list(_HELP_TOPIC_NAMES),
                 "profile_warning": profile_warning,
             }
 
         resolved_key = _resolve_help_topic(topic)
         if resolved_key is not None:
-            entry = HELP_TOPICS[resolved_key]
-            nt = entry.get("next_tool")
-            return {
-                "ok": True,
-                "topic": resolved_key,
-                "guide": entry,
-                "available_topics": list(HELP_TOPICS.keys()),
-                "next_tool_callable": nt in _tools if nt else None,
-                "profile_warning": profile_warning,
-            }
+            entry = _load_help_topic(resolved_key)
+            if entry is not None:
+                nt = entry.get("next_tool")
+                return {
+                    "ok": True,
+                    "topic": resolved_key,
+                    "guide": entry,
+                    "available_topics": list(_HELP_TOPIC_NAMES),
+                    "next_tool_callable": nt in _tools if nt else None,
+                    "profile_warning": profile_warning,
+                }
 
         # Fall back to endpoint search for unknown topics
         endpoint_results = search_endpoints(query=normalized, limit=5)
@@ -1260,7 +765,7 @@ def register_discovery_tools(
             "ok": True,
             "topic": topic,
             "guide": None,
-            "available_topics": list(HELP_TOPICS.keys()),
+            "available_topics": list(_HELP_TOPIC_NAMES),
             "endpoint_hints": endpoint_results if endpoint_results else None,
             "next_tool_callable": None,
             "profile_warning": profile_warning,

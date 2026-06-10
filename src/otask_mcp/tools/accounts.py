@@ -233,7 +233,6 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -260,7 +259,6 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -320,7 +318,6 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         data, err = await _do_request(client, config, method, endpoint)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -339,7 +336,6 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         data, err = await _do_request(client, config, method, endpoint, json=body or None)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -370,7 +366,6 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         data, err = await _do_request(client, config, method, endpoint, json=body)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 

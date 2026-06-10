@@ -125,7 +125,6 @@ def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
 
         # The oTask API silently ignores ``content`` on the create endpoint.
@@ -192,7 +191,6 @@ def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
         result = _normalize_success(method=method, endpoint=endpoint, data=data)
         attach_content_format_warning(result, content)
@@ -230,7 +228,6 @@ def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         data, err = await _do_request(client, config, method, endpoint, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
 
         return _normalize_success(

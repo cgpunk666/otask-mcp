@@ -1,0 +1,6 @@
+"""Help topic: getting_started"""
+from typing import Any
+
+
+def load() -> dict[str, Any]:
+    return {'summary': 'Connect to oTask and run your first workspace-scoped calls.', 'tools': ['otask_teams_list', 'otask_workspace_overview', 'otask_tool_search', 'otask_tool_schema', 'otask_call', 'otask_help'], 'example': "1. otask_teams_list() → copy the workspace UUID (ws_slug)\n2. otask_workspace_overview(ws_slug='<your-ws-slug>')\n3. otask_tool_search(query='task', category='tasks')\n4. otask_call(tool_name='otask_tasks_compact_list', args={'ws_slug': '<your-ws-slug>'})", 'tips': ['ws_slug is the workspace UUID from otask_teams_list — not the human-readable name.', 'Pass ws_slug to every workspace-scoped tool unless OTASK_DEFAULT_WS_SLUG is set.', 'Discovery flow: otask_workspace_overview → otask_tool_search(category=...) → otask_call.', "For ws_slug details see otask_help(topic='ws_slug').", 'Use compact list tools when you only need basic task info — saves ~89% tokens (otask_tasks_compact_list vs otask_tasks_list).', "Mark tasks done with otask_task_complete — see otask_help(topic='complete-task')."], 'next_tool': 'otask_teams_list', 'related_topics': ['ws_slug', 'workspace-setup', 'tasks-overview']}

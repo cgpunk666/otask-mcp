@@ -275,7 +275,6 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         create_data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
 
         # Extract slug / id of created task
@@ -491,7 +490,6 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
             status_task_data, err = await _do_request(client, config, "GET", get_endpoint, ws_slug=resolved_ws)
 
             if err is not None:
-
                 return err
 
             status_task_obj = extract_task_object(status_task_data)
@@ -546,7 +544,6 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
             current_data, err = await _do_request(client, config, "GET", get_endpoint, ws_slug=resolved_ws)
 
             if err is not None:
-
                 return err
 
             # Step 2: Extract current values from response
@@ -574,7 +571,6 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
             data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
 
             if err is not None:
-
                 return err
 
             changed_fields = list(provided_fields.keys())
@@ -598,7 +594,6 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
             data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
 
             if err is not None:
-
                 return err
             changed_fields = list(provided_fields.keys())
             if status_applied:
@@ -674,7 +669,6 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         current_data, err = await _do_request(client, config, "GET", get_endpoint, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
 
         task_obj = extract_task_object(current_data)
@@ -682,7 +676,6 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         data, err = await _do_request(client, config, method, endpoint, json=merged_body, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
         result = _normalize_success(method=method, endpoint=endpoint, data=data)
         auto_merged = sorted(set(merged_body.keys()) - set(body.keys()))
@@ -712,7 +705,6 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -747,7 +739,6 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -782,7 +773,6 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -809,7 +799,6 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         data, err = await _do_request(client, config, method, endpoint, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -828,7 +817,6 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         data, err = await _do_request(client, config, method, endpoint, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -851,7 +839,6 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         data, err = await _do_request(client, config, method, endpoint, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -963,7 +950,6 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         data, err = await _do_request(client, config, method, endpoint, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -999,7 +985,6 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
                 task_data, err = await _do_request(client, config, "GET", lookup_endpoint, ws_slug=resolved_ws)
 
                 if err is not None:
-
                     return err
                 # API returns the task object — extract id
                 if isinstance(task_data, dict) and "id" in task_data:
@@ -1017,7 +1002,6 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -1049,7 +1033,6 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         data, err = await _do_request(client, config, method, endpoint, json=body or None, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -1079,7 +1062,6 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         data, err = await _do_request(client, config, method, endpoint, json=body or None, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 

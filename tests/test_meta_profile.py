@@ -310,7 +310,7 @@ async def test_tool_search_russian_query_expands_to_english() -> None:
 
 async def test_tool_search_russian_vocabulary_broad() -> None:
     """Several Russian domain terms should expand and return matches."""
-    from otask_mcp.tools.discovery import _RU_EN
+    from otask_mcp.tools._ru_en_map import _RU_EN
 
     assert len(_RU_EN) >= 80
 

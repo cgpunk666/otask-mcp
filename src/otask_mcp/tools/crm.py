@@ -758,6 +758,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         contact_id: int | str | None = None,
         company_id: int | str | None = None,
         description: str | None = None,
+        custom_fields: dict[str, Any] | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
         """Create a CRM deal. ``name`` is required.
@@ -766,6 +767,11 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         only ``funnel_id`` is given), the first workspace funnel and its first
         status are auto-selected. Aliases: ``funnel`` → ``funnel_id``,
         ``status`` → ``status_id``.
+
+        ``custom_fields``: map of CRM custom field display names to values
+        (e.g. ``{"Tier": "A"}``). These are resolved to the API's ``_{id}``
+        keys using workspace custom field definitions. Pass raw ``_{id}`` keys
+        directly if you know the field IDs.
         """
 
         # Resolve parameter aliases (#007).
@@ -829,6 +835,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             contact_id=contact_id,
             company_id=company_id,
             description=description,
+            custom_fields=custom_fields,
         )
 
         data, err = await _do_request(
@@ -905,10 +912,12 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         contact_id: int | str | None = None,
         company_id: int | str | None = None,
         description: str | None = None,
+        custom_fields: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Update a CRM deal by slug or id.
 
         ``deal_id`` (int) can be used as alternative to ``deal_slug``.
+        ``custom_fields``: same semantics as ``otask_crm_deal_create``.
         """
 
         method = "PATCH"
@@ -936,6 +945,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             contact_id=contact_id,
             company_id=company_id,
             description=description,
+            custom_fields=custom_fields,
         )
         if not body:
             return _validation_error(
