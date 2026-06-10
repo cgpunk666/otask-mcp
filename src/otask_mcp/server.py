@@ -358,9 +358,22 @@ def _reset_shared_client() -> None:
 def _get_client(config: OtaskConfig | None = None) -> OtaskClient:
     """Return a process-shared oTask client for default runtime usage.
 
-    Reusing one client preserves the in-memory bearer token across MCP tool
-    calls and avoids repeated POST /auth/login calls. If tests monkeypatch
-    ``_client_factory``, preserve the old behavior and delegate directly.
+    The shared client is cached globally (``_shared_client``) keyed by
+    non-secret config fields.  Reusing one client preserves the in-memory
+    bearer token across MCP tool calls and avoids repeated
+    ``POST /auth/login`` requests.
+
+    .. important::
+
+       **Rate-limit awareness.**  The oTask auth endpoint has a 20 req/min
+       limit.  Every fresh ``OtaskClient`` instance performs its own login,
+       so creating many short-lived clients (e.g. one per test or per tool
+       call) can quickly exhaust this limit.  Always use ``_get_client()``
+       in production paths and, in tests, share a single client or mock the
+       transport layer rather than constructing ``OtaskClient`` directly.
+
+    If tests monkeypatch ``_client_factory``, this function delegates to
+    the overridden factory directly (bypassing the shared cache).
     """
 
     if _client_factory is not _DEFAULT_CLIENT_FACTORY:

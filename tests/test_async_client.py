@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import random
 import sys
 from pathlib import Path
 from typing import Any
@@ -36,6 +37,8 @@ async def test_async_client_429_retries_then_succeeds(monkeypatch: pytest.Monkey
         sleeps.append(seconds)
 
     monkeypatch.setattr(asyncio, "sleep", fake_sleep)
+    # Pin random so sleep values are deterministic for the assertion
+    monkeypatch.setattr(random, "random", lambda: 0.5)
 
     attempts = 0
 
@@ -54,6 +57,9 @@ async def test_async_client_429_retries_then_succeeds(monkeypatch: pytest.Monkey
     data = await client.request("GET", "/api/v1/teams")
     assert data == {"ok": True}
     assert attempts == 3
+    # With jitter formula 1.0 * 2^n * (0.5 + random) and random() pinned to 0.5:
+    # retry 0 → 1.0 * 1 * 1.0 = 1.0
+    # retry 1 → 1.0 * 2 * 1.0 = 2.0
     assert sleeps == [1.0, 2.0]
 
 

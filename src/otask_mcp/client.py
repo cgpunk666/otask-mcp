@@ -98,12 +98,28 @@ class OtaskClient:
     * **Login** — when only ``OTASK_USER`` / ``OTASK_PASSWORD`` are set, the
       bearer token is obtained via login and cached in memory.
 
+    Rate limiting (HTTP 429):
+        The client retries rate-limited requests up to 3 times with
+        exponential backoff (2^n seconds) plus random jitter (0-1000 ms
+        added per retry). This applies to **all** endpoints including
+        ``/api/v1/auth/login``.  If all 3 retries are exhausted the 429
+        response is raised as an ``OtaskAPIError``.
+
     **401 handling:** on an authenticated request that returns HTTP 401, the
     in-memory token is cleared and the original request is retried once. If
     ``OTASK_USER`` and ``OTASK_PASSWORD`` are configured, the client attempts
     a fresh login before retrying. If only ``OTASK_API_TOKEN`` is configured
     (no login credentials), the client raises ``OtaskAPIError`` with a clear
     message instead of retrying — the static token must be refreshed manually.
+
+    .. hint::
+
+       **Client reuse matters for rate limits.**  Each ``OtaskClient``
+       instance performs its own login and maintains its own in-memory token.
+       Creating many short-lived clients triggers repeated ``POST
+       /api/v1/auth/login`` calls, each counting toward the 20 req/min rate
+       limit on the auth endpoint.  Always share a single client instance
+       across requests (see :func:`otask_mcp.server._get_client`).
     """
 
     def __init__(
@@ -158,10 +174,18 @@ class OtaskClient:
             )
 
         path = "/api/v1/auth/login"
+        return await self._login_with_retry(path, retries=0)
+
+    async def _login_with_retry(self, path: str, retries: int) -> dict[str, Any]:
+        """POST to auth/login with 429 retry + jitter (max 3 retries)."""
+
         try:
             response = await self._client.post(
                 path,
-                json={"email": self.config.user, "password": self.config.password},
+                json={
+                    "email": self.config.user,
+                    "password": self.config.password,
+                },
             )
         except httpx.HTTPError as exc:
             raise OtaskAPIError(
@@ -172,6 +196,13 @@ class OtaskClient:
             ) from exc
 
         body = _response_body(response)
+
+        # Retry 429 rate-limit with exponential backoff + jitter
+        if response.status_code == 429 and retries < 3:
+            backoff = 1.0 * (2**retries) * (0.5 + random.random())
+            await asyncio.sleep(min(backoff, 30.0))
+            return await self._login_with_retry(path, retries=retries + 1)
+
         if response.status_code >= 400:
             raise OtaskAPIError(
                 status_code=response.status_code,
@@ -293,10 +324,10 @@ class OtaskClient:
 
         body = _response_body(response)
 
-        # Retry 429 rate-limit with exponential backoff (max 3 retries)
+        # Retry 429 rate-limit with exponential backoff + jitter (max 3 retries)
         if response.status_code == 429 and _429_retries < 3:
-            backoff = 2**_429_retries  # 1s, 2s, 4s
-            await asyncio.sleep(backoff)
+            backoff = 1.0 * (2**_429_retries) * (0.5 + random.random())  # jittered: ~0.5-1.5s, ~1-3s, ~2-6s
+            await asyncio.sleep(min(backoff, 30.0))
             return await self._request(
                 method_upper,
                 path,
