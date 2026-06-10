@@ -202,3 +202,51 @@
 | `otask_task_set_reminder` | API-side 422 on some payloads | MCP normalizes `remind_at` and retries form-encoded body; full fix pending backend |
 | `otask_crm_company_create` / `otask_crm_company_update` | `website` field not persisted by API | MCP maps `website` → `url`; verify in UI after create/update |
 | `otask_task_calendar` | No weekly calendar route | Falls back to `GET /tasks/month-calendar` when weekly returns 404 |
+
+---
+
+## Validation errors (v1.9.0+)
+
+**Симптом:** `Invalid date format`, `Invalid email format`, `'amount' must be a numeric value`.
+
+**Причина:** Входные параметры не прошли локальную валидацию в `_validation.py`. Ошибка возвращается сразу, без отправки запроса к API.
+
+**Что делать:**
+- Даты: используй ISO-8601 (`2024-01-15` или `2024-01-15T12:00:00Z`).
+- Email: `user@example.com`.
+- Суммы: число (int/float), не строка с валютой.
+- Положительные числа (page, per_page, limit): целое число ≥ 1.
+
+---
+
+## `confirm_destructive` doesn't work / destructive calls go straight through
+
+**Симптом:** Delete/remove/archive операции выполняются без запроса подтверждения, даже если передаёшь `confirm_destructive: true` или ожидаешь preview.
+
+**Причина:** `confirm_destructive` — **opt-in** механизм. По умолчанию (без `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1`) все деструктивные вызовы выполняются немедленно с переданными аргументами. Параметр `confirm_destructive` просто игнорируется.
+
+**Что делать:**
+- Установи `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1` в конфиге MCP-хоста.
+- После включения первый вызов вернёт preview (entities, impact, retry).
+- Передай `confirm_destructive: true` в аргументах повторного вызова для выполнения.
+- Для исключения отдельных инструментов: `OTASK_DESTRUCTIVE_SKIP=otask_task_archive`.
+
+---
+
+## Response shape changed / unexpected fields
+
+**Симптом:** Раньше ответ выглядел как `{"data": [...]}`, а теперь содержит `{"ok": true, "method": "...", "endpoint": "...", "data": [...]}`. Или наоборот — раньше ошибка возвращала сырой текст, теперь структурированный JSON.
+
+**Причина:** v1.9.0+ внедрила стандартизацию ответов (`_make_error`, `_normalize_success`, `_normalize_error`). Все инструменты теперь следуют единому формату.
+
+**Новый формат успеха:**
+```json
+{"ok": true, "method": "GET", "endpoint": "/api/v1/...", "data": ...}
+```
+
+**Новый формат ошибки:**
+```json
+{"ok": false, "error": "...", "status_code": 422, "detail": {...}, "hint": "...", "alternative_tool": "..."}
+```
+
+**Что делать:** Обнови агентские промпты и логику парсинга — парси `data` только когда `ok: true`. Для ошибок используй `error` и `hint` вместо сырого текста.

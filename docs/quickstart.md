@@ -39,6 +39,7 @@ cp .env.example .env
 Безопасность:
 
 - оставляй `OTASK_ENABLE_RAW_REQUEST=0`, если нет явной задачи для raw endpoint.
+- `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1` — включает двухшаговое подтверждение для delete/destroy/remove/archive операций (по умолчанию выключено).
 
 Профили инструментов:
 
@@ -60,7 +61,11 @@ set +a
 python -c "from otask_mcp.server import main; print('OK')"
 ```
 
-Проверяет, что пакет и импорты в порядке.
+Проверяет, что пакет и импорты в порядке. Дополнительно можно проверить валидацию:
+
+```bash
+python -c "from otask_mcp.tools._validation import validate_email, validate_iso_date; print('Validation OK')"
+```
 
 ## 5) Запуск MCP-сервера
 

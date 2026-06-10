@@ -12,26 +12,29 @@
 
 ## Коротко о важном
 
-- Версия: **1.8.0**
+- Версия: **1.8.1**
 - Python: **3.11+**
-- Инструментов: **274** (full profile; consolidated exposed **214**)
+- Инструментов: **281** (full profile; consolidated exposed **214**)
 - Покрытие каталога API: **95%** (230/242 endpoints; см. `docs/coverage-matrix.md`)
-- Тестов: **747**
+- Тестов: **762**
 - **Async:** `httpx.AsyncClient`; `otask_call_batch` — до 5 параллельных вызовов
 - Default профиль инструментов: **`meta`** (минимум tool-noise)
 - Ключевые фичи: batch-вызовы, response compaction, schema cache, search auto-expand (124-term RU→EN словарь), bulk workspace cleanup, read cache (TTL 120s), `outputSchema` (top-20 tools), CRM auto-funnel, comment/workspace aliases, agent playbook
 - Профили: `meta` (discovery), `core` (повседневная работа), `consolidated` (mixed-use), `full` (полный каталог), scoped (tasks/crm/projects/finance)
 
-### Новое в v1.8.0
+### Новое в v1.8.1
 
-- **Read cache (C2):** TTL-based кеш (120s, 200 entries); авто-инвалидация при create/delete; `otask_cache_invalidate`
-- **`outputSchema` (C3):** JSON-схемы ответов для top-20 инструментов
-- **Agent Playbook (C1):** `docs/agent-playbook.md` — структурированный гид для Cursor-агентов
-- **CRM auto-funnel (#006/#007):** `funnel_id` и статус авто-резолвятся в `otask_crm_deal_create`
-- **Comment alias (#009):** `otask_task_comment_create` — алиас для `otask_comment_add`
-- **Workspace name aliases (#010):** `ws_slug` принимает display-name для известных workspace
-- **Post-1.6.0 gap closure:** +50 tools, каталог 274 tools, покрытие API 230/242 (95%)
-- **Живой E2E:** отчёт `docs/LIVE-E2E-test_space_2-2026-06-03.md`
+- **Audit June 2026:** Полный deep-research аудит (3 фазы) — 6 P0 багов исправлено, 8 тестов починено, код -36 строк
+- **Стандартизация формы ответа:** `_meta`/`pagination` на верхнем уровне во всех инструментах. Ответы подзадач теперь используют ключ `data`
+- **Kanban N+1 fix:** Обогащение досок теперь кешируется + `asyncio.gather` (2N → параллельно)
+- **Валидация входных данных:** Новый модуль `_validation.py`. Валидация email, ISO даты, суммы, пагинации до вызова API
+- **Silent error swallowing fix:** Ошибки CRM custom fields, board resolution, payment fetch теперь пробрасываются в `_meta`
+- **HTTP method mismatches:** 8 исправлений в `endpoint_routes.py` (kanbans, storage, articles, tasks)
+- **Пагинация добавлена:** 7 ранее непагинированных эндпоинтов (funnels, categories, tags, boards)
+- **Token bloat reduction:** discovery.py 1844→1323 строк (-28%). RU→EN lazy-загрузка, HELP_TOPICS по требованию (21 файл)
+- **Confirm destructive opt-in:** `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1` для включения старого гейта
+- **CI создан:** `.github/workflows/ci.yml` (ruff + mypy + pytest)
+- **Тестовый набор:** 8 падающих → 0. Все зелёные.
 
 Полная история изменений: [CHANGELOG.md](CHANGELOG.md).
 
@@ -124,7 +127,7 @@ Escape hatch для эндпоинтов без typed tool. **Выключен �
 
 ## Готовность к production
 
-Python 3.11+. Совместим с любыми MCP stdio-клиентами. [SemVer](https://semver.org/). [CHANGELOG.md](CHANGELOG.md) для каждого релиза. 747 тестов, CI (ruff + mypy + pytest) на каждом PR.
+Python 3.11+. Совместим с любыми MCP stdio-клиентами. [SemVer](https://semver.org/). [CHANGELOG.md](CHANGELOG.md) для каждого релиза. 762 теста, CI (ruff + mypy + pytest) на каждом PR.
 
 ---
 

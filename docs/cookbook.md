@@ -1488,6 +1488,78 @@ env:
 
 ---
 
+## Input Validation (`_validation.py`)
+
+Начиная с v1.9.0, повторяющиеся сценарии валидации вынесены в общий модуль
+`src/otask_mcp/tools/_validation.py`. Валидаторы возвращают человекочитаемую ошибку
+вместо того, чтобы отправлять на API заведомо некорректные данные.
+
+| Валидатор | Назначение |
+|-----------|------------|
+| `validate_email` | Формат email (`user@example.com`) |
+| `validate_iso_date` | ISO-8601 даты (`2024-01-15`, `2024-01-15T12:00:00Z`) |
+| `validate_amount` | Числовые суммы (int, float, строковое число) |
+| `validate_positive_int` | Целые положительные числа (page, per_page, limit) |
+| `validate_non_empty` | Непустые строки |
+
+Ошибка валидации возвращается в стандартном формате:
+
+```json
+{
+  "ok": false,
+  "error": "Invalid date format: 'not-a-date' — expected ISO format (e.g. '2024-01-15' or '2024-01-15T12:00:00Z')",
+  "status_code": null,
+  "detail": null
+}
+```
+
+Валидаторы уже интегрированы в: `crm.py`, `consolidated_crm.py`, `tasks_kanban.py`,
+`tasks_mutations.py`, `members.py`, `finance.py`, `_pagination.py`.
+
+---
+
+## `confirm_destructive` Opt-In
+
+По умолчанию деструктивные операции (`otask_call` с delete/destroy/remove/archive)
+выполняются **без подтверждения**. Чтобы включить двухшаговый preview-гейт:
+
+```bash
+export OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1
+```
+
+При включённом флаге первый вызов деструктивного инструмента возвращает preview
+(список сущностей, impact, warning), а для выполнения нужно передать
+`confirm_destructive: true` в аргументах.
+
+```bash
+# Включить для всех инструментов
+OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1
+
+# Исключить конкретные инструменты из гейта (опционально)
+OTASK_DESTRUCTIVE_SKIP=otask_task_archive,otask_storage_delete
+```
+
+Подробнее: [ADR-004](adr/ADR-004-destructive-preview-gate.md), [агентский плейбук](agent-playbook.md).
+
+---
+
+## Response Shape Standardization
+
+Все ответы инструментов следуют стандартной форме:
+
+- **Успех:** `{"ok": true, "method": "GET", "endpoint": "/api/v1/...", "data": ...}`
+- **Ошибка:** `{"ok": false, "error": "...", "status_code": ..., "detail": {...}}`
+- **Доп. мета:** `_meta` с `cached`, `cache_age_seconds`, `changed_fields`, `previous_values`, `board` и другими полями.
+
+Функции-помощники:
+- `_make_error()` — создание стандартного error-ответа (всегда `ok: false`)
+- `_normalize_success()` — обёртка успешного ответа с `ok: true`, `method`, `endpoint`, `data`
+- `_normalize_error()` — обёртка ошибки API с hint и alternative_tool
+- `_extract_response_meta()` — извлечение пагинации и системных мета-полей
+- `_with_read_cache()` — добавление `_meta.cached` / `_meta.cache_age_seconds` при кэшировании
+
+---
+
 ## Заметки
 
 - Все инструменты принимают `ws_slug` — если не передан, используется `OTASK_DEFAULT_WS_SLUG` из env.

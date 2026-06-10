@@ -210,11 +210,55 @@ Choose the right tool profile for your task:
 |---------|----------|------------|
 | `meta` | Discovery only — search, schema, help | 6 |
 | `core` | Daily task/project work | ~30 |
+| `tasks-only` | Task-focused operations | ~50 |
+| `crm-only` | CRM-only operations | ~40 |
+| `projects-only` | Projects & boards & reports | ~15 |
+| `ops` | Task/project + CRM + members + reports | ~60 |
 | `consolidated` | Universal mixed-use, compact tools | 214 |
 | `full` | Complete catalog for edge cases | 274 |
-| `tasks-only` | Task-focused operations | ~50 |
 
 Set via `OTASK_TOOL_PROFILE` env var or `--profile` flag.
+
+---
+
+## Input Validation (v1.9.0+)
+
+Starting in v1.9.0, common input patterns are validated locally before reaching the
+oTask API. Validators live in `src/otask_mcp/tools/_validation.py`:
+
+- **`validate_email`** — rejects malformed email addresses immediately
+- **`validate_iso_date`** — ensures ISO-8601 format (`2024-01-15`, `2024-01-15T12:00:00Z`)
+- **`validate_amount`** — rejects non-numeric payment amounts
+- **`validate_positive_int`** — enforces min/max bounds on page, per_page, limit
+- **`validate_non_empty`** — rejects whitespace-only strings
+
+Validation errors return immediately with `ok: false` and a clear `error` message —
+no API round-trip is made. See [cookbook.md](cookbook.md#input-validation-_validationpy) for examples.
+
+---
+
+## Destructive Confirmation Gate
+
+By default, destructive operations (delete/destroy/remove/archive) via `otask_call`
+execute **immediately** without confirmation. To enable the two-step preview gate:
+
+```python
+# Set in env
+OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1
+
+# Step 1 — preview (no side effects)
+otask_call(tool_name="otask_payments_delete", arguments={"ids": [123]})
+# → Returns entities, impact, retry info
+
+# Step 2 — confirm
+otask_call(
+    tool_name="otask_payments_delete",
+    arguments={"ids": [123], "confirm_destructive": true}
+)
+```
+
+Opt-in only: without `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1`, the `confirm_destructive`
+parameter is silently ignored and operations go straight through.
 
 ---
 
