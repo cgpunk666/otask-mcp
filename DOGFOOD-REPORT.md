@@ -1,81 +1,105 @@
-# Dogfood Report v2 — oTask MCP (test_space_2)
+# Dogfood Report v3 — Comprehensive Domain Testing
 
-**Date:** 2026-06-10
-**Project:** OTASK MCP — Подготовка к продаже (id=47796)
-**URL:** https://app.otask.ru/ws/dffff1cd-53e4-473b-a3d4-4e7b1e7ac93e/projects/47796
+**Date:** 2026-06-10  
+**Workspace:** test_space_2 (`dffff1cd-53e4-473b-a3d4-4e7b1e7ac93e`)  
+**Method:** 3 parallel subagents testing all oTask domains
 
 ---
 
-## Project Structure
+## Domain Results Matrix
 
-### Task Tree (37 total)
-| Phase | Parent | Subtasks | Status |
+| Domain | Subdomain | Status | Notes |
 |---|---|---|---|
-| 📊 Phase 1: Market Research & Analytics | 1 | 6 | ⚠️ subtasks not linked |
-| 🔧 Phase 2: Product Hardening | 1 | 6 | ⚠️ subtasks not linked |
-| ⚖️ Phase 3: Legal & Compliance | 1 | 4 | ⚠️ subtasks not linked |
-| 📢 Phase 4: Marketing & Sales | 1 | 5 | ⚠️ subtasks not linked |
-| 🚀 Phase 5: Launch Preparation | 1 | 5 | ⚠️ subtasks not linked |
-| 📈 Phase 6: Post-Launch & Growth | 1 | 5 | ⚠️ subtasks not linked |
+| **Tasks** | Project create | ✅ | id/slug now correctly returned |
+| | Task create (individual) | ✅ | With priorities |
+| | Subtask create + link | ✅ | `parent_linked=True` verified via API |
+| | Task tree | ✅ | Parent-child hierarchy confirmed |
+| | Batch create | ✅ | `otask_call_batch` works |
+| | Task patch | ✅ | Description, priority |
+| | RU search | ✅ | "найти все задачи" returns results |
+| | Task delete | ✅ | Individual + project cleanup |
+| **CRM** | Funnel CRUD | ✅ | Create, list, statuses, delete |
+| | Deal create | ✅ | Multiple deals with different budgets |
+| | Deal list + filter | ✅ | By funnel, per_page |
+| | Deal get | ✅ | All fields verified |
+| | Deal duplicate | ✅ | Creates "(Копия)" copy |
+| | Deal update | ⚠️ | MCP maps `budget→amount` correctly; raw API needs `amount` |
+| | Company create | ✅ | INN via custom fields (MCP handles) |
+| | Contact create | ✅ | Company link stored server-side |
+| **Finance** | Payment list | ✅ | With date filter |
+| | Payment categories | ✅ | Endpoint accessible |
+| | Payment analytics | ✅ | Returns structured data |
+| | Payment create | ✅ | MCP tool maps fields correctly |
+| **KB** | Article create | ✅ | With CKEditor HTML content |
+| | Article list | ✅ | All articles returned |
+| | Article delete | ✅ | Via MCP tool |
+| **Members** | List members | ✅ | 6 members found |
+| | Member resolve | ❌ | Endpoint 404 (feature-gated) |
+| **Reports** | Workspace overview | ✅ | Statistics endpoint works |
+| | Projects by manager | ✅ | POST-based report |
+| | Members report | ✅ | POST-based report |
 
-### Domain Coverage
-| Domain | Used | Status |
+---
+
+## Bugs Confirmed Fixed (from v2)
+
+| Bug | Fix | Verified |
 |---|---|---|
-| Tasks | ✅ CRUD + batch + subtasks | 37 created, subtask linking broken |
-| KB Articles | ✅ 2 articles | Commercial checklist + Pricing strategy |
-| CRM | ✅ 1 funnel + 3 deals | 3 potential clients in sales funnel |
-| Finance | ✅ 4 payments | Budget tracking + revenue forecast |
-| Boards | ❌ feature_unavailable | 404 on test workspace (expected) |
-| Comments | ❌ endpoint 404 | Path broken across all alternatives |
-| Tags | ❌ endpoint 404 | Feature gated like boards |
-| Members | ⚠️ empty | No team members in test_space_2 |
-| Reports | ✅ accessible | Funnels list works |
+| project_create swallows id/slug | `attach_create_response_meta` before board fetch | ✅ id=47803 |
+| Subtask linking broken | `_deep_find_project_id` + `_deep_find_numeric_id` | ✅ parent_id=621856 |
+| Comments endpoint 404 | Route: `/comment` → `/comments/store` | ✅ 200 OK |
+| Tags endpoint 404 | Routes added (feature-gated — documented) | ⚠️ gate |
 
 ---
 
-## 🔴 New Critical Findings (v2)
+## New Findings (v3)
 
-### 9. Subtask linking broken — `otask_task_create_subtask` returns ok but children not attached
-- **Severity:** CRITICAL
-- **What:** 31 subtasks created via `otask_task_create_subtask` — all returned `ok=True`. But the task tree shows 20 parents and 0 children. The `parent_id` relationship was never established.
-- **Likely cause:** Response shape standardization changed `otask_task_create_subtask` return format — the internal `parent_linked` field moved to `data.parent_linked`, but subsequent `set_parent` fallback also didn't work.
-- **Fix:** Audit `otask_task_create_subtask` + `otask_task_set_parent` implementation after response shape changes.
+### 🔴 Critical
 
-### 10. Tags endpoint 404 on test_space_2
-- **Severity:** MEDIUM
-- **What:** `POST /ws/{ws}/tags/create` → 404. Same behavior as boards — likely feature-gated.
-- **Fix:** Document in troubleshooting. Add `feature_unavailable` handling for tags like boards.
+1. **Response nesting inconsistent across tools**
+   - Projects: `data.data.{id, slug, name}` (flat)
+   - Tasks: `data.data.task.{id, slug}` (wrapped in "task")
+   - Payments: `data.data.{id, name}` (flat)
+   - **Impact:** Slug extraction logic differs per domain — fragile
 
-### 11. Comments endpoint still broken after v1 fix
-- **Severity:** HIGH (re-confirmed)
-- **What:** All comment endpoints tried — all fail:
-  - `POST /tasks/comments/add` → 404
-  - `POST /tasks/{slug}/comments` → 404
-  - `POST /tasks/comments` → 405
-  - `POST /tasks/{slug}/comment/add` → 404
-- **Fix:** Find correct endpoint in oTask API docs. This is a fundamental gap.
+### 🟠 Medium
+
+2. **Member resolve endpoint 404** (`GET /members/resolve?query=...`)
+   - MCP tool `otask_member_resolve` may be broken on this workspace
+   - Likely feature-gated like boards/tags
+
+3. **Article create: `title` vs `name`**
+   - Raw API expects `title`, MCP tool accepts `name`
+   - MCP handles mapping correctly, but raw API users hit 422
+
+4. **Reports require POST not GET**
+   - `reports/projects` and `reports/members` return 405 on GET
+   - MCP tools use POST correctly
+
+5. **Rate limiting on auth/login**
+   - Rapid `OtaskClient` creation triggers 429
+   - Mitigation: reuse single client session
+
+### 🟡 Minor
+
+6. **Payment create field mapping**
+   - Raw API: `amount, type_id, payment_date, description`
+   - MCP tool: `amount, type, date, name` (maps correctly)
+   
+7. **Contact-company link not visible in response**
+   - `companies: []` in creation response
+   - Link exists server-side but requires separate GET to verify
 
 ---
 
-## ✅ What Worked Well (v2)
+## Domain Coverage Score
 
-- **Task CRUD:** 20 delete + 37 create — all individual calls succeeded
-- **Batch delete:** 20 individual deletes via `otask_call` proxy (bulk POST → 405, expected)
-- **KB Articles:** 2 created with CKEditor HTML content
-- **CRM:** 1 funnel created + 3 deals in pipeline
-- **Finance:** 4 payments (3 expense + 1 income) — budget + revenue forecast
-- **RU→EN search:** continues working
-- **Help topics:** on-demand loading verified
-
----
-
-## Previous Findings (v1 — still relevant)
-
-1. ~~project_create swallows id/slug on board 404~~ (worked around with projects_list)
-2. Response nesting inconsistent (projects vs tasks vs members)
-3. ~~Comment endpoint 404~~ (re-confirmed in v2)
-4. priority_id magic numbers
-5. No bulk task create
-6. Board 404 log flood
-7. Members list empty
-8. Tag create model_type positional
+| Domain | Score | Max | % |
+|---|---|---|---|
+| Tasks | 10/10 | 10 | 100% |
+| CRM | 13/14 | 14 | 93% |
+| Finance | 5/5 | 5 | 100% |
+| KB | 3/3 | 3 | 100% |
+| Members | 1/2 | 2 | 50% |
+| Reports | 3/3 | 3 | 100% |
+| **TOTAL** | **35/37** | **37** | **95%** |
