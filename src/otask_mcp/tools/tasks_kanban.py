@@ -221,10 +221,10 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
 
     @mcp_server.tool(annotations=_ann())
     async def otask_tag_create(
+        model_type: str,
         name: str | None = None,
         ws_slug: str | None = None,
         color: str | None = None,
-        model_type: str | None = None,
     ) -> dict[str, Any]:
         """Create a new tag in a workspace.
 

@@ -417,6 +417,11 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
             if raw_page_count == 0:
                 break
 
+        # Clamp client-side when API ignores per_page (upstream issue)
+        if not auto_paginate and isinstance(per_page, int) and per_page > 0:
+            if len(all_tasks) > per_page:
+                all_tasks = all_tasks[:per_page]
+
         all_tasks, list_meta = await finalize_task_list_rows(
             client,
             config,
@@ -787,13 +792,17 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
     async def otask_task_tree(
         task_slug: str | None = None,
         task_id: int | str | None = None,
+        project_slug: str | None = None,
         depth: int = 2,
         compact: bool = True,
         include_done: bool = True,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Build a bounded task/subtask tree with compact deterministic output."""
+        """Build a bounded task/subtask tree with compact deterministic output.
 
+        Provide ``task_slug`` or ``task_id`` for a single-root tree, or
+        ``project_slug`` to return a forest of all root-level task trees.
+        """
         method = "POST"
         config = shared.ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
@@ -801,19 +810,6 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
-
-        resolved_task_ref, id_err = await resolve_task_identifier(
-            task_slug,
-            task_id,
-            method=method,
-            endpoint=endpoint,
-            client=shared.ctx.get_client(config),
-            ws_slug=resolved_ws,
-        )
-        if id_err is not None:
-            return id_err
-        assert resolved_task_ref is not None
-        task_slug = resolved_task_ref
 
         if depth < 1:
             return _validation_error(
@@ -832,11 +828,93 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
             )
 
         client = shared.ctx.get_client(config)
+
+        # Shared tree-building visitor
+        async def _visit(node_task: dict[str, Any], remaining_depth: int, visited: set[str]) -> dict[str, Any]:
+            node_slug = str(node_task.get("slug") or node_task.get("id") or "")
+            node = compact_tree_node(node_task, include_raw=not compact)
+            if remaining_depth <= 1 or not node_slug:
+                return node
+
+            if node_slug in visited:
+                return node
+            visited.add(node_slug)
+
+            try:
+                children_data = await client.request(method, endpoint, json={"task_slug": node_slug})
+                child_tasks = _extract_task_items(children_data)
+            except OtaskAPIError:
+                try:
+                    child_tasks, _ = await fetch_task_subtasks(client, resolved_ws, node_slug)
+                except OtaskAPIError:
+                    visited.discard(node_slug)
+                    return node
+            children_nodes: list[dict[str, Any]] = []
+            for child_task in child_tasks:
+                if not include_done and task_done_flag(child_task):
+                    continue
+                children_nodes.append(await _visit(child_task, remaining_depth - 1, visited))
+
+            children_nodes.sort(key=lambda item: (str(item.get("slug") or ""), str(item.get("id") or "")))
+            node["children"] = children_nodes
+            visited.discard(node_slug)
+            return node
+
+        # ---- project_slug branch: forest of root trees ----
+        if project_slug is not None and task_slug is None and task_id is None:
+            tasks_endpoint = f"/api/v1/ws/{resolved_ws}/projects/{project_slug}/tasks"
+            tasks_data, tasks_err = await _do_request(
+                client, config, "GET", tasks_endpoint,
+                ws_slug=_extract_ws_slug_from_endpoint(tasks_endpoint),
+            )
+            if tasks_err is not None:
+                return tasks_err
+
+            all_tasks = _extract_task_items(tasks_data)
+            root_tasks = [
+                task for task in all_tasks
+                if isinstance(task, dict) and task.get("parent_id") is None
+            ]
+
+            forest: list[dict[str, Any]] = []
+            total_counters: dict[str, int] = {"total": 0, "done": 0, "open": 0, "overdue": 0}
+
+            for root_task in root_tasks:
+                visited: set[str] = set()
+                tree = await _visit(root_task, depth, visited)
+                forest.append(tree)
+                counters = summarize_tree_counts(tree)
+                for key in total_counters:
+                    total_counters[key] = total_counters.get(key, 0) + counters.get(key, 0)
+
+            payload = {
+                "forest": forest,
+                "root_count": len(forest),
+                "depth": depth,
+                "compact": compact,
+                "include_done": include_done,
+                "counters": total_counters,
+            }
+            return _normalize_success(method=method, endpoint=tasks_endpoint, data=payload)
+
+        # ---- task_slug / task_id branch: single-root tree ----
+        resolved_task_ref, id_err = await resolve_task_identifier(
+            task_slug,
+            task_id,
+            method=method,
+            endpoint=endpoint,
+            client=client,
+            ws_slug=resolved_ws,
+        )
+        if id_err is not None:
+            return id_err
+        assert resolved_task_ref is not None
+        task_slug = resolved_task_ref
+
         root_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
         root_data, err = await _do_request(client, config, "GET", root_endpoint, ws_slug=resolved_ws)
 
         if err is not None:
-
             return err
 
         root_task: dict[str, Any] | None = None
@@ -860,39 +938,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
             )
 
         visited: set[str] = set()
-
-        async def _visit(node_task: dict[str, Any], remaining_depth: int) -> dict[str, Any]:
-            node_slug = str(node_task.get("slug") or node_task.get("id") or "")
-            node = compact_tree_node(node_task, include_raw=not compact)
-            if remaining_depth <= 1 or not node_slug:
-                return node
-
-            if node_slug in visited:
-                return node
-            visited.add(node_slug)
-
-            try:
-                children_data = await client.request(method, endpoint, json={"task_slug": node_slug})
-                child_tasks = _extract_task_items(children_data)
-            except OtaskAPIError:
-                # Fallback: use GET /tasks/{slug} and extract subtasks
-                try:
-                    child_tasks, _ = await fetch_task_subtasks(client, resolved_ws, node_slug)
-                except OtaskAPIError:
-                    visited.discard(node_slug)
-                    return node
-            children_nodes: list[dict[str, Any]] = []
-            for child_task in child_tasks:
-                if not include_done and task_done_flag(child_task):
-                    continue
-                children_nodes.append(await _visit(child_task, remaining_depth - 1))
-
-            children_nodes.sort(key=lambda item: (str(item.get("slug") or ""), str(item.get("id") or "")))
-            node["children"] = children_nodes
-            visited.discard(node_slug)
-            return node
-
-        tree = await _visit(root_task, depth)
+        tree = await _visit(root_task, depth, visited)
         counters = summarize_tree_counts(tree)
         payload = {
             "root": tree,

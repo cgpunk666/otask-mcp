@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from ..client import OtaskAPIError
@@ -225,3 +226,71 @@ def apply_delete_verification_meta(
         result["entity"] = entity_label
 
     return result
+
+
+async def _find_entity_ids_still_present(
+    client: Any,
+    ws_slug: str,
+    *,
+    entity: str,
+    entity_ids: list[int],
+) -> list[int]:
+    """Return entity ids still reachable via GET after delete."""
+    still: list[int] = []
+    for eid in entity_ids:
+        try:
+            if await _entity_still_exists_by_get(client, ws_slug, entity=entity, entity_id=eid):
+                still.append(eid)
+        except OtaskAPIError:
+            continue
+    return still
+
+
+_MAX_DELETE_RETRIES = 3
+_RETRY_DELAY_S = 0.5
+
+
+async def delete_and_verify_with_retry(
+    client: Any,
+    config: Any,
+    ws_slug: str,
+    *,
+    entity: str,
+    endpoint: str,
+    effective_ids: list[int],
+    max_retries: int = _MAX_DELETE_RETRIES,
+) -> tuple[list[int], list[int]]:
+    """Delete entities and verify with retry when upstream silently fails.
+
+    Returns ``(still_present_ids, temporary_errors)``.
+    """
+
+    from ..server_core import _do_request
+
+    remain: list[int] = list(effective_ids)
+    temp_errors: list[int] = []
+
+    for attempt in range(max_retries):
+        if not remain:
+            break
+
+        _, err = await _do_request(
+            client,
+            config,
+            "DELETE",
+            endpoint,
+            json={"lists": remain},
+            ws_slug=ws_slug,
+        )
+        if err is not None:
+            temp_errors.extend(remain)
+            break
+
+        if attempt < max_retries - 1:
+            await asyncio.sleep(_RETRY_DELAY_S)
+
+        remain = await _find_entity_ids_still_present(
+            client, ws_slug, entity=entity, entity_ids=remain,
+        )
+
+    return remain, temp_errors

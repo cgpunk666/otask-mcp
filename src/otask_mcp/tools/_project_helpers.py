@@ -13,6 +13,11 @@ _FOLDER_PAYLOAD_KEYS: tuple[str, ...] = (
     "foldersOptions",
     "project_folders",
     "projectFoldersOptions",
+    "sidebarFolders",
+    "workspace_folders",
+    "project_sidebar",
+    "sidebar",
+    "workspaceFolders",
 )
 
 _FOLDER_LIST_ATTEMPTS: tuple[tuple[str, str, dict[str, Any] | None], ...] = (
@@ -20,6 +25,7 @@ _FOLDER_LIST_ATTEMPTS: tuple[tuple[str, str, dict[str, Any] | None], ...] = (
     ("GET", "/api/v1/ws/{ws_slug}/folders", None),
     ("GET", "/api/v1/ws/{ws_slug}/project-folders", None),
     ("GET", "/api/v1/ws/{ws_slug}/projects/folders", None),
+    ("GET", "/api/v1/ws/{ws_slug}", None),
 )
 
 
@@ -51,7 +57,14 @@ def extract_project_folder_items(payload: Any) -> list[dict[str, Any]]:
     """Extract project sidebar folder dicts from heterogeneous API payloads."""
 
     if isinstance(payload, list):
-        return [item for item in payload if isinstance(item, dict)]
+        # If the list items are dicts with folder-like keys, return directly
+        items = [item for item in payload if isinstance(item, dict)]
+        if items and any(
+            isinstance(item, dict) and (item.get("name") or item.get("title"))
+            for item in items
+        ):
+            return items
+        return items
 
     if not isinstance(payload, dict):
         return []
@@ -63,13 +76,27 @@ def extract_project_folder_items(payload: Any) -> list[dict[str, Any]]:
             if items:
                 return items
 
+    # Check one level of data nesting
     inner = payload.get("data")
     if inner is not None and inner is not payload:
         nested = extract_project_folder_items(inner)
         if nested:
             return nested
 
-    return unwrap_list(payload, keys=_FOLDER_PAYLOAD_KEYS)
+    # Check two levels of data nesting (data → data → folders)
+    if isinstance(inner, dict):
+        inner2 = inner.get("data")
+        if inner2 is not None and inner2 is not inner:
+            nested2 = extract_project_folder_items(inner2)
+            if nested2:
+                return nested2
+
+    # Try unwrap_list with both default and folder-specific keys
+    result = unwrap_list(payload, keys=_FOLDER_PAYLOAD_KEYS)
+    if result:
+        return result
+
+    return unwrap_list(payload)
 
 
 def match_folder_by_name(folders: list[dict[str, Any]], folder_name: str) -> dict[str, Any] | None:

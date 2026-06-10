@@ -290,6 +290,10 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
         Pass ``remind_at`` (ISO datetime/date) or ``date`` (YYYY-MM-DD). Both map to
         upstream field ``date`` (``d.m.Y`` preferred, ISO retried) and ``time`` when
         an ISO datetime is provided.
+
+        Note: the upstream reminder endpoint may return 422 for certain date formats.
+        This tool retries with 4 transport/format combinations and returns detailed
+        diagnostics on failure.
         """
 
         method = "POST"

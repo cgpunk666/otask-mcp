@@ -475,7 +475,9 @@ globals().update(_DISCOVERY_TOOL_EXPORTS)
 
 # Snapshot of ALL registered tools BEFORE profile filtering.
 # Used by otask_call to proxy hidden tools; destructive calls need confirm_destructive.
-_FULL_TOOL_REGISTRY: dict[str, Any] = {}
+# Populated eagerly so otask_tool_search always has the full registry available,
+# even when the server is started via mcp dev (which skips main()).
+_FULL_TOOL_REGISTRY: dict[str, Any] = dict(mcp._tool_manager._tools)
 
 # ── outputSchema and examples for top tools (C3+C4) ────────────────────
 

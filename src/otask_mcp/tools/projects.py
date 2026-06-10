@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
@@ -19,6 +20,7 @@ from ..server_core import (
     _extract_task_items,
     _extract_ws_slug_from_endpoint,
     _is_missing,
+    _make_error,
     _missing_ws_error,
     _normalize_error,
     _normalize_success,
@@ -63,9 +65,26 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
 
 
         return {
-            "id": column.get("id") or column.get("task_column_id") or column.get("board_column_id"),
-            "slug": column.get("slug"),
-            "name": column.get("name") or column.get("title"),
+            "id": (
+                column.get("id")
+                or column.get("task_column_id")
+                or column.get("board_column_id")
+                or column.get("column_id")
+                or column.get("status_id")
+            ),
+            "slug": (
+                column.get("slug")
+                or column.get("column_slug")
+                or column.get("status_slug")
+                or column.get("board_column_slug")
+            ),
+            "name": (
+                column.get("name")
+                or column.get("title")
+                or column.get("column_name")
+                or column.get("status_name")
+                or column.get("board_column_name")
+            ),
             "position": column.get("position") or column.get("sort") or column.get("order"),
         }
 
@@ -96,6 +115,43 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         }
 
 
+    def _permissive_extract_boards(payload: Any) -> list[dict[str, Any]]:
+        """Permissive board extraction from raw API response.
+
+        Handles response shapes that ``extract_boards_from_payload`` may miss:
+        ``{"data": {"board": {...}}}``, ``{"boards": {...}}`` (dict),
+        or top-level board objects with only ``id``/``slug`` but no ``name``.
+        """
+
+        if isinstance(payload, list):
+            return [item for item in payload if isinstance(item, dict) and item.get("id") is not None]
+
+        if not isinstance(payload, dict):
+            return []
+
+        # Try common wrappers
+        for key in ("boards", "board", "data"):
+            entry = payload.get(key)
+            if isinstance(entry, list):
+                items = [item for item in entry if isinstance(item, dict) and item.get("id") is not None]
+                if items:
+                    return items
+            elif isinstance(entry, dict):
+                # Single board wrapper: {data: {board: {...}}}
+                inner = entry.get("board") if isinstance(entry.get("board"), dict) else entry
+                if isinstance(inner, dict) and inner.get("id") is not None:
+                    return [inner]
+                # Try columns wrapper: {data: {id: ..., columns: [...]}}
+                if inner.get("columns") or inner.get("task_columns"):
+                    return [inner]
+
+        # Try top-level board identity
+        if payload.get("id") is not None and payload.get("columns") is not None:
+            return [payload]
+
+        return []
+
+
     async def _boards_from_project_sources(
         client: Any,
         config: Any,
@@ -122,6 +178,16 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             boards = extract_boards_from_payload(tasks_data)
             if boards:
                 return boards, True
+
+        # Additional fallback: try boards endpoint with permissive extraction
+        boards_endpoint = f"/api/v1/ws/{ws_slug}/projects/{project_slug}/boards"
+        boards_raw, boards_raw_err = await _do_request(
+            client, config, "GET", boards_endpoint
+        )
+        if boards_raw_err is None and boards_raw is not None:
+            fallback_boards = _permissive_extract_boards(boards_raw)
+            if fallback_boards:
+                return fallback_boards, True
 
         return [], bool(primary_data is not None)
 
@@ -819,6 +885,414 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             method=method,
             endpoint=source_endpoint or endpoint_template.format(ws_slug=resolved_ws),
             data=payload,
+        )
+
+
+    @mcp_server.tool(annotations=_ann())
+    async def otask_project_folder_create(
+        name: str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Create a sidebar project folder in a workspace.
+
+        Tries multiple endpoint variants in order; returns ``ok: true`` with
+        ``folder`` on success, or ``ok: false`` with ``error`` if all fail.
+        """
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint="/api/v1/ws/{ws_slug}/folders")
+
+        if _is_missing(name):
+            return _validation_error(
+                method=method,
+                endpoint=f"/api/v1/ws/{resolved_ws}/folders",
+                error="Missing required field: name",
+                missing_fields=["name"],
+            )
+
+        client = ctx.get_client(config)
+        attempts = (
+            (f"/api/v1/ws/{resolved_ws}/folders", {"name": name}),
+            (f"/api/v1/ws/{resolved_ws}/project-folders", {"name": name}),
+            (f"/api/v1/ws/{resolved_ws}/folders/create", {"name": name}),
+        )
+
+        last_error: dict[str, Any] | None = None
+
+        for endpoint, body in attempts:
+            try:
+                data = await client.request(method, endpoint, json=body)
+            except OtaskAPIError as exc:
+                last_error = _normalize_error(exc, method=method, endpoint=endpoint)
+                continue
+
+            folder_info: dict[str, Any] | None = None
+            if isinstance(data, dict):
+                # Extract folder identity from heterogeneous responses
+                for candidate_key in ("folder", "project_folder", "data", "item"):
+                    candidate = data.get(candidate_key)
+                    if isinstance(candidate, dict) and (candidate.get("id") or candidate.get("name")):
+                        folder_info = {
+                            "id": candidate.get("id"),
+                            "name": candidate.get("name") or candidate.get("title"),
+                            "slug": candidate.get("slug"),
+                        }
+                        break
+                if folder_info is None:
+                    # The response itself might be the folder
+                    if data.get("id") or data.get("name"):
+                        folder_info = {
+                            "id": data.get("id"),
+                            "name": data.get("name") or data.get("title"),
+                            "slug": data.get("slug"),
+                        }
+
+            if folder_info is None:
+                last_error = _make_error(
+                    "unrecognized_folder_response",
+                    status_code=None,
+                    detail={"endpoint": endpoint, "raw": data},
+                )
+                continue
+
+            return _normalize_success(
+                method=method,
+                endpoint=endpoint,
+                data={"ok": True, "folder": folder_info},
+            )
+
+        if last_error is not None:
+            return last_error
+        return _make_error(
+            "folder_create_failed",
+            status_code=None,
+            detail={"hint": "No endpoint succeeded; folder may already exist or API may be unavailable"},
+        )
+
+
+    @mcp_server.tool(annotations=_ann())
+    async def otask_project_bootstrap(
+        ws_slug: str,
+        project_name: str,
+        project_description: str | None = None,
+        project_end_at: str | None = None,
+        folder_name: str | None = None,
+        member_ids: list[int] | list[str] | None = None,
+        tasks: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        """Create a project, folder, tasks, and subtasks in a single orchestrated call.
+
+        Reduces ~20-25 separate MCP calls to 1-2 by handling folder resolution,
+        project creation, parallel parent-task creation, and sequential subtask
+        creation internally.
+
+        ``tasks`` list format::
+
+            {
+                "name": "Task name",
+                "description": "<p>...</p>",
+                "priority_id": 4,
+                "end_at": "2026-06-17",
+                "performers": [10117, 11431],
+                "subtasks": [
+                    {"name": "Sub 1", "end_at": "2026-06-13", "performers": [10977]},
+                    ...
+                ]
+            }
+        """
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint="/api/v1/ws/{ws_slug}/projects/create")
+
+        if _is_missing(project_name):
+            return _validation_error(
+                method=method,
+                endpoint=f"/api/v1/ws/{resolved_ws}/projects/create",
+                error="Missing required field: project_name",
+                missing_fields=["project_name"],
+            )
+
+        client = ctx.get_client(config)
+        normalized_member_ids = normalize_member_ids(member_ids)
+        stats: dict[str, Any] = {
+            "project_created": False,
+            "folder_created": False,
+            "folder_used": False,
+            "tasks_created": 0,
+            "subtasks_created": 0,
+            "errors": 0,
+        }
+        errors: list[dict[str, Any]] = []
+
+        # ---- 1. Resolve or create folder ----
+        resolved_folder_id: int | str | None = None
+        folder_result: dict[str, Any] | None = None
+
+        if folder_name is not None and not _is_missing(folder_name):
+            try:
+                folders, _source = await fetch_project_folders(client, resolved_ws)
+            except Exception:
+                folders = []
+            match = None
+            for folder in folders:
+                fname = folder.get("name") or folder.get("title")
+                if isinstance(fname, str) and fname.strip().casefold() == str(folder_name).strip().casefold():
+                    match = folder
+                    break
+            if match is not None:
+                resolved_folder_id = normalize_optional_id(match.get("id"))
+                folder_result = {"id": match.get("id"), "name": match.get("name") or match.get("title")}
+                stats["folder_used"] = True
+            else:
+                # Try to create
+                create_attempts = (
+                    (f"/api/v1/ws/{resolved_ws}/folders", {"name": folder_name}),
+                    (f"/api/v1/ws/{resolved_ws}/project-folders", {"name": folder_name}),
+                    (f"/api/v1/ws/{resolved_ws}/folders/create", {"name": folder_name}),
+                )
+                for f_endpoint, f_body in create_attempts:
+                    try:
+                        f_data = await client.request("POST", f_endpoint, json=f_body)
+                    except OtaskAPIError:
+                        continue
+                    if isinstance(f_data, dict):
+                        for ck in ("folder", "project_folder", "data", "item"):
+                            candidate = f_data.get(ck)
+                            if isinstance(candidate, dict) and (candidate.get("id") or candidate.get("name")):
+                                resolved_folder_id = normalize_optional_id(candidate.get("id"))
+                                folder_result = {"id": candidate.get("id"), "name": candidate.get("name") or candidate.get("title")}
+                                stats["folder_created"] = True
+                                break
+                        if resolved_folder_id is not None:
+                            break
+                        if f_data.get("id") or f_data.get("name"):
+                            resolved_folder_id = normalize_optional_id(f_data.get("id"))
+                            folder_result = {"id": f_data.get("id"), "name": f_data.get("name") or f_data.get("title")}
+                            stats["folder_created"] = True
+                            break
+                # Proceed without folder if creation failed
+
+        # ---- 2. Create project ----
+        create_body = _compact_params({
+            "name": project_name,
+            "description": project_description,
+            "end_at": project_end_at,
+            "member_ids": normalized_member_ids,
+            "folder_id": resolved_folder_id,
+        })
+
+        endpoint = f"/api/v1/ws/{resolved_ws}/projects/create"
+        try:
+            project_data = await client.request(method, endpoint, json=create_body)
+        except OtaskAPIError as exc:
+            if exc.status_code == 500:
+                retry_body = _compact_params({"name": project_name, "description": project_description})
+                try:
+                    project_data = await client.request(method, endpoint, json=retry_body)
+                except OtaskAPIError as retry_exc:
+                    return _normalize_error(retry_exc, method=method, endpoint=endpoint)
+            else:
+                return _normalize_error(exc, method=method, endpoint=endpoint)
+
+        project_slug, project_id = extract_created_project_identity(project_data)
+        if project_id is None and isinstance(project_data, dict):
+            project_id = project_data.get("id")
+        if project_slug is None and isinstance(project_data, dict):
+            project_slug = project_data.get("slug")
+        stats["project_created"] = True
+
+        # ---- 3. Create parent tasks in parallel ----
+        task_list: list[dict[str, Any]] = tasks or []
+        parent_results: list[dict[str, Any] | None] = [None] * len(task_list)
+        semaphore = asyncio.Semaphore(5)
+
+        async def _create_parent(index: int, task_def: dict[str, Any]) -> None:
+            async with semaphore:
+                t_name = task_def.get("name")
+                if _is_missing(t_name):
+                    errors.append({"index": index, "error": "task name missing", "task_def": task_def})
+                    stats["errors"] += 1
+                    return
+                t_body = _compact_params({
+                    "name": t_name,
+                    "project_id": project_id,
+                    "priority_id": task_def.get("priority_id"),
+                    "end_at": task_def.get("end_at"),
+                    "description": task_def.get("description"),
+                    "performers": task_def.get("performers"),
+                })
+                t_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/create"
+                try:
+                    t_data = await client.request("POST", t_endpoint, json=t_body)
+                except OtaskAPIError as t_exc:
+                    errors.append({
+                        "index": index,
+                        "task_name": t_name,
+                        "error": str(t_exc),
+                        "status_code": getattr(t_exc, "status_code", None),
+                    })
+                    stats["errors"] += 1
+                    return
+
+                t_id = None
+                t_slug = None
+                if isinstance(t_data, dict):
+                    t_id = t_data.get("id")
+                    t_slug = t_data.get("slug")
+                    data_inner = t_data.get("data")
+                    if isinstance(data_inner, dict):
+                        if t_id is None:
+                            t_id = data_inner.get("id")
+                        if t_slug is None:
+                            t_slug = data_inner.get("slug")
+
+                parent_results[index] = {
+                    "id": t_id,
+                    "slug": t_slug,
+                    "name": t_name,
+                    "priority_id": task_def.get("priority_id"),
+                    "end_at": task_def.get("end_at"),
+                    "performers": task_def.get("performers"),
+                    "subtasks": [],
+                }
+
+        await asyncio.gather(*[_create_parent(i, td) for i, td in enumerate(task_list)])
+        stats["tasks_created"] = sum(1 for r in parent_results if r is not None)
+
+        # ---- 4. Create subtasks sequentially per parent, concurrently across parents ----
+
+        async def _create_subtasks(
+            parent_index: int,
+            parent_record: dict[str, Any],
+            subtask_defs: list[dict[str, Any]],
+        ) -> None:
+            parent_id = parent_record.get("id")
+            if parent_id is None:
+                for sd in subtask_defs:
+                    errors.append({
+                        "parent_index": parent_index,
+                        "parent_name": parent_record.get("name"),
+                        "subtask_name": sd.get("name"),
+                        "error": "Parent task has no id; cannot set parent",
+                    })
+                    stats["errors"] += 1
+                return
+
+            for sd in subtask_defs:
+                sub_name = sd.get("name")
+                if _is_missing(sub_name):
+                    errors.append({
+                        "parent_index": parent_index,
+                        "error": "subtask name missing",
+                        "subtask_def": sd,
+                    })
+                    stats["errors"] += 1
+                    continue
+
+                sub_body = _compact_params({
+                    "name": sub_name,
+                    "project_id": project_id,
+                    "priority_id": sd.get("priority_id"),
+                    "end_at": sd.get("end_at"),
+                    "description": sd.get("description"),
+                    "performers": sd.get("performers"),
+                })
+                sub_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/create"
+                try:
+                    sub_data = await client.request("POST", sub_endpoint, json=sub_body)
+                except OtaskAPIError as sub_exc:
+                    errors.append({
+                        "parent_index": parent_index,
+                        "parent_name": parent_record.get("name"),
+                        "subtask_name": sub_name,
+                        "error": str(sub_exc),
+                        "status_code": getattr(sub_exc, "status_code", None),
+                    })
+                    stats["errors"] += 1
+                    continue
+
+                child_id = None
+                child_slug = None
+                if isinstance(sub_data, dict):
+                    child_id = sub_data.get("id")
+                    child_slug = sub_data.get("slug")
+                    data_inner = sub_data.get("data")
+                    if isinstance(data_inner, dict):
+                        if child_id is None:
+                            child_id = data_inner.get("id")
+                        if child_slug is None:
+                            child_slug = data_inner.get("slug")
+
+                if child_id is None:
+                    errors.append({
+                        "parent_index": parent_index,
+                        "parent_name": parent_record.get("name"),
+                        "subtask_name": sub_name,
+                        "error": "Subtask created but no id returned; skipping parent link",
+                    })
+                    stats["errors"] += 1
+                    continue
+
+                # Set parent
+                parent_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{child_slug or child_id}/set-parent"
+                try:
+                    await client.request("POST", parent_endpoint, json={"parent_id": parent_id})
+                except OtaskAPIError as p_exc:
+                    errors.append({
+                        "parent_index": parent_index,
+                        "parent_name": parent_record.get("name"),
+                        "subtask_name": sub_name,
+                        "error": f"Failed to set parent: {p_exc}",
+                        "status_code": getattr(p_exc, "status_code", None),
+                    })
+                    stats["errors"] += 1
+
+                child_record = {
+                    "id": child_id,
+                    "slug": child_slug,
+                    "name": sub_name,
+                    "priority_id": sd.get("priority_id"),
+                    "end_at": sd.get("end_at"),
+                    "performers": sd.get("performers"),
+                }
+                parent_record["subtasks"].append(child_record)
+                stats["subtasks_created"] += 1
+
+        subtask_coros: list = []
+        for i, record in enumerate(parent_results):
+            if record is None:
+                continue
+            sub_defs = task_list[i].get("subtasks", []) if i < len(task_list) else []
+            if not isinstance(sub_defs, list) or not sub_defs:
+                continue
+            subtask_coros.append(_create_subtasks(i, record, sub_defs))
+
+        if subtask_coros:
+            await asyncio.gather(*subtask_coros)
+
+        # ---- 5. Build response ----
+        project_info: dict[str, Any] = {
+            "id": project_id,
+            "slug": project_slug,
+            "name": project_name,
+        }
+        if folder_result is not None:
+            project_info["folder"] = folder_result
+
+        return _normalize_success(
+            method=method,
+            endpoint=endpoint,
+            data={
+                "ok": True,
+                "project": project_info,
+                "tasks": [r for r in parent_results if r is not None],
+                "stats": stats,
+                "errors": errors,
+            },
         )
 
 
@@ -1937,5 +2411,5 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    return {"otask_projects_list": otask_projects_list, "otask_project_get": otask_project_get, "otask_project_folders_list": otask_project_folders_list, "otask_project_boards_list": otask_project_boards_list, "otask_project_boards_compact_list": otask_project_boards_compact_list, "otask_project_board_columns_list": otask_project_board_columns_list, "otask_project_board_tasks_list": otask_project_board_tasks_list, "otask_board_snapshot": otask_board_snapshot, "otask_report_members": otask_report_members, "otask_report_projects": otask_report_projects, "otask_report_tasks": otask_report_tasks, "otask_report_subtasks": otask_report_subtasks, "otask_project_create": otask_project_create, "otask_project_patch": otask_project_patch, "otask_project_update": otask_project_update, "otask_project_close": otask_project_close, "otask_project_delete": otask_project_delete, "otask_project_statistics": otask_project_statistics, "otask_project_tasks": otask_project_tasks, "otask_project_summary": otask_project_summary, "otask_project_update_tags": otask_project_update_tags, "otask_board_create": otask_board_create, "otask_board_update": otask_board_update, "otask_board_delete": otask_board_delete, "otask_board_tasks": otask_board_tasks, "otask_projects_export": otask_projects_export, "otask_projects_import_example": otask_projects_import_example, "otask_project_notes": otask_project_notes, "otask_project_note_create": otask_project_note_create, "otask_project_note_update": otask_project_note_update, "otask_project_note_delete": otask_project_note_delete, "otask_project_media": otask_project_media, "otask_project_media_create_folder": otask_project_media_create_folder, "otask_project_media_destroy": otask_project_media_destroy, "otask_project_applications": otask_project_applications, "otask_project_payments": otask_project_payments, "otask_project_payment_create": otask_project_payment_create, "otask_project_update_description": otask_project_update_description, "otask_project_update_pinned": otask_project_update_pinned}
+    return {"otask_projects_list": otask_projects_list, "otask_project_get": otask_project_get, "otask_project_folders_list": otask_project_folders_list, "otask_project_folder_create": otask_project_folder_create, "otask_project_bootstrap": otask_project_bootstrap, "otask_project_boards_list": otask_project_boards_list, "otask_project_boards_compact_list": otask_project_boards_compact_list, "otask_project_board_columns_list": otask_project_board_columns_list, "otask_project_board_tasks_list": otask_project_board_tasks_list, "otask_board_snapshot": otask_board_snapshot, "otask_report_members": otask_report_members, "otask_report_projects": otask_report_projects, "otask_report_tasks": otask_report_tasks, "otask_report_subtasks": otask_report_subtasks, "otask_project_create": otask_project_create, "otask_project_patch": otask_project_patch, "otask_project_update": otask_project_update, "otask_project_close": otask_project_close, "otask_project_delete": otask_project_delete, "otask_project_statistics": otask_project_statistics, "otask_project_tasks": otask_project_tasks, "otask_project_summary": otask_project_summary, "otask_project_update_tags": otask_project_update_tags, "otask_board_create": otask_board_create, "otask_board_update": otask_board_update, "otask_board_delete": otask_board_delete, "otask_board_tasks": otask_board_tasks, "otask_projects_export": otask_projects_export, "otask_projects_import_example": otask_projects_import_example, "otask_project_notes": otask_project_notes, "otask_project_note_create": otask_project_note_create, "otask_project_note_update": otask_project_note_update, "otask_project_note_delete": otask_project_note_delete, "otask_project_media": otask_project_media, "otask_project_media_create_folder": otask_project_media_create_folder, "otask_project_media_destroy": otask_project_media_destroy, "otask_project_applications": otask_project_applications, "otask_project_payments": otask_project_payments, "otask_project_payment_create": otask_project_payment_create, "otask_project_update_description": otask_project_update_description, "otask_project_update_pinned": otask_project_update_pinned}
 

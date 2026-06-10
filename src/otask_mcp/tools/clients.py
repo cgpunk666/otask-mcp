@@ -40,6 +40,8 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         f"""List clients with optional pagination and search filters.
 
         {LIST_PAGINATION_DOC}
+        Note: clients API endpoints may return 404 on legacy workspaces.
+        This tool falls back to /clients/all when needed.
         """
 
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
@@ -95,7 +97,10 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         description: str | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Create a client. Only ``name`` is required."""
+        """Create a client. Only ``name`` is required.
+
+        Note: clients API may be unavailable (returns 404) on legacy workspaces.
+        """
 
         method = "POST"
         config = ctx.config_factory()
@@ -128,7 +133,6 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
     async def otask_client_update(
@@ -140,7 +144,10 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         company_name: str | None = None,
         description: str | None = None,
     ) -> dict[str, Any]:
-        """Update a client by slug."""
+        """Update a client by slug.
+
+        Note: clients API may be unavailable (returns 404) on legacy workspaces.
+        """
 
         method = "POST"
         config = ctx.config_factory()
@@ -166,14 +173,16 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     async def otask_clients_export(
         ws_slug: str | None = None,
         format: str | None = None,
     ) -> dict[str, Any]:
-        """Export clients from a workspace."""
+        """Export clients from a workspace.
+
+        Note: clients API may be unavailable (returns 404) on legacy workspaces.
+        """
 
         method = "POST"
         config = ctx.config_factory()
@@ -189,7 +198,6 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann())
     async def otask_clients_import(
@@ -197,7 +205,10 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         format: str | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Import clients from CSV/spreadsheet payload."""
+        """Import clients from CSV/spreadsheet payload.
+
+        Note: clients API may be unavailable (returns 404) on legacy workspaces.
+        """
 
         method = "POST"
         config = ctx.config_factory()
@@ -212,11 +223,13 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     async def otask_clients_import_example(ws_slug: str | None = None) -> dict[str, Any]:
-        """Download an example file for client import."""
+        """Download an example file for client import.
+
+        Note: clients API may be unavailable (returns 404) on legacy workspaces.
+        """
 
         method = "POST"
         config = ctx.config_factory()
@@ -230,7 +243,6 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(de=True, idi=True))
     async def otask_clients_delete(
@@ -238,7 +250,10 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         ids: list[int | str] | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Bulk-delete clients."""
+        """Bulk-delete clients.
+
+        Note: clients API may be unavailable (returns 404) on legacy workspaces.
+        """
 
         method = "DELETE"
         config = ctx.config_factory()
@@ -254,7 +269,6 @@ def register_clients_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         data, err = await _do_request(client, config, method, endpoint, json={"lists": effective_ids})
         if err is not None:
             return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     return {

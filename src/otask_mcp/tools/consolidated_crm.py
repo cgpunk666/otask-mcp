@@ -9,8 +9,7 @@ from mcp.types import ToolAnnotations as _TA
 
 from otask_mcp.tools._crm_bulk_delete import (
     apply_delete_verification_meta,
-    find_companies_still_present,
-    find_contacts_still_present,
+    delete_and_verify_with_retry,
     resolve_company_ids_for_bulk_delete,
     resolve_contact_ids_for_bulk_delete,
 )
@@ -260,18 +259,20 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
                     endpoint=endpoint,
                     error="company_ids, ids, or company_slugs must not be empty",
                 )
-            try:
-                data = await client.request(method, endpoint, json={"lists": effective_ids})
-            except OtaskAPIError as exc:
-                return _normalize_error(exc, method=method, endpoint=endpoint)
-            result = _normalize_success(method=method, endpoint=endpoint, data=data)
-            still = await find_companies_still_present(client, resolved_ws, effective_ids)
+            still, temp_errors = await delete_and_verify_with_retry(
+                client, config, resolved_ws,
+                entity="companies",
+                endpoint=endpoint,
+                effective_ids=effective_ids,
+            )
+            result = _normalize_success(method=method, endpoint=endpoint, data={"deleted": len(effective_ids)})
+            resolve_with_temp = resolve_errors + [f"temp_error:{e}" for e in temp_errors] if temp_errors else resolve_errors
             return apply_delete_verification_meta(
                 result,
                 entity_label="company",
                 requested_ids=effective_ids,
                 still_present_ids=still,
-                resolve_errors=resolve_errors or None,
+                resolve_errors=resolve_with_temp or None,
             )
 
         if action == "update":
@@ -504,18 +505,20 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
                     endpoint=endpoint,
                     error="contact_ids, ids, or contact_slugs must not be empty",
                 )
-            try:
-                data = await client.request(method, endpoint, json={"lists": effective_ids})
-            except OtaskAPIError as exc:
-                return _normalize_error(exc, method=method, endpoint=endpoint)
-            result = _normalize_success(method=method, endpoint=endpoint, data=data)
-            still = await find_contacts_still_present(client, resolved_ws, effective_ids)
+            still, temp_errors = await delete_and_verify_with_retry(
+                client, config, resolved_ws,
+                entity="contacts",
+                endpoint=endpoint,
+                effective_ids=effective_ids,
+            )
+            result = _normalize_success(method=method, endpoint=endpoint, data={"deleted": len(effective_ids)})
+            resolve_with_temp = resolve_errors + [f"temp_error:{e}" for e in temp_errors] if temp_errors else resolve_errors
             return apply_delete_verification_meta(
                 result,
                 entity_label="contact",
                 requested_ids=effective_ids,
                 still_present_ids=still,
-                resolve_errors=resolve_errors or None,
+                resolve_errors=resolve_with_temp or None,
             )
 
         return _validation_error(
@@ -767,8 +770,28 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
                     error="deal_slug is required for delete action",
                     missing_fields=["deal_slug"],
                 )
-            endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=deal_slug)
             client = ctx.get_client(config)
+
+            # Resolve slug to numeric ID when the API expects numeric path segments
+            resolved_slug = str(deal_slug).strip()
+            if not resolved_slug.isdigit():
+                listed_deals, list_err = await _do_request(
+                    client, config, "GET",
+                    f"/api/v1/ws/{resolved_ws}/crm/deals",
+                    params={"per_page": 100},
+                    ws_slug=resolved_ws,
+                )
+                if list_err is None and isinstance(listed_deals, dict):
+                    raw_items = listed_deals.get("data") or listed_deals.get("items") or []
+                    if isinstance(raw_items, list):
+                        for item in raw_items:
+                            if isinstance(item, dict) and item.get("slug") == resolved_slug:
+                                numeric_id = item.get("id")
+                                if numeric_id is not None:
+                                    resolved_slug = str(numeric_id)
+                                break
+
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=resolved_slug)
             data, err = await _do_request(client, config, method, endpoint)
             if err is not None:
                 return err

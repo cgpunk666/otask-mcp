@@ -18,6 +18,7 @@ from ..server_core import (
     _validation_error,
 )
 from ._envelopes import (
+    _task_board_column_id,
     attach_create_response_meta,
     build_task_move_update_body,
     extract_created_task_identity,
@@ -815,13 +816,68 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
+    async def _fallback_move_via_update(
+        client: Any, config: Any, ws_slug: str, task_slug: str,
+        board_column_id: int | str, move_endpoint: str, update_endpoint: str,
+    ) -> dict[str, Any]:
+        """Fallback: move task via update when the native move endpoint fails or doesn't persist."""
+        get_endpoint = f"/api/v1/ws/{ws_slug}/tasks/{task_slug}"
+        current_data, get_err = await _do_request(client, config, "GET", get_endpoint, ws_slug=ws_slug)
+        if get_err is not None:
+            return get_err
+
+        task_obj = extract_task_object(current_data)
+        merged_body = build_task_move_update_body(task_obj, board_column_id)
+        data, update_err = await _do_request(
+            client, config, "POST", update_endpoint, json=merged_body, ws_slug=ws_slug,
+        )
+        if update_err is not None:
+            update_err["hint"] = (
+                "Kanban move endpoint unavailable; tried POST /tasks/{slug}/update with "
+                "merged board_column_id. Verify column id via otask_project_boards_compact_list."
+            )
+            update_err["alternative_tool"] = "otask_project_boards_compact_list"
+            return update_err
+
+        result = _normalize_success(method="POST", endpoint=update_endpoint, data=data)
+        result["fallback"] = True
+        result["fallback_from"] = move_endpoint
+        return result
+
+
+    async def _verify_move_took_effect(
+        client: Any, config: Any, ws_slug: str, task_slug: str,
+        expected_column_id: int,
+    ) -> tuple[bool, dict[str, Any] | None]:
+        """Verify the move actually changed board_column_id by fetching the task."""
+        verify_endpoint = f"/api/v1/ws/{ws_slug}/tasks/{task_slug}"
+        verify_data, verify_err = await _do_request(
+            client, config, "GET", verify_endpoint, ws_slug=ws_slug,
+        )
+        if verify_err is not None:
+            return True, None  # can't verify — assume success
+
+        task_obj = extract_task_object(verify_data)
+        current_id = _task_board_column_id(task_obj)
+        if current_id == expected_column_id:
+            return True, None  # correctly persisted
+
+        return False, verify_data
+
+
     @mcp_server.tool(annotations=_ann(idi=True))
     async def otask_task_move(
         task_slug: str,
         board_column_id: int | str,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Move an oTask task to a different kanban column."""
+        """Move an oTask task to a different kanban column.
+
+        WARNING: When the native move endpoint returns 404 (known upstream issue),
+        this tool falls back to a full task-update with merged board_column_id.
+        The fallback may unintentionally overwrite other task fields with stale
+        cached data. Verify the task after move to ensure no data loss.
+        """
 
         method = "POST"
         config = shared.ctx.config_factory()
@@ -840,26 +896,12 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
             if err.get("status_code") != 404:
                 return err
 
-            get_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}"
-            current_data, get_err = await _do_request(client, config, "GET", get_endpoint, ws_slug=resolved_ws)
-            if get_err is not None:
-                return get_err
+            return await _fallback_move_via_update(client, config, resolved_ws, task_slug, board_column_id, move_endpoint, update_endpoint)
 
-            task_obj = extract_task_object(current_data)
-            merged_body = build_task_move_update_body(task_obj, board_column_id)
-            data, update_err = await _do_request(client, config, "POST", update_endpoint, json=merged_body, ws_slug=resolved_ws)
-            if update_err is not None:
-                update_err["hint"] = (
-                    "Kanban move endpoint unavailable; tried POST /tasks/{slug}/update with "
-                    "merged board_column_id. Verify column id via otask_project_boards_compact_list."
-                )
-                update_err["alternative_tool"] = "otask_project_boards_compact_list"
-                return update_err
-
-            result = _normalize_success(method="POST", endpoint=update_endpoint, data=data)
-            result["fallback"] = True
-            result["fallback_from"] = move_endpoint
-            return result
+        if isinstance(board_column_id, int):
+            verified, err = await _verify_move_took_effect(client, config, resolved_ws, task_slug, board_column_id)
+            if not verified:
+                return await _fallback_move_via_update(client, config, resolved_ws, task_slug, board_column_id, move_endpoint, update_endpoint)
 
         return _normalize_success(method=method, endpoint=move_endpoint, data=data)
 

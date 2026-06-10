@@ -147,7 +147,16 @@ def register_storage_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         ws_slug: str | None = None,
         folder_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Upload a file to storage from a local path."""
+        """Upload a file to storage from a local path.
+
+        Note: the upstream storage upload endpoint returns HTTP 500 for ALL
+        requests due to a YandexCloud integration issue on the oTask server
+        side. This is a pure upstream bug — no client-side workaround is
+        available. The tool retries with alternative payload structures in
+        case the cause is MIME-type or encoding related, but most 500 errors
+        will persist regardless of the payload format. When the underlying
+        service is healthy this tool works normally.
+        """
 
         method = "POST"
         config = ctx.config_factory()

@@ -517,8 +517,13 @@ async def execute_otask_call(
             ),
         )
 
+    # Accept confirm_destructive at gateway level OR inside domain tool args.
+    # Agents often pass it inside args (the domain tool's params), but the gateway
+    # places it at the otask_call level. Accept both so neither is silently ignored.
+    effective_confirm = confirm_destructive or bool(kwargs.pop("confirm_destructive", False))
+
     if classify_destructive_call(tool_name, kwargs, tool_obj=tool_obj):
-        if not confirm_destructive:
+        if not effective_confirm:
             return await build_destructive_confirmation(
                 mcp_server,
                 tool_name=tool_name,
@@ -536,6 +541,25 @@ async def execute_otask_call(
                 if data is not None:
                     result["data"] = compact_fn(data)
         return result
+    except TypeError as exc:
+        msg = str(exc)
+        missing_fields: list[str] = []
+        if "missing" in msg and "required" in msg:
+            m = re.search(r"missing \d+ required positional arguments?: '(.+)'", msg)
+            if m:
+                missing_fields = [p.strip("'") for p in m.group(1).split("' and '")]
+        return {
+            "ok": False,
+            "error": f"otask_call: missing required arguments for '{tool_name}' — {msg}",
+            "tool_name": tool_name,
+            "missing_args": missing_fields,
+            "hint": (
+                "The tool expects these as positional arguments. "
+                "Pass them inside the 'args' dict, e.g. "
+                f"otask_call(tool_name='{tool_name}', args={{..., {', '.join(f'{f}=...' for f in missing_fields) or 'param'}: ...}})."
+            ),
+            "_meta": {"ok": False, "error_type": "TypeError", "tool_name": tool_name},
+        }
     except Exception as exc:
         return _make_error(
             f"otask_call failed for '{tool_name}': {exc}",
