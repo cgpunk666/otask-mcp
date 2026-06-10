@@ -1554,12 +1554,12 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
                             if followup.get("ok") and followup.get("data") is not None:
                                 data = followup["data"]
                                 result["data"] = data
-                        await _fetch_and_attach_project_board(client, resolved_ws, data, result)
                         attach_create_response_meta(
                             result,
                             data,
                             project_identity=extract_created_project_identity(data),
                         )
+                        await _fetch_and_attach_project_board(client, resolved_ws, data, result)
                         return result
                     except OtaskAPIError as retry_exc:
                         exc = retry_exc
@@ -1589,12 +1589,13 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             if followup.get("ok") and followup.get("data") is not None:
                 data = followup["data"]
                 result["data"] = data
-        await _fetch_and_attach_project_board(client, resolved_ws, data, result)
+        # Attach project identity BEFORE board fetch — board 404 must not swallow id/slug.
         attach_create_response_meta(
             result,
             data,
             project_identity=extract_created_project_identity(data),
         )
+        await _fetch_and_attach_project_board(client, resolved_ws, data, result)
         return result
 
     @mcp_server.tool(annotations=_ann(idi=True))

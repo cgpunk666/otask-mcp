@@ -50,6 +50,81 @@ from ._tasks_helpers import (
 )
 from ._validation import validate_iso_date
 
+# ── Deep-search helpers for standardized API responses ───────────────────
+
+_DEEP_SEARCH_MAX_NODES = 128
+
+
+def _deep_find_project_id(payload: dict) -> int | str | None:
+    """Search deeply nested API responses for ``project_id`` or ``project.id``.
+
+    Handles standardized shapes such as ``data.task.project_id``,
+    ``data.data.task.project.id``, etc., that the flat 4-way check cannot
+    reach.  Uses breadth-first search bounded by ``_DEEP_SEARCH_MAX_NODES``.
+    """
+    stack: list = [payload]
+    seen: set[int] = set()
+    max_nodes = _DEEP_SEARCH_MAX_NODES
+    while stack and max_nodes > 0:
+        max_nodes -= 1
+        node = stack.pop()
+        node_id = id(node)
+        if node_id in seen:
+            continue
+        seen.add(node_id)
+        if isinstance(node, dict):
+            # Direct project_id at this level
+            pid = node.get("project_id")
+            if pid is not None:
+                return pid
+            # Nested project dict with id
+            proj = node.get("project")
+            if isinstance(proj, dict):
+                proj_id = proj.get("id")
+                if proj_id is not None:
+                    return proj_id
+            for value in node.values():
+                if isinstance(value, (dict, list)):
+                    stack.append(value)
+        elif isinstance(node, list):
+            for item in node:
+                if isinstance(item, (dict, list)):
+                    stack.append(item)
+    return None
+
+
+def _deep_find_numeric_id(payload: dict) -> int | None:
+    """Search deeply nested API responses for a numeric ``id`` field.
+
+    Chases ``data.task.id``, ``data.data.task.id``, etc.  Returns the first
+    numeric id found, or ``None``.
+    """
+    stack: list = [payload]
+    seen: set[int] = set()
+    max_nodes = _DEEP_SEARCH_MAX_NODES
+    while stack and max_nodes > 0:
+        max_nodes -= 1
+        node = stack.pop()
+        node_id = id(node)
+        if node_id in seen:
+            continue
+        seen.add(node_id)
+        if isinstance(node, dict):
+            raw = node.get("id")
+            if raw is not None:
+                try:
+                    return int(raw)
+                except (ValueError, TypeError):
+                    pass
+            for value in node.values():
+                if isinstance(value, (dict, list)):
+                    stack.append(value)
+        elif isinstance(node, list):
+            for item in node:
+                if isinstance(item, (dict, list)):
+                    stack.append(item)
+    return None
+
 
 def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -> dict[str, Any]:
     """Register tools; ``shared`` holds ctx and registration-time caches."""
@@ -232,6 +307,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
                         if isinstance(parent_data.get("data"), dict) and isinstance(parent_data.get("data", {}).get("project"), dict)
                         else None
                     )
+                    or _deep_find_project_id(parent_data)
                 )
                 if _pid is not None:
                     effective_project_id = _pid
@@ -324,6 +400,11 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
                 and "id" in task_data["data"]
             ):
                 resolved_parent_id = int(task_data["data"]["id"])
+            else:
+                # Deep search: response may be nested as data.task.id or data.data.task.id
+                found_id = _deep_find_numeric_id(task_data)
+                if found_id is not None:
+                    resolved_parent_id = found_id
 
         if resolved_parent_id is None:
             return {
