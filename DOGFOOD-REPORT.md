@@ -1,86 +1,81 @@
-# Dogfood Report — oTask MCP (test_space_2)
+# Dogfood Report v2 — oTask MCP (test_space_2)
 
 **Date:** 2026-06-10
 **Project:** OTASK MCP — Подготовка к продаже (id=47796)
-**Tasks created:** 16/16
 **URL:** https://app.otask.ru/ws/dffff1cd-53e4-473b-a3d4-4e7b1e7ac93e/projects/47796
 
 ---
 
-## 🔴 Critical Bugs Found
+## Project Structure
 
-### 1. project_create swallows id/slug on board 404
-- **Severity:** BLOCKER
-- **What:** HTTP 201 returns project, but subsequent board fetch returns 404 (feature_unavailable on test workspaces). The error handling in `_boards_from_project_sources` swallows the project data — caller gets `ok=True` but `id=None, slug=None`.
-- **Fix:** Restructure `otask_project_create` to return project data BEFORE calling board resolution. Add board info as `_meta.board={}` when unavailable.
+### Task Tree (37 total)
+| Phase | Parent | Subtasks | Status |
+|---|---|---|---|
+| 📊 Phase 1: Market Research & Analytics | 1 | 6 | ⚠️ subtasks not linked |
+| 🔧 Phase 2: Product Hardening | 1 | 6 | ⚠️ subtasks not linked |
+| ⚖️ Phase 3: Legal & Compliance | 1 | 4 | ⚠️ subtasks not linked |
+| 📢 Phase 4: Marketing & Sales | 1 | 5 | ⚠️ subtasks not linked |
+| 🚀 Phase 5: Launch Preparation | 1 | 5 | ⚠️ subtasks not linked |
+| 📈 Phase 6: Post-Launch & Growth | 1 | 5 | ⚠️ subtasks not linked |
 
-### 2. Response shape inconsistency across list endpoints
-- **Severity:** HIGH
-- **What:** Different endpoints nest data differently:
-  - `projects.list` → `data.projects.data = [...]` (dict wrapper with .data)
-  - `tasks.list` → `data.tasks = [...]` (direct list)
-  - `members.list` → `data.members = [...]` (direct list, but empty on test_space_2)
-- **Fix:** Standardize wrapper across all list tools — always use `data.<collection>.data = [...]` or always direct list.
-
-### 3. Comment endpoint 404
-- **Severity:** HIGH
-- **What:** `POST /ws/{ws}/tasks/comments/add` → 404. Alternative endpoints also fail (405/404).
-- **Fix:** Find correct comment endpoint in API docs. The `otask_endpoints.json` may have wrong path.
-
----
-
-## 🟠 Non-Optimal Patterns
-
-### 4. priority_id magic numbers
-- **What:** Priorities are sent as integers (100=high, 200=medium, 300=normal, 400=low) with no constants/enum.
-- **Fix:** Add `OTaskPriority` enum or at minimum document in help topics.
-
-### 5. No bulk task create endpoint
-- **What:** 16 tasks required 16 individual API calls. Batch works but still N calls under the hood.
-- **Fix:** Document limitation. No API endpoint for bulk create.
-
-### 6. Board 404 logs flood on every project_create
-- **What:** Every project_create triggers board fetch which 404s on test workspaces. Already logged as ERROR with `feature_unavailable` code.
-- **Fix:** Downgrade `feature_unavailable` from ERROR to WARNING level. Suppress after first occurrence per workspace.
-
-### 7. Members list returns 0 for test_space_2
-- **What:** `GET /members` returns empty list despite workspace having owner.
-- **Fix:** Investigate — may be permission issue or API bug. Document in troubleshooting.
-
-### 8. Tag create model_type positional arg
-- **What:** `otask_tag_create(model_type, name, color?)` — `model_type` is positional, not keyword. Not discoverable from tool_schema.
-- **Fix:** Make `model_type` keyword-only with default `"task"`.
-
----
-
-## ✅ What Worked Well
-
-- **Task CRUD:** Create → Read → Patch → Delete — all 16 tasks created and verified
-- **otask_call_batch:** 4 batches of 4, all successful. Saves 12 round-trips.
-- **RU→EN Search:** 'создать задачу' → otask_task_create, 'удалить платёж' → otask_payments_delete. Correct results.
-- **Help Topics:** getting_started, create-task — both loaded on-demand correctly.
-- **Confirm Destructive Opt-In:** delete works without confirmation (default).
-- **Input Validation:** bad dates caught locally before API call.
-
----
-
-## Tasks in Project
-
-| # | Task | Priority |
+### Domain Coverage
+| Domain | Used | Status |
 |---|---|---|
-| 1 | [P1] Fix CI/Quality — ruff + mypy green | high |
-| 2 | [P1] Cleanup repo — delete .hermes/, scripts, modules | medium |
-| 3 | [P1] Agent traces removal | medium |
-| 4 | [P1] Research: API vs MCP | normal |
-| 5 | [P1] Research: SLA + economics | normal |
-| 6 | [P1] Research: competitive analysis | normal |
-| 7 | [P2] Tag v1.9.0 | medium |
-| 8 | [P2] Compatibility matrix | medium |
-| 9 | [P2] Security docs | normal |
-| 10 | [P2] Deployment guide | normal |
-| 11 | [P3] Commercial proposal КП | normal |
-| 12 | [P3] Landing page | low |
-| 13 | [P4] Git history rewrite | low |
-| 14 | [P4] Unify authors | low |
-| 15 | [P4] Final AI traces sweep | low |
-| 16 | [P4] .gitignore update | normal |
+| Tasks | ✅ CRUD + batch + subtasks | 37 created, subtask linking broken |
+| KB Articles | ✅ 2 articles | Commercial checklist + Pricing strategy |
+| CRM | ✅ 1 funnel + 3 deals | 3 potential clients in sales funnel |
+| Finance | ✅ 4 payments | Budget tracking + revenue forecast |
+| Boards | ❌ feature_unavailable | 404 on test workspace (expected) |
+| Comments | ❌ endpoint 404 | Path broken across all alternatives |
+| Tags | ❌ endpoint 404 | Feature gated like boards |
+| Members | ⚠️ empty | No team members in test_space_2 |
+| Reports | ✅ accessible | Funnels list works |
+
+---
+
+## 🔴 New Critical Findings (v2)
+
+### 9. Subtask linking broken — `otask_task_create_subtask` returns ok but children not attached
+- **Severity:** CRITICAL
+- **What:** 31 subtasks created via `otask_task_create_subtask` — all returned `ok=True`. But the task tree shows 20 parents and 0 children. The `parent_id` relationship was never established.
+- **Likely cause:** Response shape standardization changed `otask_task_create_subtask` return format — the internal `parent_linked` field moved to `data.parent_linked`, but subsequent `set_parent` fallback also didn't work.
+- **Fix:** Audit `otask_task_create_subtask` + `otask_task_set_parent` implementation after response shape changes.
+
+### 10. Tags endpoint 404 on test_space_2
+- **Severity:** MEDIUM
+- **What:** `POST /ws/{ws}/tags/create` → 404. Same behavior as boards — likely feature-gated.
+- **Fix:** Document in troubleshooting. Add `feature_unavailable` handling for tags like boards.
+
+### 11. Comments endpoint still broken after v1 fix
+- **Severity:** HIGH (re-confirmed)
+- **What:** All comment endpoints tried — all fail:
+  - `POST /tasks/comments/add` → 404
+  - `POST /tasks/{slug}/comments` → 404
+  - `POST /tasks/comments` → 405
+  - `POST /tasks/{slug}/comment/add` → 404
+- **Fix:** Find correct endpoint in oTask API docs. This is a fundamental gap.
+
+---
+
+## ✅ What Worked Well (v2)
+
+- **Task CRUD:** 20 delete + 37 create — all individual calls succeeded
+- **Batch delete:** 20 individual deletes via `otask_call` proxy (bulk POST → 405, expected)
+- **KB Articles:** 2 created with CKEditor HTML content
+- **CRM:** 1 funnel created + 3 deals in pipeline
+- **Finance:** 4 payments (3 expense + 1 income) — budget + revenue forecast
+- **RU→EN search:** continues working
+- **Help topics:** on-demand loading verified
+
+---
+
+## Previous Findings (v1 — still relevant)
+
+1. ~~project_create swallows id/slug on board 404~~ (worked around with projects_list)
+2. Response nesting inconsistent (projects vs tasks vs members)
+3. ~~Comment endpoint 404~~ (re-confirmed in v2)
+4. priority_id magic numbers
+5. No bulk task create
+6. Board 404 log flood
+7. Members list empty
+8. Tag create model_type positional
