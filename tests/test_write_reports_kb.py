@@ -204,7 +204,7 @@ async def test_article_delete_uses_expected_endpoint(fake_setup: dict[str, Any])
 
     assert result["ok"] is True
     assert result["method"] == "DELETE"
-    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles/art-42"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles/art-42/delete"
     requests = fake_setup["clients"][-1].requests
     assert requests[0] == {
         "method": "POST",
@@ -214,7 +214,7 @@ async def test_article_delete_uses_expected_endpoint(fake_setup: dict[str, Any])
     }
     assert requests[1] == {
         "method": "DELETE",
-        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles/art-42",
+        "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/articles/art-42/delete",
         "params": None,
     }
 
@@ -222,7 +222,7 @@ async def test_article_delete_uses_expected_endpoint(fake_setup: dict[str, Any])
 async def test_article_delete_uses_explicit_workspace(fake_setup: dict[str, Any]) -> None:
     result = await server.otask_article_delete("art-7", ws_slug="00000000-0000-0000-0000-000000000013")
 
-    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000013/articles/art-7"
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000013/articles/art-7/delete"
 
 
 # ---------------------------------------------------------------------------
@@ -239,7 +239,7 @@ async def test_article_delete_uses_explicit_workspace(fake_setup: dict[str, Any]
         (server.otask_report_subtasks, {"task_slug": "t-1"}, "/api/v1/ws/{ws_slug}/reports/tasks/{task_slug}"),
         (server.otask_article_create, {"name": "Test"}, "/api/v1/ws/{ws_slug}/articles"),
         (server.otask_article_update, {"article_slug": "a-1", "name": "Test"}, "/api/v1/ws/{ws_slug}/articles/{article_slug}/update"),
-        (server.otask_article_delete, {"article_slug": "a-1"}, "/api/v1/ws/{ws_slug}/articles/{article_slug}"),
+        (server.otask_article_delete, {"article_slug": "a-1"}, "/api/v1/ws/{ws_slug}/articles/{article_slug}/delete"),
     ],
 )
 async def test_new_write_tools_return_safe_error_when_ws_missing(
@@ -254,5 +254,4 @@ async def test_new_write_tools_return_safe_error_when_ws_missing(
     assert result["method"] in ("POST", "DELETE")
     assert result["endpoint"] == endpoint
     assert fake_setup["clients"] == []
-
 

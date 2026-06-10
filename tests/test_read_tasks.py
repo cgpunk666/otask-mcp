@@ -115,7 +115,7 @@ async def test_tasks_compact_list_extracts_nested_tasks_and_preserves_cyrillic(f
             "url": None,
         }
     ]
-    assert result["data"]["pagination"] == {"page": 1, "total": 1, "fetched_pages": 1}
+    assert result["_meta"]["pagination"] == {"page": 1, "total": 1, "fetched_pages": 1}
     assert "????" not in repr(result)
     assert "raw" not in result["data"]
     assert last_request(fake_setup) == {
@@ -135,8 +135,8 @@ async def test_tasks_compact_list_can_include_raw_response(fake_setup: dict[str,
     assert result["data"]["items"][0]["column_name"] is None
     assert result["data"]["items"][0]["status_name"] is None
     assert result["data"]["raw"] == fake_setup["response"]
-    assert result["data"]["meta"] == {"links": {"next": None}}
-    assert result["data"]["pagination"] == {"has_more": False, "fetched_pages": 1}
+    assert result["_meta"]["meta"]["links"] == {"next": None}
+    assert result["_meta"]["pagination"] == {"has_more": False, "fetched_pages": 1}
 
 
 async def test_tasks_compact_list_strict_performer_filters_out_non_assignee(fake_setup: dict[str, Any]) -> None:
@@ -296,7 +296,7 @@ async def test_tasks_compact_list_auto_paginates_with_max_pages(monkeypatch: pyt
 
     assert result["ok"] is True
     assert [x["slug"] for x in result["data"]["items"]] == ["p1", "p1-2", "p2"]
-    assert result["data"]["pagination"] == {"fetched_pages": 2}
+    assert result["_meta"]["pagination"] == {"fetched_pages": 2}
 
 
 async def test_tasks_compact_list_enriches_column_and_status_from_alternate_fields(fake_setup: dict[str, Any]) -> None:
@@ -362,7 +362,7 @@ async def test_tasks_compact_list_pagination_normalizes_meta_and_pagination_shap
 
     result = await server.otask_tasks_compact_list(page=3, per_page=50)
 
-    assert result["data"]["pagination"] == {
+    assert result["_meta"]["pagination"] == {
         "page": 3,
         "per_page": 50,
         "total": 120,

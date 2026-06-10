@@ -213,7 +213,7 @@ def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         method = "DELETE"
         config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/articles/{article_slug}"
+        endpoint_template = "/api/v1/ws/{ws_slug}/articles/{article_slug}/delete"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws, article_slug=article_slug)

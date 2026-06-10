@@ -803,10 +803,10 @@ async def test_create_subtask_success(fake_setup: dict[str, Any]) -> None:
         server._get_client = original
 
     assert result["ok"] is True
-    assert result["parent_linked"] is True
-    assert result["parent_slug"] == "parent-1"
-    assert result["child"]["slug"] == "child-1"
-    assert result["child"]["name"] == "Sub task"
+    assert result["data"]["parent_linked"] is True
+    assert result["data"]["parent_slug"] == "parent-1"
+    assert result["data"]["child"]["slug"] == "child-1"
+    assert result["data"]["child"]["name"] == "Sub task"
     assert result["_meta"]["project_inherited"] is True
 
 
@@ -862,7 +862,7 @@ async def test_create_subtask_inherits_project(fake_setup: dict[str, Any]) -> No
         server._get_client = original
 
     assert result["ok"] is True
-    assert result["parent_linked"] is True
+    assert result["data"]["parent_linked"] is True
     assert result["_meta"]["project_inherited"] is True
     # Verify the create POST body included project_id=99
     create_req = mc.requests[1]
@@ -915,6 +915,6 @@ async def test_create_subtask_create_ok_link_fails(fake_setup: dict[str, Any]) -
         server._get_client = original
 
     assert result["ok"] is True
-    assert result["parent_linked"] is False
-    assert result["child"]["slug"] == "child-3"
-    assert "could not link" in result["error"]
+    assert result["data"]["parent_linked"] is False
+    assert result["data"]["child"]["slug"] == "child-3"
+    assert "could not link" in result["data"]["error"]

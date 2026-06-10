@@ -739,11 +739,14 @@ def _compact_collection_response(
     compact_data: dict[str, Any] = {
         "count": len(items),
         "items": items,
-        "meta": _extract_response_meta(data),
     }
     if include_raw:
         compact_data["raw"] = data
-    return _normalize_success(method=method, endpoint=endpoint, data=compact_data)
+    result = _normalize_success(method=method, endpoint=endpoint, data=compact_data)
+    meta = _extract_response_meta(data)
+    if meta:
+        result["_meta"] = meta
+    return result
 
 
 async def _cached_list_call(

@@ -74,7 +74,7 @@ async def test_crm_deals_compact_list_extracts_nested_deals_and_preserves_cyrill
     assert result["ok"] is True
     assert result["params"] == {"query": "Ромашка"}
     assert result["data"]["count"] == 1
-    assert result["data"]["meta"] == {"meta": {"current_page": 1, "total": 1}}
+    assert result["_meta"] == {"meta": {"current_page": 1, "total": 1}}
     assert result["data"]["items"] == [
         {
             "id": 11,

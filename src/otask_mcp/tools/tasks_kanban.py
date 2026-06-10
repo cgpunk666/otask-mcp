@@ -9,6 +9,7 @@ from mcp.server.fastmcp import FastMCP
 from ..server_core import (
     _compact_params,
     _do_request,
+    _extract_ws_slug_from_endpoint,
     _is_missing,
     _missing_ws_error,
     _normalize_success,
@@ -20,6 +21,8 @@ from ._envelopes import (
     extract_tag_ids_from_task,
     extract_tags_from_list_payload,
 )
+from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
+from ._pagination import paginate_all as _paginate_all
 from ._tasks_helpers import (
     TaskToolsShared,
     collect_task_tool_exports,
@@ -30,6 +33,7 @@ from ._tasks_helpers import (
 from ._tasks_helpers import (
     ann as _ann,
 )
+from ._validation import validate_non_empty
 
 
 def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -> dict[str, Any]:
@@ -39,14 +43,22 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
     async def otask_tags_list(
         ws_slug: str | None = None,
         model_type: str | None = None,
+        page: int | None = None,
+        limit: int | None = None,
+        per_page: int | None = None,
+        auto_paginate: bool = False,
     ) -> dict[str, Any]:
-        """List workspace tags (via kanban tags catalog).
+        f"""List workspace tags (via kanban tags catalog).
+
+        {LIST_PAGINATION_DOC}
 
         Optionally filter by ``model_type`` such as ``Task`` or ``Project``.
         Use returned ``id`` values with ``otask_task_tag_add`` / ``otask_task_tag_remove``,
         or pass ``tag_names`` and let those tools resolve names automatically.
+        ``auto_paginate`` fetches all pages automatically.
         """
 
+        page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "GET"
         config = shared.ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
@@ -56,7 +68,59 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
         client = shared.ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint)
+
+        # --- auto_paginate path ---
+        if auto_paginate:
+            effective_page_size = per_page if isinstance(per_page, int) and per_page > 0 else 50
+            pag_result, pag_err = await _paginate_all(
+                _do_request,
+                client,
+                config,
+                method,
+                endpoint,
+                page_size=effective_page_size,
+                max_pages=20,
+                data_key="data",
+                ws_slug=_extract_ws_slug_from_endpoint(endpoint),
+            )
+            if pag_err is not None:
+                return pag_err
+
+            all_tags: list[Any] = pag_result.get("items", []) if pag_result else []
+            if model_type:
+                model_key = str(model_type).strip()
+                full_model = {
+                    "Task": "App\\Models\\Task",
+                    "Project": "App\\Models\\Project",
+                    "CrmDeal": "App\\Models\\CrmDeal",
+                    "CrmContact": "App\\Models\\CrmContact",
+                    "CrmCompany": "App\\Models\\CrmCompany",
+                    "CrmTask": "App\\Models\\CrmTask",
+                }.get(model_key, model_key)
+                all_tags = [
+                    tag
+                    for tag in all_tags
+                    if str(tag.get("model_type", "")).endswith(full_model.split("\\")[-1])
+                    or tag.get("model_type") == full_model
+                ]
+
+            payload = {"count": len(all_tags), "items": all_tags}
+            result = _normalize_success(method=method, endpoint=endpoint, data=payload)
+            result["_meta"] = {
+                "pagination": {
+                    "pages_fetched": pag_result.get("pages_fetched", 0) if pag_result else 0,
+                    "total": pag_result.get("total") if pag_result else None,
+                    "truncated": pag_result.get("truncated", False) if pag_result else False,
+                },
+            }
+            result["source"] = "kanbans/tags"
+            return result
+
+        # --- single-page path ---
+        params = _compact_params({"page": page, "per_page": per_page})
+        data, err = await _do_request(
+            client, config, method, endpoint, params=params or None
+        )
         if err is not None:
             return err
 
@@ -249,6 +313,15 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
                 missing_fields=["name"],
             )
 
+        # --- Validate name is not empty/whitespace-only ---
+        name_err = validate_non_empty(name, "name")
+        if name_err is not None:
+            return _validation_error(
+                method=method, endpoint=endpoint,
+                error=name_err,
+                field="name",
+            )
+
         # Expand shorthand model_type to full class path
         _MODEL_SHORTCUTS = {
             "Task": "App\\Models\\Task",
@@ -306,6 +379,16 @@ def register_tasks_kanban_tools(mcp_server: FastMCP, *, shared: TaskToolsShared)
                 endpoint=endpoint,
                 error="Tag update body must not be empty",
             )
+
+        # --- Validate name is not empty/whitespace-only ---
+        if "name" in body:
+            name_err = validate_non_empty(name, "name")
+            if name_err is not None:
+                return _validation_error(
+                    method=method, endpoint=endpoint,
+                    error=name_err,
+                    field="name",
+                )
 
         client = shared.ctx.get_client(config)
         data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)

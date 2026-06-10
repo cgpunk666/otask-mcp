@@ -42,6 +42,7 @@ from ._envelopes import (
 )
 from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 from ._pagination import paginate_all as _paginate_all
+from ._validation import validate_amount, validate_iso_date
 
 
 def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
@@ -293,6 +294,24 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
                 field="type",
             )
 
+        # --- Validate amount is numeric ---
+        amount_err = validate_amount(amount, "amount")
+        if amount_err is not None:
+            return _validation_error(
+                method=method, endpoint=endpoint,
+                error=amount_err,
+                field="amount",
+            )
+
+        # --- Validate date is ISO format ---
+        date_iso_err = validate_iso_date(date)
+        if date_iso_err is not None:
+            return _validation_error(
+                method=method, endpoint=endpoint,
+                error=f"date: {date_iso_err}",
+                field="date",
+            )
+
         body = build_payment_create_body(
             name=name,
             amount=amount,
@@ -420,9 +439,16 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     async def otask_payment_categories_list(
         ws_slug: str | None = None,
+        page: int | None = None,
+        limit: int | None = None,
+        per_page: int | None = None,
     ) -> dict[str, Any]:
-        """List payment categories."""
+        f"""List payment categories.
 
+        {LIST_PAGINATION_DOC}
+        """
+
+        page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "GET"
         config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
@@ -430,8 +456,9 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        params = _compact_params({"page": page, "per_page": per_page})
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint, params=params or None)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -596,6 +623,18 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        # --- Validate date filters ---
+        for field_name in ("date_from", "date_to"):
+            val = locals().get(field_name)
+            date_err = validate_iso_date(val)
+            if date_err is not None:
+                return _validation_error(
+                    method=method, endpoint=endpoint,
+                    error=f"{field_name}: {date_err}",
+                    field=field_name,
+                )
+
         params = _compact_params(
             {
                 "date_from": date_from,
@@ -666,6 +705,17 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         endpoint_template = "/api/v1/ws/{ws_slug}/payments"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
+
+        # --- Validate date filters ---
+        for field_name in ("date_from", "date_to"):
+            val = locals().get(field_name)
+            date_err = validate_iso_date(val)
+            if date_err is not None:
+                return _validation_error(
+                    method=method, endpoint=endpoint_template.format(ws_slug=resolved_ws),
+                    error=f"{field_name}: {date_err}",
+                    field=field_name,
+                )
 
         # 1. Fetch payments
         endpoint = endpoint_template.format(ws_slug=resolved_ws)

@@ -22,6 +22,7 @@ from ..server_core import (
 from ._annotations import _ann
 from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 from ._pagination import paginate_all as _paginate_all
+from ._validation import validate_email
 from .compact_output import apply_compact_output as _apply_compact_output
 
 
@@ -121,16 +122,20 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
                 compact_data = {
                     "count": len(all_items),
                     "items": all_items,
+                }
+                result = _normalize_success(method=method, endpoint=endpoint, data=compact_data)
+                result["params"] = _compact_params({**base_params, "page": page, "auto_paginate": True})
+                _meta_members: dict[str, Any] = {
                     "pagination": {
                         "pages_fetched": pag_result.get("pages_fetched", 0) if pag_result else 0,
                         "total": pag_result.get("total") if pag_result else None,
                         "truncated": pag_result.get("truncated", False) if pag_result else False,
                     },
                 }
-                result = _normalize_success(method=method, endpoint=endpoint, data=compact_data)
-                result["params"] = _compact_params({**base_params, "page": page, "auto_paginate": True})
                 if filtered_client_side:
-                    result["_meta"] = {"filtered_client_side": True, "search": search}
+                    _meta_members["filtered_client_side"] = True
+                    _meta_members["search"] = search
+                result["_meta"] = _meta_members
                 return _apply_compact_output(result, format=format, fields=fields, max_items=max_items)
 
             # --- single-page path ---
@@ -212,6 +217,14 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         if not emails:
             return _validation_error(method=method, endpoint=endpoint, error="emails must not be empty")
+        for i, email_addr in enumerate(emails):
+            email_err = validate_email(email_addr)
+            if email_err is not None:
+                return _validation_error(
+                    method=method, endpoint=endpoint,
+                    error=f"emails[{i}]: {email_err}",
+                    field="emails",
+                )
         body = _compact_params({"emails": emails, "role_id": role_id})
 
         client = ctx.get_client(config)

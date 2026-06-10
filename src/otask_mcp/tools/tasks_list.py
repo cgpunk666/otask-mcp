@@ -332,20 +332,21 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
                         filter_meta.update(fallback_meta)
 
             items = [_compact_task(task) for task in all_raw_items]
-            pag_compact_data = {
-                "count": len(items),
-                "items": items,
+            result = _normalize_success(
+                method=method, endpoint=endpoint,
+                data={"count": len(items), "items": items},
+            )
+            result["params"] = _compact_params({**base_params, "page": page, "auto_paginate": True})
+            _meta: dict[str, Any] = {
                 "pagination": {
                     "pages_fetched": pag_result.get("pages_fetched", 0) if pag_result else 0,
                     "total": pag_result.get("total") if pag_result else None,
                     "truncated": pag_result.get("truncated", False) if pag_result else False,
                 },
             }
-
-            result = _normalize_success(method=method, endpoint=endpoint, data=pag_compact_data)
-            result["params"] = _compact_params({**base_params, "page": page, "auto_paginate": True})
             if filter_meta:
-                result["_meta"] = filter_meta
+                _meta.update(filter_meta)
+            result["_meta"] = _meta
             return _apply_compact_output(result, format=format, fields=fields, max_items=max_items)
 
         # Single-page mode (backward compatible default)
@@ -476,16 +477,16 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
         compact_data: dict[str, Any] = {
             "count": len(items),
             "items": items,
-            "meta": meta_last,
-            "pagination": pagination,
         }
         if include_raw:
             compact_data["raw"] = all_raw_pages if pages_to_fetch > 1 else (all_raw_pages[0] if all_raw_pages else None)
 
         result = _normalize_success(method=method, endpoint=endpoint, data=compact_data)
         result["params"] = _compact_params({**base_params, "page": page})
+        _meta_single: dict[str, Any] = {"meta": meta_last, "pagination": pagination}
         if filter_meta:
-            result["_meta"] = filter_meta
+            _meta_single.update(filter_meta)
+        result["_meta"] = _meta_single
         return _apply_compact_output(result, format=format, fields=fields, max_items=max_items)
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
@@ -618,14 +619,16 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
                 data={
                     "count": len(limited_items),
                     "items": limited_items,
-                    "meta": _extract_response_meta(data),
-                    "pagination": {
-                        **_extract_compact_pagination(data),
-                        "truncated": len(items) > len(limited_items),
-                    },
                     "aggregates": {"by_project": by_project, "by_column": by_column},
                 },
             )
+            out["_meta"] = {
+                "meta": _extract_response_meta(data),
+                "pagination": {
+                    **_extract_compact_pagination(data),
+                    "truncated": len(items) > len(limited_items),
+                },
+            }
             out["filters"] = {
                 "performer": performer_id,
                 "project": project,
@@ -686,11 +689,13 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
             data={
                 "count": len(limited_items),
                 "items": limited_items,
-                "meta": data_dict.get("meta", {}),
-                "pagination": pagination_data,
                 "aggregates": {"by_project": by_project_compact, "by_column": by_column_compact},
             },
         )
+        out["_meta"] = {
+            "meta": data_dict.get("meta", {}),
+            "pagination": pagination_data,
+        }
         out["filters"] = {
             "performer": performer_id,
             "project": project,

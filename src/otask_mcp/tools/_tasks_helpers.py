@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -43,6 +44,12 @@ from ._envelopes import (
 
 logger = logging.getLogger("otask_mcp")
 
+# Module-level cache for board kanban placements keyed by (ws_slug, project_ref).
+# Avoids redundant HTTP calls when multiple tasks reference the same project.
+_board_placement_cache: dict[
+    tuple[str, str], tuple[dict[str, dict[str, Any]], list[dict[str, Any]], dict[str, Any]]
+] = {}
+
 
 @dataclass
 class TaskToolsShared:
@@ -76,8 +83,6 @@ def collect_task_tool_exports(local_scope: dict[str, Any]) -> dict[str, Any]:
             or name.startswith("otask_workspace_")
         )
     }
-
-
 
 
 def extract_task_object(payload: Any) -> dict[str, Any]:
@@ -115,6 +120,7 @@ def extract_task_object(payload: Any) -> dict[str, Any]:
         return current
     return {}
 
+
 async def fetch_task_subtasks(
     client: Any,
     ws_slug: str,
@@ -134,6 +140,7 @@ async def fetch_task_subtasks(
             if item.get("parent_id") == parent_id or str(item.get("parent_id")) == str(parent_id)
         ]
     return subtasks, task_obj
+
 
 _STATUS_COLUMN_PATTERNS: dict[str, tuple[str, ...]] = {
     "done": (
@@ -187,6 +194,7 @@ _STATUS_COLUMN_PATTERNS: dict[str, tuple[str, ...]] = {
     ),
 }
 
+
 async def resolve_task_identifier(
     task_slug: str | int | None,
     task_id: int | str | None,
@@ -222,6 +230,7 @@ async def resolve_task_identifier(
         field="task_slug",
     )
 
+
 def replace_task_items_in_payload(payload: Any, tasks: list[dict[str, Any]]) -> Any:
     """Write filtered task rows back into the upstream list envelope."""
 
@@ -236,6 +245,7 @@ def replace_task_items_in_payload(payload: Any, tasks: list[dict[str, Any]]) -> 
         updated["data"] = tasks
         return updated
     return tasks
+
 
 def resolve_column_filter_ids(
     *,
@@ -290,11 +300,21 @@ async def load_project_kanban_placements(
     ws_slug: str,
     project_ref: str | int,
 ) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
-    """Load authoritative kanban placements for a project board."""
+    """Load authoritative kanban placements for a project board.
+
+    Results are cached in the module-level ``_board_placement_cache`` keyed by
+    ``(ws_slug, project_ref)`` so that redundant lookups across tasks sharing
+    the same project are eliminated.
+    """
 
     project_text = str(project_ref).strip()
     if not project_text:
         return {}, [], {}
+
+    cache_key = (ws_slug, project_text)
+    cached = _board_placement_cache.get(cache_key)
+    if cached is not None:
+        return cached
 
     boards_endpoint = f"/api/v1/ws/{ws_slug}/projects/{project_text}/boards"
     boards_data, boards_err = await _do_request(
@@ -305,7 +325,8 @@ async def load_project_kanban_placements(
         ws_slug=ws_slug,
     )
     if boards_err is not None:
-        return {}, [], {}
+        error_detail = boards_err.get("error") or boards_err.get("message") or str(boards_err)
+        return {}, [], {"error": f"Boards list failed: {error_detail}", "project": project_text}
 
     boards = _extract_items(
         boards_data,
@@ -314,12 +335,12 @@ async def load_project_kanban_placements(
     if not boards:
         boards = extract_boards_from_payload(boards_data)
     if not boards:
-        return {}, [], {}
+        return {}, [], {"error": "No boards found in project", "project": project_text}
 
     board = boards[0]
     board_slug = board.get("slug") or board.get("id")
     if board_slug is None:
-        return {}, [], {}
+        return {}, [], {"error": "Board has no slug or id", "project": project_text}
 
     board_endpoint = f"/api/v1/ws/{ws_slug}/projects/{project_text}/boards/{board_slug}"
     board_data, board_err = await _do_request(
@@ -330,13 +351,20 @@ async def load_project_kanban_placements(
         ws_slug=ws_slug,
     )
     if board_err is not None:
-        return {}, [], {}
+        error_detail = board_err.get("error") or board_err.get("message") or str(board_err)
+        return (
+            {},
+            [],
+            {"error": f"Board detail fetch failed: {error_detail}", "project": project_text},
+        )
 
     placements, columns = extract_kanban_placements_from_board_payload(board_data)
     if not columns:
         columns = extract_columns_from_boards(boards, board.get("id"))
     source = {"project": project_text, "board": str(board_slug)}
-    return placements, columns, source
+    result = (placements, columns, source)
+    _board_placement_cache[cache_key] = result
+    return result
 
 
 def _board_column_filter_requested(
@@ -406,19 +434,17 @@ async def enrich_tasks_kanban_columns(
                 seen_projects.add(project_ref)
                 project_refs.append(project_ref)
 
-    for project_ref in project_refs:
-        placements, project_columns, source = await load_project_kanban_placements(
-            client,
-            config,
-            ws_slug,
-            project_ref,
+    if project_refs:
+        results = await asyncio.gather(
+            *[load_project_kanban_placements(client, config, ws_slug, ref) for ref in project_refs]
         )
-        if placements:
-            merged_index.update(placements)
-        if project_columns:
-            columns.extend(project_columns)
-        if source:
-            sources.append(source)
+        for placements, project_columns, source in results:
+            if placements:
+                merged_index.update(placements)
+            if project_columns:
+                columns.extend(project_columns)
+            if source:
+                sources.append(source)
 
     if merged_index:
         enriched_tasks, updated_count = apply_kanban_placements(tasks, merged_index)
@@ -436,8 +462,7 @@ async def enrich_tasks_kanban_columns(
                 deduped[str(col_id)] = column
         columns = list(deduped.values())
         meta["board_columns"] = [
-            {key: column.get(key) for key in ("id", "name", "type", "slug")}
-            for column in columns
+            {key: column.get(key) for key in ("id", "name", "type", "slug")} for column in columns
         ]
     return tasks, columns, meta
 
@@ -569,6 +594,7 @@ async def list_tasks_with_search_fallback(
         data = replace_task_items_in_payload(data, filtered_tasks)
     return data, None, meta
 
+
 async def resolve_project_id(
     project_id: int | str | None,
     project_slug: str | None,
@@ -612,22 +638,24 @@ async def resolve_project_id(
         field="project_id" if project_id is not None else "project_slug",
     )
 
+
 def column_display_name(column: dict[str, Any]) -> str:
     return str(column.get("name") or column.get("title") or "").strip().casefold()
+
 
 def column_identifier(column: dict[str, Any]) -> int | str | None:
     return column.get("id") or column.get("task_column_id")
 
+
 def column_matches_patterns(column: dict[str, Any], patterns: tuple[str, ...]) -> bool:
     name = column_display_name(column)
     normalized_name = name.replace("_", " ").replace("-", " ")
-    return any(
-        pattern in name or pattern in normalized_name
-        for pattern in patterns
-    )
+    return any(pattern in name or pattern in normalized_name for pattern in patterns)
+
 
 def column_type(column: dict[str, Any]) -> str:
     return str(column.get("type") or "").strip().casefold()
+
 
 _STATUS_TO_COLUMN_TYPES: dict[str, tuple[str, ...]] = {
     "done": ("completed",),
@@ -649,6 +677,7 @@ _STATUS_TO_COLUMN_TYPES: dict[str, tuple[str, ...]] = {
     "review": ("review",),
 }
 
+
 def find_board_column_by_type(
     columns: list[dict[str, Any]],
     column_types: tuple[str, ...],
@@ -660,6 +689,7 @@ def find_board_column_by_type(
             if col_id is not None:
                 return col_id
     return None
+
 
 def find_final_board_column(columns: list[dict[str, Any]]) -> int | str | None:
     by_type = find_board_column_by_type(columns, ("completed",))
@@ -678,6 +708,7 @@ def find_final_board_column(columns: list[dict[str, Any]]) -> int | str | None:
     if columns:
         return column_identifier(columns[-1])
     return None
+
 
 def find_board_column_for_status(
     columns: list[dict[str, Any]],
@@ -701,6 +732,7 @@ def find_board_column_for_status(
             if col_id is not None:
                 return col_id
     return None
+
 
 def reminder_date_validation_error(exc):
     """Return True if exc is a 422 with 'date' validation failure."""
@@ -748,13 +780,17 @@ def normalize_reminder_set_error(
     err.pop("alternative_tool", None)
     return err
 
+
 def extract_columns_from_boards(
     boards: list[dict[str, Any]],
     board_id: int | str | None,
 ) -> list[dict[str, Any]]:
     target_board_id = str(board_id) if board_id is not None else None
     for board in boards:
-        if target_board_id is not None and str(board.get("id") or board.get("slug")) != target_board_id:
+        if (
+            target_board_id is not None
+            and str(board.get("id") or board.get("slug")) != target_board_id
+        ):
             continue
         columns = (
             board.get("columns")
@@ -769,8 +805,10 @@ def extract_columns_from_boards(
             return [column for column in columns if isinstance(column, dict)]
     return []
 
+
 def columns_have_type(columns: list[dict[str, Any]]) -> bool:
     return any(column_type(column) for column in columns)
+
 
 async def fetch_calendar_status_columns(
     client: Any,
@@ -789,6 +827,7 @@ async def fetch_calendar_status_columns(
     if calendar_err is None and calendar_data is not None:
         return extract_status_columns_from_calendar(calendar_data)
     return []
+
 
 async def fetch_board_columns_for_task(
     client: Any,
@@ -846,11 +885,10 @@ async def fetch_board_columns_for_task(
             synthesized_columns = extract_columns_from_boards(boards, board_id)
 
     calendar_columns = await fetch_calendar_status_columns(client, config, ws_slug)
-    if calendar_columns and (
-        not synthesized_columns or not columns_have_type(synthesized_columns)
-    ):
+    if calendar_columns and (not synthesized_columns or not columns_have_type(synthesized_columns)):
         return calendar_columns
     return synthesized_columns
+
 
 async def auto_discover_board_column_id(
     shared: TaskToolsShared,
@@ -884,12 +922,17 @@ async def auto_discover_board_column_id(
                     col_id = first_col.get("id")
                     if col_id is not None:
                         shared.board_column_cache[cache_key] = col_id
-                        logger.debug("Auto-discovered board_column_id=%s for board_id=%s", col_id, board_id)
+                        logger.debug(
+                            "Auto-discovered board_column_id=%s for board_id=%s", col_id, board_id
+                        )
                         return col_id
                 break
     except Exception:
-        logger.debug("Could not auto-discover board_column_id for board_id=%s", board_id, exc_info=True)
+        logger.debug(
+            "Could not auto-discover board_column_id for board_id=%s", board_id, exc_info=True
+        )
     return None
+
 
 def task_done_flag(task: dict[str, Any]) -> bool:
     """Best-effort done/completed detector across common oTask payload shapes."""
@@ -911,12 +954,16 @@ def task_done_flag(task: dict[str, Any]) -> bool:
         or task.get("state")
     )
     if isinstance(status_value, dict):
-        status_text = str(
-            status_value.get("name")
-            or status_value.get("title")
-            or status_value.get("slug")
-            or ""
-        ).strip().casefold()
+        status_text = (
+            str(
+                status_value.get("name")
+                or status_value.get("title")
+                or status_value.get("slug")
+                or ""
+            )
+            .strip()
+            .casefold()
+        )
         if status_text:
             done_tokens = (
                 "done",
@@ -933,6 +980,7 @@ def task_done_flag(task: dict[str, Any]) -> bool:
             )
             return any(token in status_text for token in done_tokens)
     return False
+
 
 def compact_tree_node(task: dict[str, Any], *, include_raw: bool) -> dict[str, Any]:
     """Build deterministic tree-node payload for task hierarchy scenarios."""
@@ -951,6 +999,7 @@ def compact_tree_node(task: dict[str, Any], *, include_raw: bool) -> dict[str, A
         node["task"] = task
     return node
 
+
 def summarize_tree_counts(node: dict[str, Any]) -> dict[str, int]:
     """Return total/open/done counters for the already-built tree."""
 
@@ -966,6 +1015,7 @@ def summarize_tree_counts(node: dict[str, Any]) -> dict[str, int]:
             done += child_counts["done"]
     return {"total": total, "done": done, "open": max(total - done, 0)}
 
+
 def sort_compact_tasks(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(
         items,
@@ -979,6 +1029,7 @@ def sort_compact_tasks(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         ),
     )
 
+
 def parse_dt(value: Any) -> datetime | None:
     if not isinstance(value, str) or not value.strip():
         return None
@@ -990,15 +1041,21 @@ def parse_dt(value: Any) -> datetime | None:
         return dt.replace(tzinfo=UTC)
     return dt.astimezone(UTC)
 
+
 def task_has_performer(task: dict[str, Any]) -> bool:
     compact = _compact_task(task)
     performers = compact.get("performers")
     return isinstance(performers, list) and len(performers) > 0
 
+
 def task_in_review(task: dict[str, Any]) -> bool:
     compact = _compact_task(task)
     haystack = f"{compact.get('status_name') or ''} {compact.get('column_name') or ''}".casefold()
-    return any(token in haystack for token in ("review", "qa", "verify", "verification", "провер", "ревью", "тест"))
+    return any(
+        token in haystack
+        for token in ("review", "qa", "verify", "verification", "провер", "ревью", "тест")
+    )
+
 
 def task_is_stale(task: dict[str, Any], *, now_utc: datetime) -> bool:
     stale_before = now_utc - timedelta(days=14)
@@ -1008,18 +1065,27 @@ def task_is_stale(task: dict[str, Any], *, now_utc: datetime) -> bool:
             return dt <= stale_before
     return False
 
-def build_digest_section(tasks: list[dict[str, Any]], *, limit: int, include_raw: bool) -> dict[str, Any]:
+
+def build_digest_section(
+    tasks: list[dict[str, Any]], *, limit: int, include_raw: bool
+) -> dict[str, Any]:
     compact_items = sort_compact_tasks([_compact_task(task) for task in tasks])
     limited = compact_items[:limit]
-    section: dict[str, Any] = {"count": len(compact_items), "items": limited, "truncated": len(compact_items) > limit}
+    section: dict[str, Any] = {
+        "count": len(compact_items),
+        "items": limited,
+        "truncated": len(compact_items) > limit,
+    }
     if include_raw:
         section["raw"] = tasks[:limit]
     return section
+
 
 async def load_workspace_tags(client: Any, ws_slug: str) -> list[dict[str, Any]]:
     endpoint = f"/api/v1/ws/{ws_slug}/kanbans/tags"
     data = await client.request("GET", endpoint)
     return extract_tags_from_list_payload(data)
+
 
 async def load_task_for_tags(
     client: Any,
@@ -1033,12 +1099,17 @@ async def load_task_for_tags(
         return {}, get_endpoint, _normalize_error(exc, method="GET", endpoint=get_endpoint)
     task_obj = extract_task_object(current_data)
     if not task_obj:
-        return {}, get_endpoint, _validation_error(
-            method="GET",
-            endpoint=get_endpoint,
-            error="Task payload did not contain a task object",
+        return (
+            {},
+            get_endpoint,
+            _validation_error(
+                method="GET",
+                endpoint=get_endpoint,
+                error="Task payload did not contain a task object",
+            ),
         )
     return task_obj, get_endpoint, None
+
 
 def normalize_tag_id_list(tag_ids: list[int] | list[str] | None) -> list[int]:
     if not tag_ids:
@@ -1052,6 +1123,7 @@ def normalize_tag_id_list(tag_ids: list[int] | list[str] | None) -> list[int]:
         except (TypeError, ValueError):
             continue
     return normalized
+
 
 async def resolve_requested_tag_ids(
     client: Any,
@@ -1085,6 +1157,7 @@ async def resolve_requested_tag_ids(
             missing_fields=["tag_ids", "tag_names"],
         )
     return resolved_ids, None
+
 
 async def update_task_tags(
     ctx: ToolContext,

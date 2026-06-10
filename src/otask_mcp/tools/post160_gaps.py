@@ -20,6 +20,7 @@ from ..server_core import (
     _resolve_ws_slug,
     _validation_error,
 )
+from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 from ._tasks_helpers import TaskToolsShared, collect_task_tool_exports
 from ._tasks_helpers import ann as _ann
 
@@ -67,14 +68,25 @@ def register_post160_ctx_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict
     """Workspace/project/finance/storage/article gaps (ToolContext)."""
 
     @mcp_server.tool(annotations=_ctx_ann(ro=True, idi=True))
-    async def otask_projects_grouped_by_manager(ws_slug: str | None = None) -> dict[str, Any]:
-        """List projects grouped by manager columns (manager kanban UI)."""
+    async def otask_projects_grouped_by_manager(
+        ws_slug: str | None = None,
+        page: int | None = None,
+        limit: int | None = None,
+        per_page: int | None = None,
+    ) -> dict[str, Any]:
+        f"""List projects grouped by manager columns (manager kanban UI).
 
+        {LIST_PAGINATION_DOC}
+        """
+
+        page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
+        params = _compact_params({"page": page, "per_page": per_page})
         return await _simple(
             ctx,
             method="GET",
             endpoint_template="/api/v1/ws/{ws_slug}/projects/grouped-by-manager",
             ws_slug=ws_slug,
+            params=params or None,
         )
 
     @mcp_server.tool(annotations=_ctx_ann())

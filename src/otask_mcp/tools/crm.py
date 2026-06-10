@@ -47,11 +47,11 @@ from ..server_core import (
 )
 from ._annotations import _ann
 from ._pagination import paginate_all as _paginate_all
+from ._validation import validate_amount, validate_non_empty
 
 
 def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
     """Register CRM-domain tools on the provided FastMCP instance."""
-
 
     def _resolve_slug_identifier(
         slug: str | int | None,
@@ -124,9 +124,18 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
     # ------------------------------------------------------------------
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    async def otask_crm_funnels_list(ws_slug: str | None = None) -> dict[str, Any]:
-        """List CRM funnels in a workspace."""
+    async def otask_crm_funnels_list(
+        ws_slug: str | None = None,
+        page: int | None = None,
+        limit: int | None = None,
+        per_page: int | None = None,
+    ) -> dict[str, Any]:
+        f"""List CRM funnels in a workspace.
 
+        {LIST_PAGINATION_DOC}
+        """
+
+        page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "GET"
         config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
@@ -134,8 +143,9 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        params = _compact_params({"page": page, "per_page": per_page})
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint)
+        data, err = await _do_request(client, config, method, endpoint, params=params or None)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -146,9 +156,16 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         funnel_id: int | str | None = None,
         funnel: int | str | None = None,
         include_archive: bool | int | str | None = None,
+        page: int | None = None,
+        limit: int | None = None,
+        per_page: int | None = None,
     ) -> dict[str, Any]:
-        """List CRM funnel statuses using oTask's flexible POST filter body."""
+        f"""List CRM funnel statuses using oTask's flexible POST filter body.
 
+        {LIST_PAGINATION_DOC}
+        """
+
+        page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
         method = "POST"
         config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
@@ -156,7 +173,24 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
-        body = _compact_params({"funnel_id": funnel_id, "funnel": funnel, "include_archive": include_archive})
+
+        # --- Validate funnel is not an empty string ---
+        for param_name, param_val in [("funnel_id", funnel_id), ("funnel", funnel)]:
+            err = validate_non_empty(param_val, param_name)
+            if err is not None:
+                return _validation_error(
+                    method=method, endpoint=endpoint, error=err, field=param_name
+                )
+
+        body = _compact_params(
+            {
+                "funnel_id": funnel_id,
+                "funnel": funnel,
+                "include_archive": include_archive,
+                "page": page,
+                "per_page": per_page,
+            }
+        )
 
         result = await _post_json(endpoint, body=body)
         if result.get("ok") is True:
@@ -185,8 +219,18 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/deals/list"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
+
+        # --- Validate funnel is not an empty string ---
+        funnel_err = validate_non_empty(funnel, "funnel")
+        if funnel_err is not None:
+            return _validation_error(
+                method=method, endpoint=endpoint_template, error=funnel_err, field="funnel"
+            )
+
         endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
-        body = _compact_params({"page": page, "per_page": per_page, "query": query, "status_id": status_id})
+        body = _compact_params(
+            {"page": page, "per_page": per_page, "query": query, "status_id": status_id}
+        )
 
         result = await _post_json(endpoint, body=body)
         if result.get("ok") is True:
@@ -217,8 +261,18 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/deals/list"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
+
+        # --- Validate funnel is not an empty string ---
+        funnel_err = validate_non_empty(funnel, "funnel")
+        if funnel_err is not None:
+            return _validation_error(
+                method=method, endpoint=endpoint_template, error=funnel_err, field="funnel"
+            )
+
         endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
-        body = _compact_params({"page": page, "per_page": per_page, "query": query, "status_id": status_id})
+        body = _compact_params(
+            {"page": page, "per_page": per_page, "query": query, "status_id": status_id}
+        )
 
         client = ctx.get_client(config)
 
@@ -250,18 +304,22 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             compact_data: dict[str, Any] = {
                 "count": len(items),
                 "items": items,
+            }
+            result = _normalize_success(method=method, endpoint=endpoint, data=compact_data)
+            result["_meta"] = {
                 "pagination": {
                     "pages_fetched": pag_result.get("pages_fetched", 0) if pag_result else 0,
                     "total": pag_result.get("total") if pag_result else None,
                     "truncated": pag_result.get("truncated", False) if pag_result else False,
                 },
             }
-            result = _normalize_success(method=method, endpoint=endpoint, data=compact_data)
             result["params"] = _compact_params({**body, "auto_paginate": True})
             return result
 
         # Standard single-page path
-        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
 
@@ -274,7 +332,9 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             )
             for deal in _extract_items(data, candidate_keys=("deals", "items", "records", "data"))
         ]
-        result = _compact_collection_response(method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw)
+        result = _compact_collection_response(
+            method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw
+        )
         result["params"] = body
         return result
 
@@ -303,12 +363,21 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         body = _compact_params({"page": page, "per_page": per_page, "query": query})
 
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
 
-        items = [_compact_crm_contact(contact) for contact in _extract_items(data, candidate_keys=("contacts", "items", "records", "data"))]
-        result = _compact_collection_response(method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw)
+        items = [
+            _compact_crm_contact(contact)
+            for contact in _extract_items(
+                data, candidate_keys=("contacts", "items", "records", "data")
+            )
+        ]
+        result = _compact_collection_response(
+            method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw
+        )
         result["params"] = body
         return result
 
@@ -337,12 +406,21 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         body = _compact_params({"page": page, "per_page": per_page, "query": query})
 
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
 
-        items = [_compact_crm_company(company) for company in _extract_items(data, candidate_keys=("companies", "items", "records", "data"))]
-        result = _compact_collection_response(method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw)
+        items = [
+            _compact_crm_company(company)
+            for company in _extract_items(
+                data, candidate_keys=("companies", "items", "records", "data")
+            )
+        ]
+        result = _compact_collection_response(
+            method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw
+        )
         result["params"] = body
         return result
 
@@ -380,19 +458,22 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             return err
 
         id_to_name: dict[Any, str] = {}
+        custom_fields_warning: str | None = None
         try:
             definitions = await fetch_crm_company_custom_field_definitions(client, resolved_ws)
             _, id_to_name = build_crm_custom_field_maps(definitions)
-        except OtaskAPIError:
-            pass
-
+        except OtaskAPIError as exc:
+            custom_fields_warning = (
+                f"Custom field definitions unavailable: {exc.message or exc.status_code}"
+            )
         if isinstance(data, dict):
             payload = data.get("data", data)
             if isinstance(payload, dict):
                 data["data"] = enrich_crm_company_record(payload, id_to_name=id_to_name or None)
-            else:
-                data = enrich_crm_company_record(data, id_to_name=id_to_name or None)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        if custom_fields_warning:
+            result.setdefault("_meta", {})["custom_fields_warning"] = custom_fields_warning
+        return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     async def otask_crm_contact_get(
@@ -442,7 +523,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
         """Create a CRM contact. ``name`` is required and maps to the API's display
-    name field."""
+        name field."""
 
         method = "POST"
         config = ctx.config_factory()
@@ -469,7 +550,9 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         )
 
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -515,10 +598,14 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             position=position,
         )
         if not body:
-            return _validation_error(method=method, endpoint=endpoint, error="CRM contact update body must not be empty")
+            return _validation_error(
+                method=method, endpoint=endpoint, error="CRM contact update body must not be empty"
+            )
 
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -574,7 +661,9 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             custom_fields=custom_fields,
             inn=inn,
         )
-        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
         result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -648,7 +737,9 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
                 endpoint=endpoint,
                 error="CRM company update body must not be empty",
             )
-        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
         result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -702,9 +793,23 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
                 missing_fields=["name"],
             )
 
+        # --- Validate budget is numeric ---
+        budget_err = validate_amount(budget, "budget")
+        if budget_err is not None:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error=budget_err,
+                field="budget",
+            )
+
         client = ctx.get_client(config)
         try:
-            resolved_funnel_id, resolved_status_id, resolve_error = await resolve_deal_funnel_and_status(
+            (
+                resolved_funnel_id,
+                resolved_status_id,
+                resolve_error,
+            ) = await resolve_deal_funnel_and_status(
                 client,
                 resolved_ws,
                 funnel_id,
@@ -726,7 +831,9 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             description=description,
         )
 
-        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
         if err is not None:
             # Provide a helpful hint when status_id does not belong to funnel_id.
             if err.get("status_code") == 404 and "Этап не найден" in (err.get("error") or ""):
@@ -831,10 +938,14 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             description=description,
         )
         if not body:
-            return _validation_error(method=method, endpoint=endpoint, error="CRM deal update body must not be empty")
+            return _validation_error(
+                method=method, endpoint=endpoint, error="CRM deal update body must not be empty"
+            )
 
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -875,7 +986,9 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         # Resolve slug to numeric ID when the API expects numeric path segments
         if not str(resolved_deal).strip().isdigit():
             listed_deals, list_err = await _do_request(
-                client, config, "GET",
+                client,
+                config,
+                "GET",
                 f"/api/v1/ws/{resolved_ws}/crm/deals",
                 params={"per_page": 100},
                 ws_slug=resolved_ws,
@@ -942,7 +1055,9 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             )
         body = _compact_params({"name": name, "type": type})
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -971,7 +1086,9 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
                 error="CRM company custom field update body must not be empty",
             )
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -1041,21 +1158,29 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             )
         if verify_deletion:
             still, temp_errors = await delete_and_verify_with_retry(
-                client, config, resolved_ws,
+                client,
+                config,
+                resolved_ws,
                 entity="companies",
                 endpoint=endpoint,
                 effective_ids=effective_ids,
             )
-            result = _normalize_success(method=method, endpoint=endpoint, data={"deleted": len(effective_ids)})
+            result = _normalize_success(
+                method=method, endpoint=endpoint, data={"deleted": len(effective_ids)}
+            )
             apply_delete_verification_meta(
                 result,
                 entity_label="company",
                 requested_ids=effective_ids,
                 still_present_ids=still,
-                resolve_errors=resolve_errors + [f"temp_error:{e}" for e in temp_errors] if temp_errors else (resolve_errors or None),
+                resolve_errors=resolve_errors + [f"temp_error:{e}" for e in temp_errors]
+                if temp_errors
+                else (resolve_errors or None),
             )
         else:
-            data, err = await _do_request(client, config, method, endpoint, json={"lists": effective_ids}, ws_slug=resolved_ws)
+            data, err = await _do_request(
+                client, config, method, endpoint, json={"lists": effective_ids}, ws_slug=resolved_ws
+            )
             if err is not None:
                 return err
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -1099,21 +1224,29 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             )
         if verify_deletion:
             still, temp_errors = await delete_and_verify_with_retry(
-                client, config, resolved_ws,
+                client,
+                config,
+                resolved_ws,
                 entity="contacts",
                 endpoint=endpoint,
                 effective_ids=effective_ids,
             )
-            result = _normalize_success(method=method, endpoint=endpoint, data={"deleted": len(effective_ids)})
+            result = _normalize_success(
+                method=method, endpoint=endpoint, data={"deleted": len(effective_ids)}
+            )
             apply_delete_verification_meta(
                 result,
                 entity_label="contact",
                 requested_ids=effective_ids,
                 still_present_ids=still,
-                resolve_errors=resolve_errors + [f"temp_error:{e}" for e in temp_errors] if temp_errors else (resolve_errors or None),
+                resolve_errors=resolve_errors + [f"temp_error:{e}" for e in temp_errors]
+                if temp_errors
+                else (resolve_errors or None),
             )
         else:
-            data, err = await _do_request(client, config, method, endpoint, json={"lists": effective_ids}, ws_slug=resolved_ws)
+            data, err = await _do_request(
+                client, config, method, endpoint, json={"lists": effective_ids}, ws_slug=resolved_ws
+            )
             if err is not None:
                 return err
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -1136,9 +1269,13 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         effective_ids = company_ids or ids
         if not effective_ids:
-            return _validation_error(method=method, endpoint=endpoint, error="company_ids must not be empty")
+            return _validation_error(
+                method=method, endpoint=endpoint, error="company_ids must not be empty"
+            )
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json={"lists": effective_ids}, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json={"lists": effective_ids}, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -1160,9 +1297,13 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         effective_ids = contact_ids or ids
         if not effective_ids:
-            return _validation_error(method=method, endpoint=endpoint, error="contact_ids must not be empty")
+            return _validation_error(
+                method=method, endpoint=endpoint, error="contact_ids must not be empty"
+            )
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json={"lists": effective_ids}, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json={"lists": effective_ids}, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -1262,7 +1403,9 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         endpoint = endpoint_template.format(ws_slug=resolved_ws, deal=resolved_deal)
         body = _compact_params({"completed": completed})
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json=body or None, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body or None, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -1284,9 +1427,13 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         effective_ids = deal_ids or ids
         if not effective_ids:
-            return _validation_error(method=method, endpoint=endpoint, error="deal_ids must not be empty")
+            return _validation_error(
+                method=method, endpoint=endpoint, error="deal_ids must not be empty"
+            )
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json={"lists": effective_ids}, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json={"lists": effective_ids}, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -1308,9 +1455,13 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         effective_ids = task_ids or ids
         if not effective_ids:
-            return _validation_error(method=method, endpoint=endpoint, error="task_ids must not be empty")
+            return _validation_error(
+                method=method, endpoint=endpoint, error="task_ids must not be empty"
+            )
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json={"lists": effective_ids}, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json={"lists": effective_ids}, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -1339,7 +1490,9 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         body = _compact_params({"page": page, "per_page": per_page, "query": query})
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
         result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -1365,7 +1518,9 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         body = _compact_params({"page": page, "per_page": per_page})
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
         result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -1411,9 +1566,13 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         endpoint = endpoint_template.format(ws_slug=resolved_ws, task=task)
         body = _compact_params({"name": name, "description": description, "status_id": status_id})
         if not body:
-            return _validation_error(method=method, endpoint=endpoint, error="CRM task update body must not be empty")
+            return _validation_error(
+                method=method, endpoint=endpoint, error="CRM task update body must not be empty"
+            )
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -1487,7 +1646,9 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
 
         body = {"name": name}
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -1517,7 +1678,9 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             )
 
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -1574,7 +1737,9 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
 
         body = _compact_params({"name": name, "color": color})
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -1595,9 +1760,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(
-            ws_slug=resolved_ws, funnel=funnel, status=status
-        )
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel, status=status)
 
         body = _compact_params({"name": name, "color": color})
         if not body:
@@ -1608,7 +1771,9 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             )
 
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -1627,9 +1792,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}"
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(
-            ws_slug=resolved_ws, funnel=funnel, status=status
-        )
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel, status=status)
 
         client = ctx.get_client(config)
         data, err = await _do_request(client, config, method, endpoint)
@@ -1640,9 +1803,6 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
     exported = {
         name: obj
         for name, obj in locals().items()
-        if callable(obj)
-        and (
-            name.startswith("otask_crm_")
-        )
+        if callable(obj) and (name.startswith("otask_crm_"))
     }
     return exported

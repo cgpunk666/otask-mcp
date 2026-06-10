@@ -122,11 +122,7 @@ def _task_board_column_id(task_obj: dict[str, Any]) -> int | str | None:
         if isinstance(raw, (int, str)) and raw is not None:
             return raw
 
-    return (
-        task_obj.get("board_column_id")
-        or task_obj.get("column_id")
-        or task_obj.get("status_id")
-    )
+    return task_obj.get("board_column_id") or task_obj.get("column_id") or task_obj.get("status_id")
 
 
 def _normalize_performer_ids(raw: Any) -> list[int]:
@@ -206,7 +202,9 @@ def merge_task_patch_body(task_obj: dict[str, Any], overrides: dict[str, Any]) -
     return cleaned
 
 
-def build_task_move_update_body(task_obj: dict[str, Any], board_column_id: int | str) -> dict[str, Any]:
+def build_task_move_update_body(
+    task_obj: dict[str, Any], board_column_id: int | str
+) -> dict[str, Any]:
     """Minimal task update body for kanban move fallback.
 
     Sends move identifiers plus the task's own ``name`` (API requires it on update).
@@ -334,7 +332,9 @@ def extract_created_task_identity(payload: Any) -> tuple[str | None, int | str |
 
     def _pick(dct: dict[str, Any]) -> tuple[str | None, int | str | None]:
         slug_raw = dct.get("slug")
-        child_slug = str(slug_raw).strip() if isinstance(slug_raw, str) and slug_raw.strip() else None
+        child_slug = (
+            str(slug_raw).strip() if isinstance(slug_raw, str) and slug_raw.strip() else None
+        )
         child_id = dct.get("id")
         return child_slug, child_id
 
@@ -838,10 +838,10 @@ def post_filter_tasks(
 ) -> tuple[list[dict[str, Any]], bool]:
     """Client-side task filtering when API query params are ignored."""
 
-    if not any(
-        value not in (None, "")
-        for value in (project, search, date_from, date_to)
-    ) and not column_ids:
+    if (
+        not any(value not in (None, "") for value in (project, search, date_from, date_to))
+        and not column_ids
+    ):
         return tasks, False
 
     filtered: list[dict[str, Any]] = []
@@ -904,7 +904,9 @@ def synthesize_boards_from_tasks(tasks: list[dict[str, Any]]) -> list[dict[str, 
                 "id": board_id,
                 "slug": board_obj.get("slug"),
                 "name": board_obj.get("name") or board_obj.get("title") or f"Board {board_id}",
-                "position": board_obj.get("position") or board_obj.get("sort") or board_obj.get("order"),
+                "position": board_obj.get("position")
+                or board_obj.get("sort")
+                or board_obj.get("order"),
                 "columns": {},
             }
 
@@ -1534,9 +1536,7 @@ def merge_payment_update_body(
 ) -> dict[str, Any]:
     current_date = current.get("payment_date") or current.get("date")
     current_amount = current.get("amount")
-    current_description = (
-        current.get("description") or current.get("name") or current.get("title")
-    )
+    current_description = current.get("description") or current.get("name") or current.get("title")
     current_type = payment_type_id(current)
 
     merged: dict[str, Any] = {
@@ -1624,7 +1624,12 @@ async def _fetch_payment_object(
     try:
         current_data = await client.request("GET", get_endpoint)
         payment_obj = extract_payment_object(current_data)
-    except OtaskAPIError:
+    except OtaskAPIError as exc:
+        # Only fall through to list-scan for 404 (payment not found).
+        # Propagate auth (401/403), server errors (5xx), and connection/timeout
+        # errors (status_code=None) so they are surfaced immediately.
+        if exc.status_code is not None and exc.status_code != 404:
+            raise
         payment_obj = None
     if payment_obj:
         return payment_obj, None

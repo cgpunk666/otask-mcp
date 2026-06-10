@@ -46,6 +46,7 @@ from ..server_core import (
 )
 from ._annotations import _ann
 from ._pagination import paginate_all as _paginate_all
+from ._validation import validate_amount
 
 
 def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
@@ -102,14 +103,22 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
             body = _compact_params({"page": page, "per_page": per_page, "query": query})
 
             client = ctx.get_client(config)
-            data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+            data, err = await _do_request(
+                client, config, method, endpoint, json=body, ws_slug=resolved_ws
+            )
 
             if err is not None:
-
                 return err
 
-            items = [_compact_crm_company(c) for c in _extract_items(data, candidate_keys=("companies", "items", "records", "data"))]
-            result = _compact_collection_response(method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw)
+            items = [
+                _compact_crm_company(c)
+                for c in _extract_items(
+                    data, candidate_keys=("companies", "items", "records", "data")
+                )
+            ]
+            result = _compact_collection_response(
+                method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw
+            )
             result["params"] = body
             return result
 
@@ -177,16 +186,22 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
             if err is not None:
                 return err
             id_to_name: dict[Any, str] = {}
+            custom_fields_warning: str | None = None
             try:
                 definitions = await fetch_crm_company_custom_field_definitions(client, resolved_ws)
                 _, id_to_name = build_crm_custom_field_maps(definitions)
-            except OtaskAPIError:
-                pass
+            except OtaskAPIError as exc:
+                custom_fields_warning = (
+                    f"Custom field definitions unavailable: {exc.message or exc.status_code}"
+                )
             if isinstance(data, dict):
                 payload = data.get("data", data)
                 if isinstance(payload, dict):
                     data["data"] = enrich_crm_company_record(payload, id_to_name=id_to_name or None)
-            return _normalize_success(method=method, endpoint=endpoint, data=data)
+            result = _normalize_success(method=method, endpoint=endpoint, data=data)
+            if custom_fields_warning:
+                result.setdefault("_meta", {})["custom_fields_warning"] = custom_fields_warning
+            return result
 
         if action == "delete":
             method = "DELETE"
@@ -209,13 +224,21 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
                     error="company_ids, ids, or company_slugs must not be empty",
                 )
             still, temp_errors = await delete_and_verify_with_retry(
-                client, config, resolved_ws,
+                client,
+                config,
+                resolved_ws,
                 entity="companies",
                 endpoint=endpoint,
                 effective_ids=effective_ids,
             )
-            result = _normalize_success(method=method, endpoint=endpoint, data={"deleted": len(effective_ids)})
-            resolve_with_temp = resolve_errors + [f"temp_error:{e}" for e in temp_errors] if temp_errors else resolve_errors
+            result = _normalize_success(
+                method=method, endpoint=endpoint, data={"deleted": len(effective_ids)}
+            )
+            resolve_with_temp = (
+                resolve_errors + [f"temp_error:{e}" for e in temp_errors]
+                if temp_errors
+                else resolve_errors
+            )
             return apply_delete_verification_meta(
                 result,
                 entity_label="company",
@@ -335,14 +358,22 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
             body = _compact_params({"page": page, "per_page": per_page, "query": query})
 
             client = ctx.get_client(config)
-            data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+            data, err = await _do_request(
+                client, config, method, endpoint, json=body, ws_slug=resolved_ws
+            )
 
             if err is not None:
-
                 return err
 
-            items = [_compact_crm_contact(c) for c in _extract_items(data, candidate_keys=("contacts", "items", "records", "data"))]
-            result = _compact_collection_response(method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw)
+            items = [
+                _compact_crm_contact(c)
+                for c in _extract_items(
+                    data, candidate_keys=("contacts", "items", "records", "data")
+                )
+            ]
+            result = _compact_collection_response(
+                method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw
+            )
             result["params"] = body
             return result
 
@@ -371,10 +402,11 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
             )
 
             client = ctx.get_client(config)
-            data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+            data, err = await _do_request(
+                client, config, method, endpoint, json=body, ws_slug=resolved_ws
+            )
 
             if err is not None:
-
                 return err
             return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -401,13 +433,18 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
                 position=position,
             )
             if not body:
-                return _validation_error(method=method, endpoint=endpoint, error="CRM contact update body must not be empty")
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint,
+                    error="CRM contact update body must not be empty",
+                )
 
             client = ctx.get_client(config)
-            data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+            data, err = await _do_request(
+                client, config, method, endpoint, json=body, ws_slug=resolved_ws
+            )
 
             if err is not None:
-
                 return err
             return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -455,13 +492,21 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
                     error="contact_ids, ids, or contact_slugs must not be empty",
                 )
             still, temp_errors = await delete_and_verify_with_retry(
-                client, config, resolved_ws,
+                client,
+                config,
+                resolved_ws,
                 entity="contacts",
                 endpoint=endpoint,
                 effective_ids=effective_ids,
             )
-            result = _normalize_success(method=method, endpoint=endpoint, data={"deleted": len(effective_ids)})
-            resolve_with_temp = resolve_errors + [f"temp_error:{e}" for e in temp_errors] if temp_errors else resolve_errors
+            result = _normalize_success(
+                method=method, endpoint=endpoint, data={"deleted": len(effective_ids)}
+            )
+            resolve_with_temp = (
+                resolve_errors + [f"temp_error:{e}" for e in temp_errors]
+                if temp_errors
+                else resolve_errors
+            )
             return apply_delete_verification_meta(
                 result,
                 entity_label="contact",
@@ -522,9 +567,16 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             if funnel is None:
-                return _validation_error(method=method, endpoint=endpoint_template, error="funnel (funnel id) is required for list action", missing_fields=["funnel"])
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint_template,
+                    error="funnel (funnel id) is required for list action",
+                    missing_fields=["funnel"],
+                )
             endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
-            body = _compact_params({"page": page, "per_page": per_page, "query": query, "status_id": status_id})
+            body = _compact_params(
+                {"page": page, "per_page": per_page, "query": query, "status_id": status_id}
+            )
 
             result = await _post_json(endpoint, body=body)
             if result.get("ok") is True:
@@ -539,9 +591,16 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             if funnel is None:
-                return _validation_error(method=method, endpoint=endpoint_template, error="funnel (funnel id) is required for list_compact action", missing_fields=["funnel"])
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint_template,
+                    error="funnel (funnel id) is required for list_compact action",
+                    missing_fields=["funnel"],
+                )
             endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
-            body = _compact_params({"page": page, "per_page": per_page, "query": query, "status_id": status_id})
+            body = _compact_params(
+                {"page": page, "per_page": per_page, "query": query, "status_id": status_id}
+            )
 
             client = ctx.get_client(config)
 
@@ -573,21 +632,24 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
                 compact_data: dict[str, Any] = {
                     "count": len(items),
                     "items": items,
+                }
+                result = _normalize_success(method=method, endpoint=endpoint, data=compact_data)
+                result["_meta"] = {
                     "pagination": {
                         "pages_fetched": pag_result.get("pages_fetched", 0) if pag_result else 0,
                         "total": pag_result.get("total") if pag_result else None,
                         "truncated": pag_result.get("truncated", False) if pag_result else False,
                     },
                 }
-                result = _normalize_success(method=method, endpoint=endpoint, data=compact_data)
                 result["params"] = _compact_params({**body, "auto_paginate": True})
                 return result
 
             # Standard single-page path
-            data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+            data, err = await _do_request(
+                client, config, method, endpoint, json=body, ws_slug=resolved_ws
+            )
 
             if err is not None:
-
                 return err
 
             lookups = build_deal_list_lookups(data)
@@ -597,9 +659,13 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
                     funnel_name=str(funnel) if funnel is not None else None,
                     lookups=lookups,
                 )
-                for deal in _extract_items(data, candidate_keys=("deals", "items", "records", "data"))
+                for deal in _extract_items(
+                    data, candidate_keys=("deals", "items", "records", "data")
+                )
             ]
-            result = _compact_collection_response(method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw)
+            result = _compact_collection_response(
+                method=method, endpoint=endpoint, data=data, items=items, include_raw=include_raw
+            )
             result["params"] = body
             return result
 
@@ -610,7 +676,12 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             if _is_missing(deal_slug):
-                return _validation_error(method=method, endpoint=endpoint_template, error="deal_slug is required for get action", missing_fields=["deal_slug"])
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint_template,
+                    error="deal_slug is required for get action",
+                    missing_fields=["deal_slug"],
+                )
             endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=deal_slug)
 
             client = ctx.get_client(config)
@@ -635,9 +706,23 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
                     missing_fields=["name"],
                 )
 
+            # --- Validate budget is numeric ---
+            budget_err = validate_amount(budget, "budget")
+            if budget_err is not None:
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint,
+                    error=budget_err,
+                    field="budget",
+                )
+
             client = ctx.get_client(config)
             try:
-                resolved_funnel_id, resolved_status_id, resolve_error = await resolve_deal_funnel_and_status(
+                (
+                    resolved_funnel_id,
+                    resolved_status_id,
+                    resolve_error,
+                ) = await resolve_deal_funnel_and_status(
                     client,
                     resolved_ws,
                     funnel_id,
@@ -665,8 +750,7 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
                 err = _normalize_error(exc, method=method, endpoint=endpoint)
                 if exc.status_code == 404 and "Этап не найден" in (exc.message or ""):
                     err["error"] = (
-                        exc.message
-                        + " — verify that status_id belongs to the specified funnel_id."
+                        exc.message + " — verify that status_id belongs to the specified funnel_id."
                     )
                 return err
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -684,7 +768,12 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             if _is_missing(deal_slug):
-                return _validation_error(method=method, endpoint=endpoint_template, error="deal_slug is required for update action", missing_fields=["deal_slug"])
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint_template,
+                    error="deal_slug is required for update action",
+                    missing_fields=["deal_slug"],
+                )
             endpoint = endpoint_template.format(ws_slug=resolved_ws, deal_slug=deal_slug)
 
             body = build_crm_deal_api_body(
@@ -697,13 +786,16 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
                 description=description,
             )
             if not body:
-                return _validation_error(method=method, endpoint=endpoint, error="CRM deal update body must not be empty")
+                return _validation_error(
+                    method=method, endpoint=endpoint, error="CRM deal update body must not be empty"
+                )
 
             client = ctx.get_client(config)
-            data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+            data, err = await _do_request(
+                client, config, method, endpoint, json=body, ws_slug=resolved_ws
+            )
 
             if err is not None:
-
                 return err
             return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -725,7 +817,9 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
             resolved_slug = str(deal_slug).strip()
             if not resolved_slug.isdigit():
                 listed_deals, list_err = await _do_request(
-                    client, config, "GET",
+                    client,
+                    config,
+                    "GET",
                     f"/api/v1/ws/{resolved_ws}/crm/deals",
                     params={"per_page": 100},
                     ws_slug=resolved_ws,
@@ -815,10 +909,11 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
 
             body = {"name": name}
             client = ctx.get_client(config)
-            data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+            data, err = await _do_request(
+                client, config, method, endpoint, json=body, ws_slug=resolved_ws
+            )
 
             if err is not None:
-
                 return err
             return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -829,18 +924,28 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             if funnel is None:
-                return _validation_error(method=method, endpoint=endpoint_template, error="funnel id is required for update action", missing_fields=["funnel"])
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint_template,
+                    error="funnel id is required for update action",
+                    missing_fields=["funnel"],
+                )
             endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
 
             body = _compact_params({"name": name})
             if not body:
-                return _validation_error(method=method, endpoint=endpoint, error="CRM funnel update body must not be empty")
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint,
+                    error="CRM funnel update body must not be empty",
+                )
 
             client = ctx.get_client(config)
-            data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+            data, err = await _do_request(
+                client, config, method, endpoint, json=body, ws_slug=resolved_ws
+            )
 
             if err is not None:
-
                 return err
             return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -851,7 +956,12 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             if funnel is None:
-                return _validation_error(method=method, endpoint=endpoint_template, error="funnel id is required for delete action", missing_fields=["funnel"])
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint_template,
+                    error="funnel id is required for delete action",
+                    missing_fields=["funnel"],
+                )
             endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
 
             client = ctx.get_client(config)
@@ -867,11 +977,13 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             endpoint = endpoint_template.format(ws_slug=resolved_ws)
-            body = _compact_params({
-                "funnel_id": funnel_id if funnel_id is not None else funnel,
-                "funnel": funnel,
-                "include_archive": include_archive,
-            })
+            body = _compact_params(
+                {
+                    "funnel_id": funnel_id if funnel_id is not None else funnel,
+                    "funnel": funnel,
+                    "include_archive": include_archive,
+                }
+            )
 
             result = await _post_json(endpoint, body=body)
             if result.get("ok") is True:
@@ -886,7 +998,12 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             effective_funnel = funnel if funnel is not None else funnel_id
             if effective_funnel is None:
-                return _validation_error(method=method, endpoint=endpoint_template, error="funnel id is required for status_create action", missing_fields=["funnel"])
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint_template,
+                    error="funnel id is required for status_create action",
+                    missing_fields=["funnel"],
+                )
             endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=effective_funnel)
 
             if _is_missing(name):
@@ -899,10 +1016,11 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
 
             body = _compact_params({"name": name, "color": color})
             client = ctx.get_client(config)
-            data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+            data, err = await _do_request(
+                client, config, method, endpoint, json=body, ws_slug=resolved_ws
+            )
 
             if err is not None:
-
                 return err
             return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -913,20 +1031,35 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             if funnel is None:
-                return _validation_error(method=method, endpoint=endpoint_template, error="funnel id is required for status_update action", missing_fields=["funnel"])
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint_template,
+                    error="funnel id is required for status_update action",
+                    missing_fields=["funnel"],
+                )
             if status is None:
-                return _validation_error(method=method, endpoint=endpoint_template, error="status id is required for status_update action", missing_fields=["status"])
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint_template,
+                    error="status id is required for status_update action",
+                    missing_fields=["status"],
+                )
             endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel, status=status)
 
             body = _compact_params({"name": name, "color": color})
             if not body:
-                return _validation_error(method=method, endpoint=endpoint, error="CRM funnel status update body must not be empty")
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint,
+                    error="CRM funnel status update body must not be empty",
+                )
 
             client = ctx.get_client(config)
-            data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+            data, err = await _do_request(
+                client, config, method, endpoint, json=body, ws_slug=resolved_ws
+            )
 
             if err is not None:
-
                 return err
             return _normalize_success(method=method, endpoint=endpoint, data=data)
 
@@ -937,9 +1070,19 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
             if funnel is None:
-                return _validation_error(method=method, endpoint=endpoint_template, error="funnel id is required for status_delete action", missing_fields=["funnel"])
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint_template,
+                    error="funnel id is required for status_delete action",
+                    missing_fields=["funnel"],
+                )
             if status is None:
-                return _validation_error(method=method, endpoint=endpoint_template, error="status id is required for status_delete action", missing_fields=["status"])
+                return _validation_error(
+                    method=method,
+                    endpoint=endpoint_template,
+                    error="status id is required for status_delete action",
+                    missing_fields=["status"],
+                )
             endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel, status=status)
 
             client = ctx.get_client(config)

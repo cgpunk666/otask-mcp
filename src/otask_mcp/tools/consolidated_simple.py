@@ -105,9 +105,7 @@ def register_consolidated_simple_tools(mcp_server: FastMCP, *, ctx: ToolContext)
             endpoint_template = "/api/v1/ws/{ws_slug}/articles/{article_slug}"
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
-            endpoint = endpoint_template.format(
-                ws_slug=resolved_ws, article_slug=article_slug
-            )
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, article_slug=article_slug)
             client = ctx.get_client(config)
             data, err = await _do_request(client, config, method, endpoint)
             if err is not None:
@@ -148,7 +146,7 @@ def register_consolidated_simple_tools(mcp_server: FastMCP, *, ctx: ToolContext)
 
             # The oTask API silently ignores ``content`` on the create endpoint.
             # If content was provided, push it via the update endpoint.
-            content_update_warning: str | None = None
+            content_update_error: dict[str, str] | None = None
             if content is not None and content.strip():
                 created_slug: str | None = None
                 if isinstance(data, dict):
@@ -158,23 +156,24 @@ def register_consolidated_simple_tools(mcp_server: FastMCP, *, ctx: ToolContext)
                     else:
                         created_slug = data.get("slug")
                 if created_slug:
-                    update_endpoint = (
-                        f"/api/v1/ws/{resolved_ws}/articles/{created_slug}/update"
-                    )
+                    update_endpoint = f"/api/v1/ws/{resolved_ws}/articles/{created_slug}/update"
                     try:
                         data = await client.request(
                             "POST", update_endpoint, json={"content": content}
                         )
                     except OtaskAPIError as exc:
-                        content_update_warning = (
-                            "Article created but content update failed: "
-                            f"{exc.message or exc.status_code}"
-                        )
+                        content_update_error = {
+                            "error_code": "content_update_failed",
+                            "detail": (
+                                "Article created but content was NOT saved: "
+                                f"{exc.message or exc.status_code}"
+                            ),
+                        }
 
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
             result.setdefault("_meta", {})["action"] = "create"
-            if content_update_warning:
-                result["_meta"]["content_update_warning"] = content_update_warning
+            if content_update_error:
+                result["_meta"]["content_update_error"] = content_update_error
             attach_content_format_warning(result, content)
             return result
 
@@ -192,9 +191,7 @@ def register_consolidated_simple_tools(mcp_server: FastMCP, *, ctx: ToolContext)
             endpoint_template = "/api/v1/ws/{ws_slug}/articles/{article_slug}/update"
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
-            endpoint = endpoint_template.format(
-                ws_slug=resolved_ws, article_slug=article_slug
-            )
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, article_slug=article_slug)
             body = _compact_params(
                 {
                     "title": name,
@@ -232,24 +229,16 @@ def register_consolidated_simple_tools(mcp_server: FastMCP, *, ctx: ToolContext)
             endpoint_template = "/api/v1/ws/{ws_slug}/articles/{article_slug}"
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
-            endpoint = endpoint_template.format(
-                ws_slug=resolved_ws, article_slug=article_slug
-            )
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, article_slug=article_slug)
 
             client = ctx.get_client(config)
 
             # Step 1: Archive the article via the update endpoint.
-            archive_endpoint = (
-                f"/api/v1/ws/{resolved_ws}/articles/{article_slug}/update"
-            )
+            archive_endpoint = f"/api/v1/ws/{resolved_ws}/articles/{article_slug}/update"
             try:
-                await client.request(
-                    "POST", archive_endpoint, json={"is_archive": True}
-                )
+                await client.request("POST", archive_endpoint, json={"is_archive": True})
             except OtaskAPIError as exc:
-                return _normalize_error(
-                    exc, method="POST", endpoint=archive_endpoint
-                )
+                return _normalize_error(exc, method="POST", endpoint=archive_endpoint)
 
             # Step 2: Permanently delete via DELETE on the article resource.
             try:
@@ -257,9 +246,7 @@ def register_consolidated_simple_tools(mcp_server: FastMCP, *, ctx: ToolContext)
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
 
-            result = _normalize_success(
-                method=method, endpoint=endpoint, data=data
-            )
+            result = _normalize_success(method=method, endpoint=endpoint, data=data)
             result.setdefault("_meta", {})["action"] = "delete"
             return result
 
@@ -307,18 +294,14 @@ def register_consolidated_simple_tools(mcp_server: FastMCP, *, ctx: ToolContext)
             if normalized_folder_slug:
                 endpoint_template = "/api/v1/ws/{ws_slug}/storages/{folder_slug}"
                 if not resolved_ws:
-                    return _missing_ws_error(
-                        method=method, endpoint=endpoint_template
-                    )
+                    return _missing_ws_error(method=method, endpoint=endpoint_template)
                 endpoint = endpoint_template.format(
                     ws_slug=resolved_ws, folder_slug=normalized_folder_slug
                 )
             else:
                 endpoint_template = "/api/v1/ws/{ws_slug}/storages"
                 if not resolved_ws:
-                    return _missing_ws_error(
-                        method=method, endpoint=endpoint_template
-                    )
+                    return _missing_ws_error(method=method, endpoint=endpoint_template)
                 endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
             client = ctx.get_client(config)
@@ -448,15 +431,11 @@ def register_consolidated_simple_tools(mcp_server: FastMCP, *, ctx: ToolContext)
             if _is_missing(media_slug):
                 return _validation_error(
                     method=method,
-                    endpoint=endpoint_template.format(
-                        ws_slug=resolved_ws, media_slug=""
-                    ),
+                    endpoint=endpoint_template.format(ws_slug=resolved_ws, media_slug=""),
                     error="Missing required storage download field(s): media_slug",
                     missing_fields=["media_slug"],
                 )
-            endpoint = endpoint_template.format(
-                ws_slug=resolved_ws, media_slug=media_slug
-            )
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, media_slug=media_slug)
 
             client = ctx.get_client(config)
             data, err = await _do_request(client, config, method, endpoint)
@@ -491,9 +470,7 @@ def register_consolidated_simple_tools(mcp_server: FastMCP, *, ctx: ToolContext)
                     missing_fields=missing,
                 )
 
-            endpoint = endpoint_template.format(
-                ws_slug=resolved_ws, media_slug=media_slug
-            )
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, media_slug=media_slug)
             body = {"name": new_name}
 
             client = ctx.get_client(config)
@@ -598,9 +575,7 @@ def register_consolidated_simple_tools(mcp_server: FastMCP, *, ctx: ToolContext)
                     missing_fields=["model_type"],
                 )
 
-            body = _compact_params(
-                {"name": name, "color": color, "model_type": resolved_model}
-            )
+            body = _compact_params({"name": name, "color": color, "model_type": resolved_model})
             client = ctx.get_client(config)
             try:
                 data = await client.request(method, endpoint, json=body)
@@ -624,9 +599,7 @@ def register_consolidated_simple_tools(mcp_server: FastMCP, *, ctx: ToolContext)
             endpoint_template = "/api/v1/ws/{ws_slug}/tags/{tag_id}/update"
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
-            endpoint = endpoint_template.format(
-                ws_slug=resolved_ws, tag_id=tag_id
-            )
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, tag_id=tag_id)
 
             body = _compact_params({"name": name, "color": color})
             if not body:
@@ -659,9 +632,7 @@ def register_consolidated_simple_tools(mcp_server: FastMCP, *, ctx: ToolContext)
             endpoint_template = "/api/v1/ws/{ws_slug}/tags/{tag_id}/destroy"
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
-            endpoint = endpoint_template.format(
-                ws_slug=resolved_ws, tag_id=tag_id
-            )
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, tag_id=tag_id)
 
             client = ctx.get_client(config)
             data, err = await _do_request(client, config, method, endpoint)
@@ -690,9 +661,7 @@ def register_consolidated_simple_tools(mcp_server: FastMCP, *, ctx: ToolContext)
             endpoint_template = "/api/v1/ws/{ws_slug}/tags/{tag_id}/change-position"
             if not resolved_ws:
                 return _missing_ws_error(method=method, endpoint=endpoint_template)
-            endpoint = endpoint_template.format(
-                ws_slug=resolved_ws, tag_id=tag_id
-            )
+            endpoint = endpoint_template.format(ws_slug=resolved_ws, tag_id=tag_id)
 
             body = {"position": position}
             client = ctx.get_client(config)

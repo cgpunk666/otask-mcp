@@ -48,6 +48,7 @@ from ._tasks_helpers import (
 from ._tasks_helpers import (
     ann as _ann,
 )
+from ._validation import validate_iso_date
 
 
 def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -> dict[str, Any]:
@@ -98,6 +99,15 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
                 endpoint=endpoint,
                 error="Missing required task create field(s): name",
                 missing_fields=["name"],
+            )
+
+        # --- Validate date fields ---
+        date_err = validate_iso_date(end_at)
+        if date_err is not None:
+            return _validation_error(
+                method=method, endpoint=endpoint,
+                error=f"end_at: {date_err}",
+                field="end_at",
             )
 
         # --- Auto-discover board_column_id when board_id is given without one ---
@@ -273,10 +283,16 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
 
         if not child_slug:
             # Creation succeeded but no slug — return what we have
-            result = _normalize_success(method=method, endpoint=endpoint, data=create_data)
-            result["parent_linked"] = False
-            result["error"] = "could not link: no child slug returned from create"
-            return result
+            return {
+                "ok": True,
+                "method": method.upper(),
+                "endpoint": endpoint,
+                "data": {
+                    **create_data,
+                    "parent_linked": False,
+                    "error": "could not link: no child slug returned from create",
+                },
+            }
 
         # --- Step 2: Resolve parent_slug → parent_id ---
         assert parent_slug is not None  # validated above
@@ -292,9 +308,13 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
                 # Partial success: created but cannot resolve parent
                 return {
                     "ok": True,
-                    "child": {"slug": child_slug, "name": name, "id": child_id},
-                    "parent_linked": False,
-                    "error": f"could not link: parent lookup failed: {exc}",
+                    "method": method.upper(),
+                    "endpoint": endpoint,
+                    "data": {
+                        "child": {"slug": child_slug, "name": name, "id": child_id},
+                        "parent_linked": False,
+                        "error": f"could not link: parent lookup failed: {exc}",
+                    },
                     "_meta": {"project_inherited": project_inherited},
                 }
             if isinstance(task_data, dict) and "id" in task_data:
@@ -309,9 +329,13 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         if resolved_parent_id is None:
             return {
                 "ok": True,
-                "child": {"slug": child_slug, "name": name, "id": child_id},
-                "parent_linked": False,
-                "error": f"could not link: could not resolve parent_slug '{parent_slug}' to id",
+                "method": method.upper(),
+                "endpoint": endpoint,
+                "data": {
+                    "child": {"slug": child_slug, "name": name, "id": child_id},
+                    "parent_linked": False,
+                    "error": f"could not link: could not resolve parent_slug '{parent_slug}' to id",
+                },
                 "_meta": {"project_inherited": project_inherited},
             }
 
@@ -324,21 +348,25 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         except OtaskAPIError as exc:
             return {
                 "ok": True,
-                "child": {"slug": child_slug, "name": name, "id": child_id},
-                "parent_linked": False,
-                "error": f"could not link: {exc}",
+                "method": method.upper(),
+                "endpoint": endpoint,
+                "data": {
+                    "child": {"slug": child_slug, "name": name, "id": child_id},
+                    "parent_linked": False,
+                    "error": f"could not link: {exc}",
+                },
                 "_meta": {"project_inherited": project_inherited},
             }
 
-        subtask_result: dict[str, Any] = {
-            "ok": True,
+        data = {
             "child": {"slug": child_slug, "name": name, "id": child_id},
             "parent_linked": True,
             "parent_slug": parent_slug,
-            "_meta": {"project_inherited": project_inherited},
         }
-        attach_description_format_warning(subtask_result, description)
-        return subtask_result
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        result["_meta"] = {"project_inherited": project_inherited}
+        attach_description_format_warning(result, description)
+        return result
 
     @mcp_server.tool(annotations=_ann(idi=True))
     async def otask_task_patch(
@@ -494,6 +522,17 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
                 "board_column_id": resolved_board_column_id,
             }
         )
+
+        # --- Validate date fields before proceeding ---
+        date_val_err = validate_iso_date(end_at) if "end_at" in provided_fields else None
+        if date_val_err is not None:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error=f"end_at: {date_val_err}",
+                field="end_at",
+            )
+
         if not provided_fields:
             return _validation_error(
                 method=method,

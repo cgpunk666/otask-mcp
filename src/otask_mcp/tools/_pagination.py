@@ -6,11 +6,27 @@ from collections.abc import Callable
 from typing import Any
 
 from ._envelopes import DEFAULT_LIST_KEYS, extract_response_meta, unwrap_list
+from ._validation import validate_positive_int
 
 LIST_PAGINATION_DOC = (
     "Pagination: use ``limit`` to control page size (maps to API ``per_page``), "
     "``page`` for the 1-based page number."
 )
+
+
+def validate_pagination(
+    page: int | None = None,
+    per_page: int | None = None,
+) -> str | None:
+    """Validate pagination parameters, return an error message or None."""
+
+    err = validate_positive_int(page, "page", min_value=1)
+    if err:
+        return err
+    err = validate_positive_int(per_page, "per_page", min_value=1, max_value=200)
+    if err:
+        return err
+    return None
 
 
 def resolve_page_and_limit(
