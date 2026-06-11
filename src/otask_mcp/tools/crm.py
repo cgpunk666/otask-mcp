@@ -22,6 +22,7 @@ from otask_mcp.tools._crm_helpers import (
     build_crm_deal_api_body,
     build_deal_list_lookups,
     enrich_crm_company_record,
+    extract_crm_company_identity,
     extract_crm_deal_identity,
     fetch_crm_company_custom_field_definitions,
     prepare_crm_company_write_body,
@@ -610,7 +611,7 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool(annotations=_ann())
+    @mcp_server.tool(annotations=_ann(idi=True))
     async def otask_crm_company_create(
         name: str | None = None,
         email: str | None = None,
@@ -623,6 +624,11 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
         """Create a CRM company. Only ``name`` is required.
+
+        All optional fields (``email``, ``phone``, ``website``, ``address``,
+        ``description``, ``inn``, ``custom_fields``) are sent in a follow-up
+        PATCH request to ensure they persist even if the POST create endpoint
+        ignores non-name fields.
 
         ``custom_fields``: map of field display names to values (encoded as ``_{id}`` for the API).
         ``inn``: routed into an INN/ИНН custom field when defined (not sent as a native API field).
@@ -644,31 +650,64 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
                 missing_fields=["name"],
             )
 
-        body = build_crm_company_api_body(
-            name=name,
+        # --- Step 1: POST create with name only ---
+        body = build_crm_company_api_body(name=name)
+        client = ctx.get_client(config)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
+        if err is not None:
+            return err
+
+        # --- Step 2: PATCH remaining fields ---
+        identity = extract_crm_company_identity(data)
+        company_slug = identity.get("company_slug")
+        extra_body = build_crm_company_api_body(
             email=email,
             phone=phone,
             website=website,
             address=address,
             description=description,
         )
+        has_extra = bool(extra_body) or custom_fields is not None or inn is not None
 
-        client = ctx.get_client(config)
-        body, write_meta = await prepare_crm_company_write_body(
-            client,
-            resolved_ws,
-            body,
-            custom_fields=custom_fields,
-            inn=inn,
-        )
-        data, err = await _do_request(
-            client, config, method, endpoint, json=body, ws_slug=resolved_ws
-        )
-        if err is not None:
-            return err
+        if company_slug and has_extra:
+            extra_body, write_meta = await prepare_crm_company_write_body(
+                client,
+                resolved_ws,
+                extra_body,
+                custom_fields=custom_fields,
+                inn=inn,
+            )
+            if extra_body:
+                patch_endpoint = f"/api/v1/ws/{resolved_ws}/crm/companies/{company_slug}"
+                patch_data, patch_err = await _do_request(
+                    client, config, "PATCH", patch_endpoint, json=extra_body, ws_slug=resolved_ws
+                )
+                if patch_err is not None:
+                    result = _normalize_success(method=method, endpoint=endpoint, data=data)
+                    result["_meta"] = {
+                        "company_slug": company_slug,
+                        "company_id": identity.get("company_id"),
+                        "partial_warning": (
+                            "Company was created with name only; "
+                            "the follow-up PATCH for optional fields failed. "
+                            f"Call otask_crm_company_update(company_slug={company_slug!r}, ...) "
+                            "to set the remaining fields."
+                        ),
+                    }
+                    return result
+                result = _normalize_success(method=method, endpoint=endpoint, data=patch_data)
+                result.setdefault("_meta", {})["company_slug"] = company_slug
+                result["_meta"]["company_id"] = identity.get("company_id")
+                if write_meta:
+                    result["_meta"].update(write_meta)
+                return result
+
         result = _normalize_success(method=method, endpoint=endpoint, data=data)
-        if write_meta:
-            result["_meta"] = {**result.get("_meta", {}), **write_meta}
+        if identity:
+            result.setdefault("_meta", {})["company_slug"] = identity.get("company_slug")
+            result["_meta"]["company_id"] = identity.get("company_id")
         return result
 
     @mcp_server.tool(annotations=_ann(idi=True))
@@ -743,6 +782,12 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         if err is not None:
             return err
         result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        identity = extract_crm_company_identity(data)
+        if identity.get("company_id") is not None:
+            result["company_id"] = identity["company_id"]
+            result["company_slug"] = identity.get("company_slug")
+            if identity.get("slug") in (None, ""):
+                result.setdefault("_meta", {})["slug_was_null"] = True
         if write_meta:
             result["_meta"] = {**result.get("_meta", {}), **write_meta}
         return result

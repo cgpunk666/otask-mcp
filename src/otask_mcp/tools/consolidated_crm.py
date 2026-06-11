@@ -22,6 +22,7 @@ from otask_mcp.tools._crm_helpers import (
     build_crm_deal_api_body,
     build_deal_list_lookups,
     enrich_crm_company_record,
+    extract_crm_company_identity,
     fetch_crm_company_custom_field_definitions,
     prepare_crm_company_write_body,
     resolve_deal_funnel_and_status,
@@ -138,30 +139,67 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
                     missing_fields=["name"],
                 )
 
-            body = build_crm_company_api_body(
-                name=name,
+            client = ctx.get_client(config)
+
+            # --- Step 1: POST create with name only ---
+            body = build_crm_company_api_body(name=name)
+            data, err = await _do_request(
+                client, config, method, endpoint, json=body, ws_slug=resolved_ws
+            )
+            if err is not None:
+                return err
+
+            # --- Step 2: PATCH remaining fields ---
+            identity = extract_crm_company_identity(data)
+            company_slug = identity.get("company_slug")
+            extra_body = build_crm_company_api_body(
                 email=email,
                 phone=phone,
                 website=website,
                 address=address,
                 description=description,
             )
+            has_extra = bool(extra_body) or custom_fields is not None or inn is not None
 
-            client = ctx.get_client(config)
-            try:
-                body, write_meta = await prepare_crm_company_write_body(
+            if company_slug and has_extra:
+                extra_body, write_meta = await prepare_crm_company_write_body(
                     client,
                     resolved_ws,
-                    body,
+                    extra_body,
                     custom_fields=custom_fields,
                     inn=inn,
                 )
-                data = await client.request(method, endpoint, json=body)
-            except OtaskAPIError as exc:
-                return _normalize_error(exc, method=method, endpoint=endpoint)
+                if extra_body:
+                    patch_endpoint = f"/api/v1/ws/{resolved_ws}/crm/companies/{company_slug}"
+                    patch_data, patch_err = await _do_request(
+                        client, config, "PATCH", patch_endpoint, json=extra_body, ws_slug=resolved_ws
+                    )
+                    if patch_err is not None:
+                        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+                        result["_meta"] = {
+                            "company_slug": company_slug,
+                            "company_id": identity.get("company_id"),
+                            "partial_warning": (
+                                "Company was created with name only; "
+                                "the follow-up PATCH for optional fields failed. "
+                                f"Call otask_crm_company_update(company_slug={company_slug!r}, ...) "
+                                "to set the remaining fields."
+                            ),
+                        }
+                        return result
+                    result = _normalize_success(method=method, endpoint=endpoint, data=patch_data)
+                    result.setdefault("_meta", {})["company_slug"] = company_slug
+                    result["_meta"]["company_id"] = identity.get("company_id")
+                    if write_meta:
+                        result["_meta"].update(write_meta)
+                    return result
+
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
-            if write_meta:
-                result["_meta"] = {**result.get("_meta", {}), **write_meta}
+            if identity:
+                result.setdefault("_meta", {})["company_slug"] = identity.get("company_slug")
+                result["_meta"]["company_id"] = identity.get("company_id")
+                if identity.get("slug") in (None, ""):
+                    result.setdefault("_meta", {})["slug_was_null"] = True
             return result
 
         if action == "get":
@@ -300,6 +338,12 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
             except OtaskAPIError as exc:
                 return _normalize_error(exc, method=method, endpoint=endpoint)
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
+            identity = extract_crm_company_identity(data)
+            if identity.get("company_id") is not None:
+                result["company_id"] = identity["company_id"]
+                result["company_slug"] = identity.get("company_slug")
+                if identity.get("slug") in (None, ""):
+                    result.setdefault("_meta", {})["slug_was_null"] = True
             if write_meta:
                 result["_meta"] = {**result.get("_meta", {}), **write_meta}
             return result

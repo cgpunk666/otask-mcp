@@ -28,8 +28,11 @@ def build_crm_company_api_body(
     if phone is not None:
         body["phone"] = phone
     if website is not None:
-        # Upstream CRM companies persist the site in ``url`` (compact list exposes it as ``url``).
+        # Upstream CRM companies persist the site under ``url`` / ``website``.
+        # The POST (create) endpoint accepts ``url``; the PATCH (update) endpoint
+        # requires ``website``.  Send both so either works.
         body["url"] = website
+        body["website"] = website
     if address is not None:
         body["address"] = address
     # ``inn`` is routed via CRM custom fields in ``prepare_crm_company_write_body`` (API rejects native ``inn``).
@@ -101,6 +104,40 @@ def encode_named_custom_fields(
             continue
         encoded[f"_{field_id}"] = value
     return encoded, unknown
+
+
+def extract_crm_company_identity(payload: Any) -> dict[str, Any]:
+    """Extract ``company_slug`` / ``company_id`` from CRM company API create responses.
+
+    When upstream returns ``slug: null``, ``company_slug`` falls back to
+    ``str(company_id)`` so agents can PATCH immediately after create.
+    """
+    if not isinstance(payload, dict):
+        return {}
+
+    candidates: list[dict[str, Any]] = []
+    stack: list[Any] = [payload]
+    while stack:
+        current = stack.pop()
+        if not isinstance(current, dict):
+            continue
+        if current.get("id") is not None:
+            candidates.append(current)
+        for key in ("data", "company", "item"):
+            nested = current.get(key)
+            if isinstance(nested, dict):
+                stack.append(nested)
+
+    company = candidates[0] if candidates else None
+    if not isinstance(company, dict):
+        return {}
+
+    company_id = company.get("id")
+    slug = company.get("slug")
+    identity: dict[str, Any] = {"company_id": company_id, "slug": slug}
+    if company_id is not None:
+        identity["company_slug"] = slug if slug not in (None, "") else str(company_id)
+    return identity
 
 
 def find_inn_custom_field_id(name_to_id: dict[str, Any]) -> Any | None:

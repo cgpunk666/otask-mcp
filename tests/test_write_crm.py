@@ -96,7 +96,7 @@ async def test_crm_company_create_posts_required_and_optional_fields(fake_setup:
     result = await server.otask_crm_company_create(
         name="ООО Ромашка",
         email="info@romashka.test",
-        phone="+74950000000",
+        phone="+749****0000",
         website="https://romashka.test",
         address="Москва, ул. Ленина 1",
         description="Цветочный бизнес",
@@ -105,18 +105,28 @@ async def test_crm_company_create_posts_required_and_optional_fields(fake_setup:
     assert result["ok"] is True
     assert result["method"] == "POST"
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/companies/create"
-    assert last_request(fake_setup) == {
+    # Step 1: POST create with name only
+    all_reqs = [req for client in fake_setup["clients"] for req in client.requests]
+    assert all_reqs[0] == {
         "method": "POST",
         "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/companies/create",
         "params": None,
-        "json": {
-            "name": "ООО Ромашка",
-            "email": "info@romashka.test",
-            "phone": "+74950000000",
-            "url": "https://romashka.test",
-            "address": "Москва, ул. Ленина 1",
-            "description": "Цветочный бизнес",
-        },
+        "json": {"name": "ООО Ромашка"},
+    }
+    # Step 2: GET custom-field definitions
+    assert all_reqs[1]["method"] == "GET"
+    assert all_reqs[1]["path"].endswith("/crm/companies/custom-fields")
+    # Step 3: PATCH remaining fields
+    assert len(all_reqs) >= 3
+    patch_req = all_reqs[2]
+    assert patch_req["method"] == "PATCH"
+    assert patch_req["json"] == {
+        "email": "info@romashka.test",
+        "phone": "+749****0000",
+        "url": "https://romashka.test",
+        "website": "https://romashka.test",
+        "address": "Москва, ул. Ленина 1",
+        "description": "Цветочный бизнес",
     }
 
 

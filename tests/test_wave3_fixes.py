@@ -63,19 +63,27 @@ def fake_setup(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     return state
 
 
-def test_company_api_body_maps_website_to_url() -> None:
+def test_company_api_body_maps_website_to_url_and_website() -> None:
     body = build_crm_company_api_body(name="Acme", website="https://acme.test")
-    assert body == {"name": "Acme", "url": "https://acme.test"}
-    assert "website" not in body
+    assert body == {"name": "Acme", "url": "https://acme.test", "website": "https://acme.test"}
 
 
 async def test_crm_company_create_maps_website_to_url(fake_setup: dict[str, Any]) -> None:
     result = await server.otask_crm_company_create(name="Acme", website="https://acme.test")
 
     assert result["ok"] is True
-    assert fake_setup["clients"][-1].requests[-1]["json"] == {
-        "name": "Acme",
+    # Step 1: POST with just name
+    all_reqs = [req for client in fake_setup["clients"] for req in client.requests]
+    assert all_reqs[0]["json"] == {"name": "Acme"}
+    # Step 2: GET custom-field definitions
+    assert all_reqs[1]["method"] == "GET"
+    assert all_reqs[1]["path"].endswith("/crm/companies/custom-fields")
+    # Step 3: PATCH with website
+    assert len(all_reqs) >= 3
+    assert all_reqs[2]["method"] == "PATCH"
+    assert all_reqs[2]["json"] == {
         "url": "https://acme.test",
+        "website": "https://acme.test",
     }
 
 
@@ -84,7 +92,10 @@ async def test_crm_company_update_uses_company_id(fake_setup: dict[str, Any]) ->
 
     assert result["ok"] is True
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/crm/companies/31570"
-    assert fake_setup["clients"][-1].requests[-1]["json"] == {"url": "romashka.ru"}
+    assert fake_setup["clients"][-1].requests[-1]["json"] == {
+        "url": "romashka.ru",
+        "website": "romashka.ru",
+    }
 
 
 async def test_crm_deal_get_accepts_deal_id(fake_setup: dict[str, Any]) -> None:

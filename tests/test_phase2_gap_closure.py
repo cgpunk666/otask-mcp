@@ -25,10 +25,8 @@ class RoutingFakeClient(FakeClient):
     def __init__(self) -> None:
         super().__init__(
             default_response={
-                "data": [
-                    {"id": 7, "name": "INN"},
-                    {"id": 9, "name": "Tier"},
-                ]
+                "ok": True,
+                "data": {"id": 1, "slug": "company-1", "name": "Acme"},
             }
         )
 
@@ -42,7 +40,7 @@ class RoutingFakeClient(FakeClient):
                 ]
             }
         if method in ("POST", "PATCH") and "/crm/companies" in path:
-            return {"ok": True, "data": {"id": 1}}
+            return {"ok": True, "data": {"id": 1, "slug": "company-1", "name": "Acme"}}
         return await super().request(method, path, params=params, **kwargs)
 
 
@@ -91,11 +89,18 @@ async def test_crm_company_create_encodes_custom_fields(
     )
 
     assert result["ok"] is True
-    req = client.requests[-1]
-    assert req["json"]["name"] == "Acme"
-    assert req["json"]["_9"] == "Gold"
-    assert req["json"]["_7"] == "123"
-    assert "inn" not in req["json"]
+    # Step 1: POST create with name only
+    assert client.requests[0]["json"] == {"name": "Acme"}
+    # Step 2: GET custom-field definitions (from prepare_crm_company_write_body)
+    assert client.requests[1]["method"] == "GET"
+    assert client.requests[1]["path"].endswith("/crm/companies/custom-fields")
+    # Step 3: PATCH with encoded custom fields
+    assert len(client.requests) >= 3
+    patch_req = client.requests[2]
+    assert patch_req["method"] == "PATCH"
+    assert patch_req["json"]["_9"] == "Gold"
+    assert patch_req["json"]["_7"] == "123"
+    assert "inn" not in patch_req["json"]
 
 
 async def test_crm_company_custom_fields_list(fake_setup: dict[str, Any]) -> None:
