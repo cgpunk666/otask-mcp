@@ -24,6 +24,7 @@ from ._pagination import LIST_PAGINATION_DOC, resolve_page_and_limit
 from ._pagination import paginate_all as _paginate_all
 from ._validation import validate_email
 from .compact_output import apply_compact_output as _apply_compact_output
+from .compact_output import compact_api_response as _compact_api_response
 
 
 def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
@@ -43,6 +44,7 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         max_items: int | None = None,
         max_pages: int | None = None,
         auto_paginate: bool = False,
+        compact: bool = False,
     ) -> dict[str, Any]:
         f"""List workspace members (paginated).
 
@@ -136,7 +138,12 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
                     _meta_members["filtered_client_side"] = True
                     _meta_members["search"] = search
                 result["_meta"] = _meta_members
-                return _apply_compact_output(result, format=format, fields=fields, max_items=max_items)
+                result = _apply_compact_output(result, format=format, fields=fields, max_items=max_items)
+                if compact:
+                    result = dict(result)
+                    result["data"] = _compact_api_response(result.get("data"))
+                    result["compact"] = True
+                return result
 
             # --- single-page path ---
             data, err = await _do_request(
@@ -171,12 +178,17 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
             if filtered_client_side:
                 result["_meta"] = {"filtered_client_side": True, "search": search}
-            return _apply_compact_output(result, format=format, fields=fields, max_items=max_items)
+            result = _apply_compact_output(result, format=format, fields=fields, max_items=max_items)
+            if compact:
+                result = dict(result)
+                result["data"] = _compact_api_response(result.get("data"))
+                result["compact"] = True
+            return result
 
         return await _cached_list_call(
             "otask_members_list",
             resolved_ws,
-            _compact_params({"page": page, "per_page": per_page, "search": search, "auto_paginate": auto_paginate, "format": format}),
+            _compact_params({"page": page, "per_page": per_page, "search": search, "auto_paginate": auto_paginate, "format": format, "compact": compact}),
             _fetch,
         )
 

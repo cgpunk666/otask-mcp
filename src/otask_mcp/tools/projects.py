@@ -49,6 +49,7 @@ from ._project_helpers import (
 )
 from ._tasks_helpers import link_child_task_to_parent
 from .compact_output import apply_compact_output as _apply_compact_output
+from .compact_output import compact_api_response as _compact_api_response
 
 
 def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, Any]:
@@ -253,6 +254,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         max_items: int | None = None,
         max_pages: int | None = None,
         auto_paginate: bool = False,
+        compact: bool = False,
     ) -> dict[str, Any]:
         f"""List projects in a workspace with optional filters.
 
@@ -348,9 +350,14 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
                 result["params"] = _compact_params(
                     {**base_params, "page": page, "auto_paginate": True}
                 )
-                return _apply_compact_output(
+                result = _apply_compact_output(
                     result, format=format, fields=fields, max_items=max_items
                 )
+                if compact:
+                    result = dict(result)
+                    result["data"] = _compact_api_response(result.get("data"))
+                    result["compact"] = True
+                return result
 
             # --- single-page path ---
             data, err = await _do_request(
@@ -364,7 +371,12 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             if err is not None:
                 return err
             result = _normalize_success(method=method, endpoint=endpoint, data=data)
-            return _apply_compact_output(result, format=format, fields=fields, max_items=max_items)
+            result = _apply_compact_output(result, format=format, fields=fields, max_items=max_items)
+            if compact:
+                result = dict(result)
+                result["data"] = _compact_api_response(result.get("data"))
+                result["compact"] = True
+            return result
 
         return await _cached_list_call(
             "otask_projects_list",
@@ -379,6 +391,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
                     "per_page": per_page,
                     "auto_paginate": auto_paginate,
                     "format": format,
+                    "compact": compact,
                 }
             ),
             _fetch,
