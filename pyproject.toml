@@ -26,6 +26,7 @@ dev = [
 
 [project.scripts]
 otask-mcp = "otask_mcp.server:main"
+otask-mcp-http = "otask_mcp.server:main_http"
 
 [tool.setuptools.packages.find]
 where = ["src"]

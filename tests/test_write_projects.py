@@ -391,3 +391,134 @@ async def test_project_and_board_write_tools_return_safe_error_when_ws_missing(f
         assert fake_setup["clients"] == []
 
 
+# ---------------------------------------------------------------------------
+# otask_project_bootstrap — subtask linking
+# ---------------------------------------------------------------------------
+
+
+async def test_project_bootstrap_links_subtasks_via_parent_endpoint(
+    fake_setup: dict[str, Any],
+) -> None:
+    """Bootstrap must link subtasks via POST /tasks/{slug}/parent (not /set-parent)."""
+    call_count = [0]
+
+    class BootstrapClient:
+        def __init__(self) -> None:
+            self.requests: list[dict[str, Any]] = []
+            self.closed = False
+
+        async def request(self, method: str, path: str, **kwargs: Any) -> Any:
+            self.requests.append({"method": method, "path": path, **kwargs})
+            call_count[0] += 1
+            if path.endswith("/projects/create"):
+                return {"id": 100, "slug": "proj-bootstrap-1"}
+            if path.endswith("/tasks/create"):
+                body = kwargs.get("json") or {}
+                if body.get("name") == "Parent task":
+                    return {"data": {"task": {"id": 200, "slug": "parent-task-1"}}}
+                return {"data": {"task": {"id": 201, "slug": "child-task-1"}}}
+            if path.endswith("/parent"):
+                return {"ok": True}
+            return {"ok": True}
+
+    bc = BootstrapClient()
+    original = server._get_client
+
+    def patched(_config: Any) -> BootstrapClient:
+        return bc
+
+    server._get_client = patched
+    try:
+        result = await server.otask_project_bootstrap(
+            ws_slug="00000000-0000-0000-0000-000000000001",
+            project_name="Bootstrap Project",
+            tasks=[
+                {
+                    "name": "Parent task",
+                    "subtasks": [{"name": "Child task"}],
+                }
+            ],
+        )
+    finally:
+        server._get_client = original
+
+    assert result["ok"] is True
+    data = result["data"]
+    assert data["stats"]["tasks_created"] == 1
+    assert data["stats"]["subtasks_created"] == 1
+    assert data["stats"]["subtasks_unlinked"] == 0
+
+    parent = data["tasks"][0]
+    assert parent["id"] == 200
+    assert parent["slug"] == "parent-task-1"
+    assert len(parent["subtasks"]) == 1
+    sub = parent["subtasks"][0]
+    assert sub["slug"] == "child-task-1"
+    assert sub["parent_linked"] is True
+
+    link_requests = [r for r in bc.requests if r["path"].endswith("/parent")]
+    assert len(link_requests) == 1
+    assert link_requests[0]["method"] == "POST"
+    assert link_requests[0]["path"] == (
+        "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/child-task-1/parent"
+    )
+    assert link_requests[0]["json"] == {"parent_id": 200}
+
+
+async def test_project_bootstrap_subtask_link_failure_not_counted_as_created(
+    fake_setup: dict[str, Any],
+) -> None:
+    """Unlinked subtasks must not increment subtasks_created."""
+    call_count = [0]
+
+    class BootstrapClient:
+        def __init__(self) -> None:
+            self.requests: list[dict[str, Any]] = []
+            self.closed = False
+
+        async def request(self, method: str, path: str, **kwargs: Any) -> Any:
+            self.requests.append({"method": method, "path": path, **kwargs})
+            call_count[0] += 1
+            if path.endswith("/projects/create"):
+                return {"id": 100, "slug": "proj-bootstrap-2"}
+            if path.endswith("/tasks/create"):
+                body = kwargs.get("json") or {}
+                if body.get("name") == "Parent":
+                    return {"id": 300, "slug": "parent-300"}
+                return {"id": 301, "slug": "child-301"}
+            if path.endswith("/parent"):
+                raise OtaskAPIError(
+                    status_code=404,
+                    method=method,
+                    path=path,
+                    message="link failed",
+                )
+            return {"ok": True}
+
+    bc = BootstrapClient()
+    original = server._get_client
+
+    def patched(_config: Any) -> BootstrapClient:
+        return bc
+
+    server._get_client = patched
+    try:
+        result = await server.otask_project_bootstrap(
+            ws_slug="00000000-0000-0000-0000-000000000001",
+            project_name="Bootstrap Project",
+            tasks=[{"name": "Parent", "subtasks": [{"name": "Child"}]}],
+        )
+    finally:
+        server._get_client = original
+
+    assert result["ok"] is True
+    data = result["data"]
+    assert data["stats"]["subtasks_created"] == 0
+    assert data["stats"]["subtasks_unlinked"] == 1
+    assert data["stats"]["errors"] == 1
+
+    sub = data["tasks"][0]["subtasks"][0]
+    assert sub["parent_linked"] is False
+    assert "link_error" in sub
+    assert len(data["errors"]) == 1
+

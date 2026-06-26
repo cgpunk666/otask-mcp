@@ -14,6 +14,7 @@ from ..client import OtaskAPIError
 from ..config import OtaskConfig
 from ..context import ToolContext
 from ..server_core import (
+    _compact_params,
     _compact_task,
     _do_request,
     _extract_items,
@@ -119,6 +120,23 @@ def extract_task_object(payload: Any) -> dict[str, Any]:
             return nested_item
         return current
     return {}
+
+
+async def link_child_task_to_parent(
+    client: Any,
+    *,
+    ws_slug: str,
+    child_slug: str,
+    parent_id: int | str,
+) -> Any:
+    """Link a child task to its parent via ``POST /tasks/{child_slug}/parent``."""
+
+    endpoint = f"/api/v1/ws/{ws_slug}/tasks/{child_slug}/parent"
+    return await client.request(
+        "POST",
+        endpoint,
+        json=_compact_params({"parent_id": parent_id}),
+    )
 
 
 async def fetch_task_subtasks(

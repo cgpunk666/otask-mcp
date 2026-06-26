@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 
+from .request_auth import get_request_bearer_token, http_auth_mode
+
 
 @dataclass(frozen=True, slots=True)
 class OtaskConfig:
@@ -37,10 +39,24 @@ class OtaskConfig:
         except ValueError as exc:
             raise ValueError("OTASK_TIMEOUT must be a number") from exc
 
+        request_token = (
+            get_request_bearer_token()
+            if http_auth_mode() == "pass_through"
+            else None
+        )
+        env_token = os.getenv("OTASK_API_TOKEN") or None
+        api_token = request_token or env_token
+
+        user = os.getenv("OTASK_USER") or None
+        password = os.getenv("OTASK_PASSWORD") or None
+        if request_token:
+            user = None
+            password = None
+
         return cls(
-            user=os.getenv("OTASK_USER") or None,
-            password=os.getenv("OTASK_PASSWORD") or None,
-            api_token=os.getenv("OTASK_API_TOKEN") or None,
+            user=user,
+            password=password,
+            api_token=api_token,
             base_url=(os.getenv("OTASK_BASE_URL") or "https://api.otask.ru").rstrip("/"),
             default_ws_slug=os.getenv("OTASK_DEFAULT_WS_SLUG") or None,
             timeout=timeout,

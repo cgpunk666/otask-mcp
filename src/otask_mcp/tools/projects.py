@@ -31,6 +31,7 @@ from ._envelopes import (
     attach_create_response_meta,
     extract_board_identity_from_payload,
     extract_boards_from_payload,
+    extract_created_task_identity,
     first_present,
     payment_type_id,
 )
@@ -46,6 +47,7 @@ from ._project_helpers import (
     request_project_patch,
     resolve_project_folder_id,
 )
+from ._tasks_helpers import link_child_task_to_parent
 from .compact_output import apply_compact_output as _apply_compact_output
 
 
@@ -1037,6 +1039,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
                     ...
                 ]
             }
+
+        Each subtask in the response includes ``parent_linked`` (bool). Only linked
+        subtasks increment ``stats.subtasks_created``.
         """
         method = "POST"
         config = ctx.config_factory()
@@ -1060,6 +1065,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             "folder_used": False,
             "tasks_created": 0,
             "subtasks_created": 0,
+            "subtasks_unlinked": 0,
             "errors": 0,
         }
         errors: list[dict[str, Any]] = []
@@ -1198,17 +1204,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
                     stats["errors"] += 1
                     return
 
-                t_id = None
-                t_slug = None
-                if isinstance(t_data, dict):
-                    t_id = t_data.get("id")
-                    t_slug = t_data.get("slug")
-                    data_inner = t_data.get("data")
-                    if isinstance(data_inner, dict):
-                        if t_id is None:
-                            t_id = data_inner.get("id")
-                        if t_slug is None:
-                            t_slug = data_inner.get("slug")
+                t_slug, t_id = extract_created_task_identity(t_data)
 
                 parent_results[index] = {
                     "id": t_id,
@@ -1283,58 +1279,62 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
                     stats["errors"] += 1
                     continue
 
-                child_id = None
-                child_slug = None
-                if isinstance(sub_data, dict):
-                    child_id = sub_data.get("id")
-                    child_slug = sub_data.get("slug")
-                    data_inner = sub_data.get("data")
-                    if isinstance(data_inner, dict):
-                        if child_id is None:
-                            child_id = data_inner.get("id")
-                        if child_slug is None:
-                            child_slug = data_inner.get("slug")
+                child_slug, child_id = extract_created_task_identity(sub_data)
 
-                if child_id is None:
+                if child_slug is None:
                     errors.append(
                         {
                             "parent_index": parent_index,
                             "parent_name": parent_record.get("name"),
                             "subtask_name": sub_name,
-                            "error": "Subtask created but no id returned; skipping parent link",
+                            "error": "Subtask created but no slug returned; cannot link to parent",
+                            "child_id": child_id,
                         }
                     )
                     stats["errors"] += 1
+                    stats["subtasks_unlinked"] += 1
                     continue
 
-                # Set parent
-                parent_endpoint = (
-                    f"/api/v1/ws/{resolved_ws}/tasks/{child_slug or child_id}/set-parent"
-                )
+                parent_linked = False
+                link_error: str | None = None
                 try:
-                    await client.request("POST", parent_endpoint, json={"parent_id": parent_id})
+                    await link_child_task_to_parent(
+                        client,
+                        ws_slug=resolved_ws,
+                        child_slug=child_slug,
+                        parent_id=parent_id,
+                    )
+                    parent_linked = True
                 except OtaskAPIError as p_exc:
+                    link_error = str(p_exc)
                     errors.append(
                         {
                             "parent_index": parent_index,
                             "parent_name": parent_record.get("name"),
                             "subtask_name": sub_name,
-                            "error": f"Failed to set parent: {p_exc}",
+                            "error": f"Failed to link subtask to parent: {p_exc}",
                             "status_code": getattr(p_exc, "status_code", None),
                         }
                     )
                     stats["errors"] += 1
 
-                child_record = {
+                child_record: dict[str, Any] = {
                     "id": child_id,
                     "slug": child_slug,
                     "name": sub_name,
                     "priority_id": sd.get("priority_id"),
                     "end_at": sd.get("end_at"),
                     "performers": sd.get("performers"),
+                    "parent_linked": parent_linked,
                 }
+                if link_error is not None:
+                    child_record["link_error"] = link_error
+
                 parent_record["subtasks"].append(child_record)
-                stats["subtasks_created"] += 1
+                if parent_linked:
+                    stats["subtasks_created"] += 1
+                else:
+                    stats["subtasks_unlinked"] += 1
 
         subtask_coros: list = []
         for i, record in enumerate(parent_results):

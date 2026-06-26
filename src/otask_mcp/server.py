@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import sys
 from contextlib import asynccontextmanager
@@ -13,6 +14,7 @@ from .client import OtaskClient
 from .config import OtaskConfig
 from .context import ToolContext, build_tool_context
 from .prompts import register_mcp_prompts
+from .request_auth import http_auth_mode, register_health_routes, wrap_otask_bearer_app
 from .server_core import (
     _do_request,
     _extract_ws_slug_from_endpoint,
@@ -311,6 +313,14 @@ _DEFAULT_CLIENT_FACTORY = _client_factory
 _shared_client: OtaskClient | None = None
 _shared_client_key: tuple[Any, ...] | None = None
 
+def _token_cache_fingerprint(api_token: str | None) -> str | None:
+    """Non-reversible short fingerprint for client cache isolation."""
+
+    if not api_token:
+        return None
+    return hashlib.sha256(api_token.encode("utf-8")).hexdigest()[:16]
+
+
 def _client_cache_key(config: OtaskConfig) -> tuple[Any, ...]:
     """Return a non-secret cache key for shared API client reuse."""
 
@@ -318,6 +328,7 @@ def _client_cache_key(config: OtaskConfig) -> tuple[Any, ...]:
         config.base_url,
         config.user,
         bool(config.password),
+        _token_cache_fingerprint(config.api_token),
         config.timeout,
         config.default_ws_slug,
         config.enable_raw_request,
@@ -653,17 +664,19 @@ def _enrich_tool_schemas() -> None:
                     props["ws_slug"]["description"] = (desc + " (UUID from otask_teams_list)").strip()
 
 
-def main() -> None:
-    """Run the MCP server using stdio transport."""
+def bootstrap_mcp_server() -> OtaskConfig:
+    """Register tools, apply profile filter, and log startup metadata."""
+
     global _FULL_TOOL_REGISTRY
     import logging
+
     logger = logging.getLogger("otask_mcp")
 
     config = _config_factory()
     profile = os.getenv("OTASK_TOOL_PROFILE", "meta")
     profile_count = len(mcp._tool_manager._tools)
 
-    if not config.has_credentials:
+    if http_auth_mode() != "pass_through" and not config.has_credentials:
         logger.warning(
             "otask-mcp starting without credentials — all tools will return 401. "
             "Set OTASK_API_TOKEN or OTASK_USER+OTASK_PASSWORD."
@@ -674,11 +687,93 @@ def main() -> None:
     apply_tool_profile(mcp)
 
     filtered = len(mcp._tool_manager._tools)
+    creds_label = "pass_through"
+    if http_auth_mode() != "pass_through":
+        creds_label = (
+            "api_token"
+            if config.uses_api_token
+            else ("login" if config.has_credentials else "NONE")
+        )
     logger.info(
-        "otask-mcp v%s starting (profile=%s, tools=%d→%d, ws=%s, creds=%s)",
+        "otask-mcp v%s starting (profile=%s, tools=%d→%d, ws=%s, creds=%s, auth=%s)",
         __import__("otask_mcp").__version__,
-        profile, profile_count, filtered,
+        profile,
+        profile_count,
+        filtered,
         config.default_ws_slug or "unset",
-        "api_token" if config.uses_api_token else ("login" if config.has_credentials else "NONE"),
+        creds_label,
+        http_auth_mode(),
     )
+    return config
+
+
+def configure_http_server(mcp_server: FastMCP | None = None) -> None:
+    """Apply host/port/stateless and transport security from env."""
+
+    from mcp.server.transport_security import TransportSecuritySettings
+
+    server = mcp_server or mcp
+    server.settings.host = os.getenv("MCP_HOST", "0.0.0.0")
+    server.settings.port = int(os.getenv("MCP_PORT", "8000"))
+    server.settings.stateless_http = os.getenv("MCP_STATELESS_HTTP", "1") == "1"
+
+    allowed_hosts_raw = os.getenv("MCP_ALLOWED_HOSTS", "").strip()
+    allowed_origins_raw = os.getenv("MCP_ALLOWED_ORIGINS", "").strip()
+    if allowed_hosts_raw or allowed_origins_raw:
+        hosts = [part.strip() for part in allowed_hosts_raw.split(",") if part.strip()]
+        origins = [part.strip() for part in allowed_origins_raw.split(",") if part.strip()]
+        server.settings.transport_security = TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=hosts,
+            allowed_origins=origins,
+        )
+    elif server.settings.host not in ("127.0.0.1", "localhost", "::1"):
+        server.settings.transport_security = TransportSecuritySettings(
+            enable_dns_rebinding_protection=False,
+        )
+
+
+def build_http_asgi_app(*, require_bearer: bool = True):
+    """Return Streamable HTTP ASGI app with health routes and bearer middleware."""
+
+    bootstrap_mcp_server()
+    configure_http_server(mcp)
+    register_health_routes(mcp)
+    app = mcp.streamable_http_app()
+    if http_auth_mode() == "pass_through":
+        return wrap_otask_bearer_app(app, require_bearer=require_bearer)
+    return app
+
+
+def main() -> None:
+    """Run the MCP server (stdio by default, streamable-http when env says so)."""
+    import logging
+
+    logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper())
+
+    transport = os.getenv("OTASK_MCP_TRANSPORT", "stdio").strip().lower()
+    if transport == "streamable-http":
+        main_http()
+        return
+
+    bootstrap_mcp_server()
     mcp.run()
+
+
+def main_http() -> None:
+    """Run MCP over Streamable HTTP (uvicorn)."""
+
+    import logging
+
+    import uvicorn
+
+    logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper())
+    app = build_http_asgi_app()
+    host = os.getenv("MCP_HOST", "0.0.0.0")
+    port = int(os.getenv("MCP_PORT", "8000"))
+    uvicorn.run(
+        app,
+        host=host,
+        port=port,
+        log_level=os.getenv("LOG_LEVEL", "info").lower(),
+    )

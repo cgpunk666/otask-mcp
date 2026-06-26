@@ -42,6 +42,7 @@ from ._tasks_helpers import (
     fetch_board_columns_for_task,
     fetch_task_subtasks,
     find_board_column_for_status,
+    link_child_task_to_parent,
     resolve_project_id,
     resolve_task_identifier,
 )
@@ -420,11 +421,14 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
             }
 
         # --- Step 3: Link child → parent ---
-        link_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{child_slug}/parent"
-        link_body = _compact_params({"parent_id": resolved_parent_id})
         client3 = shared.ctx.get_client(config)
         try:
-            await client3.request("POST", link_endpoint, json=link_body)
+            await link_child_task_to_parent(
+                client3,
+                ws_slug=resolved_ws,
+                child_slug=child_slug,
+                parent_id=resolved_parent_id,
+            )
         except OtaskAPIError as exc:
             return {
                 "ok": True,
