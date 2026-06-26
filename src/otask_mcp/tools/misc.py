@@ -34,6 +34,76 @@ def register_misc_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
         return {"ok": True, "status": "ok", "service": "otask-mcp"}
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    async def otask_mcp_version() -> dict[str, Any]:
+        """Return oTask MCP server version, git SHA, build timestamp, and tool profile info.
+
+        Reads version from the package metadata, git SHA from ``OTASK_GIT_SHA``
+        env var (or ``git rev-parse HEAD`` at startup), build date from
+        ``OTASK_BUILD_DATE`` env var, and the currently active tool profile.
+
+        Returns all available profile names and the count of exposed tools.
+        """
+
+        import os as _os
+        import subprocess as _sp
+        from datetime import UTC, datetime
+
+        # ── Version ─────────────────────────────────────────────────
+        version = __import__("otask_mcp").__version__
+
+        # ── Git SHA ─────────────────────────────────────────────────
+        git_sha: str | None = _os.getenv("OTASK_GIT_SHA")
+        if not git_sha:
+            try:
+                result = _sp.run(
+                    ["git", "rev-parse", "HEAD"],
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+                if result.returncode == 0:
+                    git_sha = result.stdout.strip()[:8]
+            except Exception:
+                pass
+
+        # ── Build timestamp ─────────────────────────────────────────
+        build_date = _os.getenv("OTASK_BUILD_DATE")
+        if not build_date:
+            build_date = datetime.now(UTC).isoformat()
+
+        # ── Profiles ────────────────────────────────────────────────
+        # Import server internals lazily to avoid circular imports
+        from ..server import _TOOL_PROFILE_PREFIXES
+
+        all_profiles = sorted(set(_TOOL_PROFILE_PREFIXES.keys()) | {"core"})
+        current_profile = _os.getenv("OTASK_TOOL_PROFILE", "meta")
+
+        # ── Tool count ──────────────────────────────────────────────
+        exposed_tools = mcp_server._tool_manager._tools
+        # Try full registry for total count
+        total_registered = len(exposed_tools)
+        try:
+            from ..server import _FULL_TOOL_REGISTRY
+            total_registered = len(_FULL_TOOL_REGISTRY)
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "version": version,
+            "git_sha": git_sha or "unknown",
+            "build_date": build_date,
+            "tool_profiles": {
+                "available": all_profiles,
+                "active": current_profile,
+            },
+            "tools": {
+                "exposed": len(exposed_tools),
+                "total_registered": total_registered,
+            },
+        }
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     async def otask_auth_status(ws_slug: str | None = None) -> dict[str, Any]:
         """Report oTask auth/configuration status without exposing secrets.
 
@@ -188,6 +258,7 @@ def register_misc_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
         if callable(obj)
         and (
             name == "otask_health"
+            or name == "otask_mcp_version"
             or name == "otask_auth_status"
             or name == "otask_global_search"
             or name == "otask_raw_request"

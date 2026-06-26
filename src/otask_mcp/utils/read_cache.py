@@ -2,6 +2,9 @@
 
 Used to reduce latency for agent workflows that call projects_list, members_list,
 crm_funnels_list, and teams_list on nearly every interaction.
+
+Cache TTL is configurable via the ``OTASK_CACHE_TTL`` environment variable
+ (integer seconds, range 30-600, default 120).
 """
 
 from __future__ import annotations
@@ -9,9 +12,31 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import os
 import time
 from collections import OrderedDict
 from typing import Any
+
+# ── Cache TTL from environment ──────────────────────────────────────────────
+_CACHE_TTL_DEFAULT = 120.0
+_CACHE_TTL_MIN = 30.0
+_CACHE_TTL_MAX = 600.0
+
+
+def _resolve_cache_ttl() -> float:
+    """Read OTASK_CACHE_TTL env var, clamped to [30, 600], default 120."""
+    raw = os.getenv("OTASK_CACHE_TTL")
+    if raw is None:
+        return _CACHE_TTL_DEFAULT
+    try:
+        val = float(raw)
+    except (ValueError, TypeError):
+        return _CACHE_TTL_DEFAULT
+    if val < _CACHE_TTL_MIN:
+        return _CACHE_TTL_MIN
+    if val > _CACHE_TTL_MAX:
+        return _CACHE_TTL_MAX
+    return val
 
 
 def _make_cache_key(tool_name: str, ws_slug: str, params: dict[str, Any] | None = None) -> str:
@@ -86,10 +111,14 @@ _read_cache: ReadCache | None = None
 
 
 def get_read_cache() -> ReadCache:
-    """Return the global ReadCache singleton, creating it if necessary."""
+    """Return the global ReadCache singleton, creating it if necessary.
+
+    The cache TTL is read from the ``OTASK_CACHE_TTL`` env var on first
+    creation (range 30-600 seconds, default 120).
+    """
     global _read_cache
     if _read_cache is None:
-        _read_cache = ReadCache()
+        _read_cache = ReadCache(ttl=_resolve_cache_ttl())
     return _read_cache
 
 

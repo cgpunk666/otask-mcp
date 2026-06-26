@@ -27,6 +27,7 @@ from .tools._pagination import paginate_all as _paginate_all  # noqa: F401 — a
 from .tools._task_completion import SERVER_INSTRUCTIONS_TASK_COMPLETION
 from .tools._task_description_markup import SERVER_INSTRUCTIONS_TASK_DESCRIPTION
 from .tools.accounts import register_accounts_tools
+from .tools.agent_playbook import register_agent_playbook_tools
 from .tools.articles import register_articles_tools
 from .tools.clients import register_clients_tools
 from .tools.compact_output import (
@@ -154,6 +155,8 @@ _CORE_TOOLS: frozenset[str] = frozenset({
     "otask_tag_update",
     # Search
     "otask_global_search",
+    # Playbook
+    "otask_agent_playbook",
 })
 
 # Names of tools that are replaced by consolidated versions when profile=consolidated
@@ -490,6 +493,9 @@ register_consolidated_finance_members_tools(mcp, ctx=_TOOL_CTX)
 
 _SCENARIOS_TOOL_EXPORTS = register_scenarios_tools(mcp)
 globals().update(_SCENARIOS_TOOL_EXPORTS)
+
+_AGENT_PLAYBOOK_EXPORTS = register_agent_playbook_tools(mcp, ctx=_TOOL_CTX)
+globals().update(_AGENT_PLAYBOOK_EXPORTS)
 
 # Meta-profile discovery tools (always registered for otask_tool_search/build-inventory)
 register_mcp_prompts(mcp)

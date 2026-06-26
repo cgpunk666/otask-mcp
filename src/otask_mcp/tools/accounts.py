@@ -49,18 +49,15 @@ def _compact_team_entry(team: dict[str, Any]) -> dict[str, Any]:
 
 
 def _compact_teams_payload(data: Any) -> Any:
-    """Shrink teams API payload for agent discovery (<5 KB typical)."""
+    """Shrink teams API payload for agent discovery (<5 KB typical).
+
+    Aggressively trims the full API response to only id, slug, name per team.
+    Does NOT spread ({**data, ...}) the original dict to prevent verbose
+    metadata keys (columns, filters, sorts, groupings, etc.) from leaking
+    into the compact output.
+    """
     compact_rows = [_compact_team_entry(team) for team in _extract_teams_from_payload(data)]
-    if isinstance(data, dict):
-        if isinstance(data.get("data"), list):
-            return {**data, "data": compact_rows, "compact": True}
-        if isinstance(data.get("data"), dict):
-            inner = dict(data["data"])
-            inner["teams"] = compact_rows
-            return {**data, "data": inner, "compact": True}
-        return {"teams": compact_rows, "compact": True}
-    if isinstance(data, list):
-        return compact_rows
+    return {"teams": compact_rows, "compact": True}
 
 
 

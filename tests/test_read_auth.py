@@ -90,7 +90,7 @@ def test_compact_teams_payload_unit() -> None:
         }
     )
     assert payload["compact"] is True
-    assert payload["data"]["teams"][0] == {"id": 1, "slug": "uuid-1", "name": "A"}
+    assert payload["teams"][0] == {"id": 1, "slug": "uuid-1", "name": "A"}
 
 
 @pytest.mark.skip(reason="WS2 pre-existing: client reuse assertion mismatch after accounts.py refactor")

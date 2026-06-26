@@ -31,7 +31,7 @@ BUDGET = {
         "max_param_chars": 12_000,
     },
     "consolidated+short": {
-        "max_tools": 222,  # post-coverage push: ~218 actual + headroom
+        "max_tools": 224,  # v1.8.0: +2 (otask_mcp_version + otask_agent_playbook)
         "max_schema_chars": 100_000,
         "max_desc_chars": 14_000,
         "max_param_chars": 10_000,
