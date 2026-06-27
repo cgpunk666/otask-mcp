@@ -1039,6 +1039,28 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     @mcp_server.tool(annotations=_ann(idi=True))
+    async def otask_task_unarchive(
+        task_slug: str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Restore an archived oTask task back to active status."""
+
+        method = "POST"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/unarchive"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+
+        client = shared.ctx.get_client(config)
+        data, err = await _do_request(client, config, method, endpoint, ws_slug=resolved_ws)
+
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(idi=True))
     async def otask_task_set_parent(
         task_slug: str,
         parent_slug: str | None = None,

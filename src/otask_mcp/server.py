@@ -134,6 +134,8 @@ _CORE_TOOLS: frozenset[str] = frozenset({
     "otask_task_delete",
     "otask_task_move",
     "otask_task_set_parent",
+    "otask_task_archive",
+    "otask_task_unarchive",
     "otask_task_timer_start",
     "otask_task_timer_stop",
     # Comments

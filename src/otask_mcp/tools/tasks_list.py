@@ -174,6 +174,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
         strict_performer: bool = False,
         max_pages: int | None = None,
         auto_paginate: bool = False,
+        archived: bool = False,
         format: str = "json",
         fields: list[str] | None = None,
         max_items: int | None = None,
@@ -191,6 +192,7 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
         - ``format``: output format — "json" (default), "compact", or "summary".
         - ``fields``: optional list of field names for projection (e.g. ["slug", "title", "status"]).
         - ``max_items``: cap number of returned items after pagination.
+        - ``archived``: when ``True``, return only archived tasks (passes ``status=archive`` to API).
         """
 
         page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
@@ -232,6 +234,8 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
             created_at_to=created_at_to,
             search=search,
         )
+        if archived:
+            base_params["status"] = "archive"
         filter_meta: dict[str, Any] = {}
 
         client = shared.ctx.get_client(config)
