@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "otask-mcp"
-version = "1.8.0"
+version = "1.8.2"
 description = "oTask API MCP — MCP-обёртка над oTask REST API: задачи, CRM, проекты, финансы, хранилище. 274 tools (full profile), async httpx + concurrent batch, 95% catalog endpoint coverage."
 readme = "README.md"
 requires-python = ">=3.11"

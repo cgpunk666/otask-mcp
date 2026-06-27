@@ -300,9 +300,61 @@ Do NOT just edit the `description` with "✅ Выполнено" — that does N
 ## CI and Quality
 
 The project maintains:
-- **747+ tests** — pytest with async mode
+- **923+ tests** — pytest with async mode
 - **ruff** — strict linting
 - **mypy** — type checking
 - **CI** — runs on every PR via GitHub Actions
 
 All tests must pass before a release.
+
+---
+
+## New in v1.8.2 — Agent-Focused Tools
+
+### `otask_mcp_version`
+
+Quick diagnostics — version, git SHA, active profile, tool counts:
+
+```
+otask_mcp_version()
+→ {"version": "1.8.2", "git_sha": "65c3bde7", "tool_profiles": {"active": "meta"}, "tools": {"exposed": 7, "total": 285}}
+```
+
+### `otask_agent_playbook`
+
+10-section interactive guide. Use `section='...'` for a single topic:
+
+```python
+otask_agent_playbook(section='discovery')
+# → {"title": "Workspace Discovery", "steps": [...], "best_practice": "..."}
+```
+
+Available sections: `discovery`, `member_resolution`, `task_workflows`, `knowledge_base`, `finance`, `crm`, `storage`, `profiles`, `safety`, `call_optimization`.
+
+### `otask_task_unarchive`
+
+Symmetrical to `otask_task_archive`:
+
+```python
+# Archive
+otask_call("otask_task_archive", {"task_slug": "..."})
+# Unarchive
+otask_call("otask_task_unarchive", {"task_slug": "..."})
+```
+
+### `otask_tasks_compact_list(archived=True)`
+
+Show hidden archived tasks:
+
+```python
+otask_call("otask_tasks_compact_list", {"archived": true, "limit": 50})
+```
+
+### Compact Parameters
+
+`otask_members_list` and `otask_projects_list` now accept `compact` for reduced payloads:
+
+```python
+otask_call("otask_members_list", {"compact": true})
+otask_call("otask_projects_list", {"compact": true})
+```

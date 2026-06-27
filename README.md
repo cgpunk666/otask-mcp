@@ -12,29 +12,27 @@
 
 ## Коротко о важном
 
-- Версия: **1.8.1**
+- Версия: **1.8.2**
 - Python: **3.11+**
-- Инструментов: **281** (full profile; consolidated exposed **214**)
+- Инструментов: **285** (full profile; consolidated exposed **218**)
 - Покрытие каталога API: **95%** (230/242 endpoints; см. `docs/coverage-matrix.md`)
-- Тестов: **762**
+- Тестов: **923**
 - **Async:** `httpx.AsyncClient`; `otask_call_batch` — до 5 параллельных вызовов
 - Default профиль инструментов: **`meta`** (минимум tool-noise)
 - Ключевые фичи: batch-вызовы, response compaction, schema cache, search auto-expand (124-term RU→EN словарь), bulk workspace cleanup, read cache (TTL 120s), `outputSchema` (top-20 tools), CRM auto-funnel, comment/workspace aliases, agent playbook
 - Профили: `meta` (discovery), `core` (повседневная работа), `consolidated` (mixed-use), `full` (полный каталог), scoped (tasks/crm/projects/finance)
 
-### Новое в v1.8.1
+### Новое в v1.8.2
 
-- **Audit June 2026:** Полный deep-research аудит (3 фазы) — 6 P0 багов исправлено, 8 тестов починено, код -36 строк
-- **Стандартизация формы ответа:** `_meta`/`pagination` на верхнем уровне во всех инструментах. Ответы подзадач теперь используют ключ `data`
-- **Kanban N+1 fix:** Обогащение досок теперь кешируется + `asyncio.gather` (2N → параллельно)
-- **Валидация входных данных:** Новый модуль `_validation.py`. Валидация email, ISO даты, суммы, пагинации до вызова API
-- **Silent error swallowing fix:** Ошибки CRM custom fields, board resolution, payment fetch теперь пробрасываются в `_meta`
-- **HTTP method mismatches:** 8 исправлений в `endpoint_routes.py` (kanbans, storage, articles, tasks)
-- **Пагинация добавлена:** 7 ранее непагинированных эндпоинтов (funnels, categories, tags, boards)
-- **Token bloat reduction:** discovery.py 1844→1323 строк (-28%). RU→EN lazy-загрузка, HELP_TOPICS по требованию (21 файл)
-- **Confirm destructive opt-in:** `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1` для включения старого гейта
-- **CI создан:** `.github/workflows/ci.yml` (ruff + mypy + pytest)
-- **Тестовый набор:** 8 падающих → 0. Все зелёные.
+- **Новые инструменты:** `otask_task_unarchive` (симметрично archive), `otask_task_comment_add` (naming alias), `otask_mcp_version` (диагностика), `otask_agent_playbook` (10 секций гайдов)
+- **Compact-параметры:** `otask_members_list` и `otask_projects_list` получили `compact` — payload до -90%
+- **teams_list compact:** Чистый формат `{teams: [{id, slug, name}], compact: true}` — -89% payload
+- **Cache invalidation:** Авто-инвалидация после create/delete проекта; починены 2 бага `cache_invalidate`
+- **project_health:** Name-matching по display name; 404 на несуществующий проект; `project.*` больше не null
+- **comment_update:** Метод исправлен на PUT (F59-1)
+- **`OTASK_CACHE_TTL` env var:** Переопределение TTL кеша (default 120с)
+- **Archived visibility:** `otask_tasks_compact_list(archived=True)` показывает архивные задачи
+- **Тестов:** 923 (+161), инструментов: 285 (+4)
 
 Полная история изменений: [CHANGELOG.md](CHANGELOG.md).
 
@@ -127,7 +125,7 @@ Escape hatch для эндпоинтов без typed tool. **Выключен �
 
 ## Готовность к production
 
-Python 3.11+. Совместим с любыми MCP stdio-клиентами. [SemVer](https://semver.org/). [CHANGELOG.md](CHANGELOG.md) для каждого релиза. 762 теста, CI (ruff + mypy + pytest) на каждом PR.
+Python 3.11+. Совместим с любыми MCP stdio-клиентами. [SemVer](https://semver.org/). [CHANGELOG.md](CHANGELOG.md) для каждого релиза. 923 теста, CI (ruff + mypy + pytest) на каждом PR.
 
 ---
 
@@ -187,5 +185,9 @@ O!task хранит **KB article `content` и task `description`** в CKEditor 5
 | `otask_task_set_reminder` | API-side bug (422 на части payload) | Workaround в MCP есть; полный fix — на стороне backend |
 | `otask_crm_company_create` / `otask_crm_company_update` | Поле `website` не сохраняется в API | MCP маппит `website` → `url`; persistence зависит от backend |
 | `otask_task_calendar` | Нет weekly view в API | Fallback на `month_calendar` |
+| `otask_task_comment_update` | API не принимает PUT (405) — upstream bug | Использовать `otask_comment_add` + delete |
+| `otask_article_delete` | Permanent delete 404 на API — endpoint не реализован | Архивация работает; permanent delete в ожидании |
+| `otask_storage_create_folder` | API не возвращает slug созданной папки | Использовать `otask_storage_browse` после create |
+| `otask_task_checklist_add` | Нет инструмента для добавления пункта чеклиста | Использовать update description с todo-list HTML |
 
 Подробнее: [docs/troubleshooting.md](docs/troubleshooting.md)

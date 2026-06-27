@@ -5,6 +5,39 @@ All notable changes to **oTask API MCP** (`otask-mcp`) will be documented in thi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.2] — 2026-06-27
+
+### Added
+
+- **`otask_task_unarchive` tool:** New tool symmetrical to `otask_task_archive` — POST `/tasks/{slug}/unarchive`. (F60-1)
+- **`otask_tasks_compact_list(archived=True)` parameter:** New `archived: bool = False` filter — passes `status=archive` to API, revealing hidden archived tasks. (F60-2)
+- **`otask_task_comment_add` naming alias:** New tool in tasks domain, delegates to `otask_comment_add` — resolves naming inconsistency (F59-3).
+- **`otask_mcp_version` tool:** Exposes version, git SHA, profile info for runtime diagnostics.
+- **`otask_agent_playbook` tool:** 10-section interactive playbook for agent workflows.
+- **`OTASK_CACHE_TTL` env var:** Override default 120s read cache TTL via environment.
+
+### Changed
+
+- **`otask_teams_list(compact=True)`:** Now returns clean `{"teams": [{id, slug, name}], "compact": true}` — eliminates 89% payload bloat from nested API metadata.
+- **`otask_members_list` / `otask_projects_list`:** Added `compact: bool = False` parameter — both supported via `otask_call` proxy (F35-1, F36-1).
+- **`otask_project_health`:** Name resolution improved — matches by display name (casefold) in addition to slug/id. Returns structured 404 for nonexistent projects instead of silent null metadata (F53-1, F61-1).
+- **`otask_task_comment_update`:** HTTP method corrected from POST to PUT to match oTask API expectations (F59-1).
+- **`otask_project_create` / `otask_project_delete`:** Now auto-invalidate the projects list read cache to prevent stale data after mutations (F56-1).
+- **`otask_cache_invalidate`:** Fixed two bugs — `tools` parameter clearing now actually clears cache entries, and empty-args call no longer throws coroutine serialization error (F56-2, F56-3).
+- **`otask_project_health` project metadata:** Health endpoint now correctly extracts `project.id`, `project.slug`, `project.name`, `project.status` from the upstream nested `.project` envelope (F53-2).
+- **Version:** 1.8.1 → **1.8.2**
+- **Tool count:** 281 → **285** (full profile)
+
+### Fixed
+
+- **teams_list compact fix port:** Compact fix from flash-agent applied to git-main (was previously only in deploy copy).
+- **Read cache TTL resolution:** `_resolve_cache_ttl()` now respects `OTASK_CACHE_TTL` env var with proper fallback to 120s default.
+
+### Quality
+
+- All **923 tests** passing (ruff clean).
+- Net: +1 tool (`otask_task_unarchive`), +1 alias (`otask_task_comment_add`), +3 param additions (`compact`, `archived`).
+
 ## [1.8.1] — 2026-06-10
 
 ### Added
