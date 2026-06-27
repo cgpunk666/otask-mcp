@@ -18,6 +18,7 @@ from ..server_core import (
     _extract_items,
     _extract_task_items,
     _extract_ws_slug_from_endpoint,
+    _invalidate_cache_for_domain,
     _is_missing,
     _make_error,
     _missing_ws_error,
@@ -1573,6 +1574,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
                             project_identity=extract_created_project_identity(data),
                         )
                         await _fetch_and_attach_project_board(client, resolved_ws, data, result)
+                        await _invalidate_cache_for_domain("project")
                         return result
                     except OtaskAPIError as retry_exc:
                         exc = retry_exc
@@ -1609,6 +1611,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             project_identity=extract_created_project_identity(data),
         )
         await _fetch_and_attach_project_board(client, resolved_ws, data, result)
+        await _invalidate_cache_for_domain("project")
         return result
 
     @mcp_server.tool(annotations=_ann(idi=True))
@@ -1757,7 +1760,9 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
         )
         if err is not None:
             return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        await _invalidate_cache_for_domain("project")
+        return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     async def otask_project_statistics(

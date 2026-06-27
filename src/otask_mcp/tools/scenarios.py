@@ -254,6 +254,7 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
             _compact_task,
             _do_request,
             _extract_task_items,
+            _make_error,
             _normalize_success,
             _validation_error,
         )
@@ -302,34 +303,31 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
         if proj_err is not None:
             return proj_err
 
-        # Find the matching project
-        proj_items_raw: list[dict[str, Any]] = []
-        if isinstance(proj_data, dict):
-            for key in ("projects", "items", "records"):
-                v = proj_data.get(key)
-                if isinstance(v, list):
-                    proj_items_raw = [p for p in v if isinstance(p, dict)]
-                    break
-            if not proj_items_raw:
-                inner = proj_data.get("data")
-                if isinstance(inner, dict):
-                    for key in ("projects", "items", "records"):
-                        v = inner.get(key)
-                        if isinstance(v, list):
-                            proj_items_raw = [p for p in v if isinstance(p, dict)]
-                            break
-                elif isinstance(inner, list):
-                    proj_items_raw = [p for p in inner if isinstance(p, dict)]
+        # Find the matching project using the shared extraction
+        from ..tools._envelopes import extract_project_items
+
+        proj_items_raw = extract_project_items(proj_data)
 
         project_info: dict[str, Any] = {}
         target = str(project).strip()
         for p in proj_items_raw:
-                if isinstance(p, dict) and (
-                    str(p.get("id") or "") == target
-                    or str(p.get("slug") or "") == target
-                ):
-                    project_info = p
-                    break
+            if isinstance(p, dict) and (
+                str(p.get("id") or "") == target
+                or str(p.get("slug") or "") == target
+                or str(p.get("name") or "").casefold() == target.casefold()
+            ):
+                project_info = p
+                break
+
+        if not project_info:
+            return _make_error(
+                f"Project not found: {target!r}",
+                status_code=404,
+                detail={"method": method, "endpoint": project_endpoint},
+                method=method,
+                endpoint=project_endpoint,
+                error_code="not_found",
+            )
 
         now_utc = datetime.now(UTC)
         compact_tasks = [_compact_task(t) for t in tasks if isinstance(t, dict)]

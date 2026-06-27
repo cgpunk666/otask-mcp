@@ -38,7 +38,7 @@ TOOL_ENDPOINT_MAP: dict[str, tuple[str, str]] = {
     "otask_task_set_parent": ("POST", "/api/v1/ws/{ws_slug}/tasks/{task_slug}/parent"),
     "otask_comment_add": ("POST", "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/store"),
     "otask_comments_list": ("POST", "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/get"),
-    "otask_task_comment_update": ("POST", "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/{comment_slug}/update"),
+    "otask_task_comment_update": ("PUT", "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/{comment_slug}/update"),
     "otask_task_comment_delete": ("DELETE", "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/{comment_slug}/destroy"),
     "otask_task_tags_update": ("POST", "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update"),
     "otask_task_complete": ("PATCH", "/api/v1/ws/{ws_slug}/tasks/{task_slug}"),
