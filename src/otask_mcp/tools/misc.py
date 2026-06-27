@@ -244,11 +244,11 @@ def register_misc_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
 
         cache = get_read_cache()
         if not tools:
-            count = cache.clear()
+            count = await cache.invalidate()
             return {"ok": True, "cleared": count, "all": True}
         count = 0
         for name in tools:
-            if cache.invalidate(name):
+            if await cache.invalidate(name):
                 count += 1
         return {"ok": True, "cleared": count, "tools": tools}
 
