@@ -837,7 +837,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
     ) -> dict[str, Any]:
         """Update a task comment by slug or id."""
 
-        method = "POST"
+        method = "PUT"
         config = shared.ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/{comment_slug}/update"
