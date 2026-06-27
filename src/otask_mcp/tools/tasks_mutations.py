@@ -1231,4 +1231,24 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
             parent_id=parent_id,
         )
 
+    @mcp_server.tool(annotations=_ann(idi=True))
+    async def otask_task_comment_add(
+        task_slug: str,
+        comment: str | None = None,
+        text: str | None = None,
+        ws_slug: str | None = None,
+        parent_id: int | str | None = None,
+    ) -> dict[str, Any]:
+        """Alias for ``otask_comment_add`` — 'task_comment_add' naming consistency.
+
+        ``text`` is the preferred parameter name (mapped to ``comment`` internally).
+        """
+        return await otask_comment_add(
+            task_slug=task_slug,
+            comment=comment,
+            text=text,
+            ws_slug=ws_slug,
+            parent_id=parent_id,
+        )
+
     return collect_task_tool_exports(locals())

@@ -140,6 +140,7 @@ _CORE_TOOLS: frozenset[str] = frozenset({
     "otask_task_timer_stop",
     # Comments
     "otask_comment_add",
+    "otask_task_comment_add",
     "otask_comments_list",
     # Projects
     "otask_project_get",

@@ -25,13 +25,13 @@ if str(SRC) not in sys.path:
 # ---------------------------------------------------------------------------
 BUDGET = {
     "core+short": {
-        "max_tools": 33,  # v1.6.0: actual 30 + headroom for core allowlist growth
+        "max_tools": 34,  # v1.6.0: actual 30 + headroom for core allowlist growth
         "max_schema_chars": 28_000,
         "max_desc_chars": 12_000,
         "max_param_chars": 12_000,
     },
     "consolidated+short": {
-        "max_tools": 224,  # v1.8.0: +2 (otask_mcp_version + otask_agent_playbook)
+        "max_tools": 225,  # v1.8.0: +2 (otask_mcp_version + otask_agent_playbook) +1 (otask_task_comment_add)
         "max_schema_chars": 100_000,
         "max_desc_chars": 14_000,
         "max_param_chars": 10_000,

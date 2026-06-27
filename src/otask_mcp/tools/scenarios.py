@@ -319,6 +319,11 @@ def register_scenarios_tools(mcp_server: FastMCP) -> dict[str, Any]:
                 project_info = p
                 break
 
+        # Unwrap nested project key when the API wraps project data
+        # (e.g. {"project": {"id": 48481, ...}, "tasks_count": ...})
+        if project_info and isinstance(project_info.get("project"), dict):
+            project_info = project_info["project"]
+
         if not project_info:
             return _make_error(
                 f"Project not found: {target!r}",
