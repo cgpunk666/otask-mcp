@@ -1,6 +1,6 @@
 # oTask API Coverage Matrix
 
-> v1.8.0 catalog (274 tools, 230/242 mapped). Run `python scripts/generate_coverage_matrix.py` to refresh.
+> Post-1.6.0 gap closure. Run `python scripts/generate_coverage_matrix.py` to refresh.
 
 ## Summary
 
@@ -59,7 +59,7 @@
 | GET | `/api/v1/ws/{ws_slug}/projects/{project_slug}/summary` | Проекты | Получить проект | otask_project_get, otask_project_summary |
 | GET | `/api/v1/ws/{ws_slug}/projects/{project_slug}/files` | Проекты | Получить файлы проекта для сводки | otask_project_files_summary |
 | GET | `/api/v1/ws/{ws_slug}/projects/{project_slug}/statistics` | Проекты | Получить статистику по финансам проекта | otask_project_statistics |
-| GET | `/api/v1/ws/{ws_slug}/projects/{project_slug}/boards` | Проекты | Получить список досок проекта | otask_project_board_columns_list, otask_project_boards_compact_list, otask_project_boards_list |
+| GET | `/api/v1/ws/{ws_slug}/projects/{project_slug}/boards` | Проекты | Получить список досок проекта | otask_project_board_columns_list, otask_project_boards_compact_list, otask_project_boards_list, otask_project_update_pinned |
 | POST | `/api/v1/ws/{ws_slug}/projects/{project_slug}/boards` | Проекты | Создать доску для проекта | otask_board_create |
 | POST | `/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/change-position` | Проекты | Изменить позицию досок | otask_project_boards_change_position |
 | GET | `/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}` | Проекты | Получить задачи для доски | otask_board_snapshot, otask_board_tasks, otask_project_board_tasks_list |
@@ -258,7 +258,7 @@
 | POST | `/api/v1/ws/{ws_slug}/crm/deals` | CRM | Создать сделку | otask_crm_deal, otask_crm_deal_create |
 | DELETE | `/api/v1/ws/{ws_slug}/crm/deals` | CRM | Удалить сделки | otask_crm_deals_bulk_delete |
 | GET | `/api/v1/ws/{ws_slug}/crm/deals/{deal}` | CRM | Получить сделку | otask_crm_deal_get |
-| POST | `/api/v1/ws/{ws_slug}/crm/deals/{deal}/duplicate` | CRM | Дублировать сделку | otask_crm_deal_duplicate |
+| POST | `/api/v1/ws/{ws_slug}/crm/deals/{deal}/duplicate` | CRM | Дублировать сделку | otask_crm_deal, otask_crm_deal_duplicate |
 | PATCH | `/api/v1/ws/{ws_slug}/crm/deals/{deal}` | CRM | Обновить сделку | otask_crm_deal_update |
 | PATCH | `/api/v1/ws/{ws_slug}/crm/deals/{deal}/complete` | CRM | Завершить/Отменить завершение сделки | otask_crm_deal_complete |
 | DELETE | `/api/v1/ws/{ws_slug}/crm/deals/{deal}` | CRM | Удалить сделку | otask_crm_deal_delete, otask_workspace_cleanup, workspace_tools |

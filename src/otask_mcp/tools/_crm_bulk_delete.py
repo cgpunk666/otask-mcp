@@ -156,7 +156,10 @@ async def _entity_still_exists_by_get(
         deleted_at = data.get("deleted_at")
         if deleted_at not in (None, ""):
             return False
-        return _coerce_numeric_id(data.get("id")) == entity_id
+        raw_id = data.get("id")
+        if isinstance(raw_id, (int, str)):
+            return _coerce_numeric_id(raw_id) == entity_id
+        return False
     return True
 
 

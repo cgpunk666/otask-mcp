@@ -534,4 +534,87 @@ def register_tasks_timers_files_tools(mcp_server: FastMCP, *, shared: TaskToolsS
             return _normalize_error(exc, method=method, endpoint=endpoint)
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
+    @mcp_server.tool(annotations=_ann())
+    async def otask_task_attach_from_url(
+        task_slug: str,
+        url: str,
+        name: str | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Download a file from a URL and attach it to an oTask task."""
+        import mimetypes
+        from urllib.parse import unquote as _unquote
+        from urllib.parse import urlparse as _urlparse
+
+        import httpx as _httpx
+
+        method = "POST"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/files/upload"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
+
+        # Download file from URL
+        try:
+            async with _httpx.AsyncClient(timeout=120.0, follow_redirects=True) as dl_client:
+                dl_resp = await dl_client.get(url)
+                dl_resp.raise_for_status()
+        except _httpx.HTTPError as exc:
+            status_code: int | None = None
+            if isinstance(exc, _httpx.HTTPStatusError):
+                status_code = exc.response.status_code
+            return _normalize_error(
+                OtaskAPIError(
+                    status_code=status_code,
+                    method="GET",
+                    path=url,
+                    message=f"Failed to download file from URL: {exc}",
+                ),
+                method="GET",
+                endpoint=url,
+            )
+
+        file_bytes = dl_resp.content
+        if not file_bytes:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Downloaded file is empty",
+            )
+
+        # Determine filename: explicit name > Content-Disposition > URL basename
+        if name:
+            filename = name
+        else:
+            disposition = dl_resp.headers.get("content-disposition", "")
+            if "filename=" in disposition:
+                # Extract filename from Content-Disposition
+                parts = disposition.split("filename=")
+                if len(parts) > 1:
+                    filename = parts[1].split(";")[0].strip(' "')
+                else:
+                    filename = _unquote(_urlparse(url).path.split("/")[-1]) or "downloaded_file"
+            else:
+                filename = _unquote(_urlparse(url).path.split("/")[-1]) or "downloaded_file"
+            if not filename or filename == "/":
+                filename = "downloaded_file"
+
+        content_type = dl_resp.headers.get(
+            "content-type",
+            mimetypes.guess_type(filename)[0] or "application/octet-stream",
+        )
+
+        client = shared.ctx.get_client(config)
+        try:
+            data = await client.request(
+                method,
+                endpoint,
+                files={"file": (filename, file_bytes, content_type)},
+            )
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
     return collect_task_tool_exports(locals())

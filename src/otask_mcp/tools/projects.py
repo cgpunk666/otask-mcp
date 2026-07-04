@@ -152,7 +152,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
                 if isinstance(inner, dict) and inner.get("id") is not None:
                     return [inner]
                 # Try columns wrapper: {data: {id: ..., columns: [...]}}
-                if inner.get("columns") or inner.get("task_columns"):
+                if isinstance(inner, dict) and (inner.get("columns") or inner.get("task_columns")):
                     return [inner]
 
         # Try top-level board identity

@@ -37,6 +37,7 @@ from .tools.consolidated_crm import register_consolidated_crm_tools
 from .tools.consolidated_finance_members import register_consolidated_finance_members_tools
 from .tools.consolidated_simple import register_consolidated_simple_tools
 from .tools.crm import register_crm_tools
+from .tools.crm_tasks import register_crm_tasks_tools
 from .tools.discovery import register_discovery_tools
 from .tools.finance import register_finance_tools
 from .tools.members import register_members_tools
@@ -468,6 +469,9 @@ globals().update(_MISC_TOOL_EXPORTS)
 
 _CRM_TOOL_EXPORTS = register_crm_tools(mcp, ctx=_TOOL_CTX)
 globals().update(_CRM_TOOL_EXPORTS)
+
+_CRM_TASKS_TOOL_EXPORTS = register_crm_tasks_tools(mcp, ctx=_TOOL_CTX)
+globals().update(_CRM_TASKS_TOOL_EXPORTS)
 
 _PROJECTS_TOOL_EXPORTS = register_projects_tools(mcp, ctx=_TOOL_CTX)
 globals().update(_PROJECTS_TOOL_EXPORTS)

@@ -927,28 +927,28 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
         if err is not None:
             return err
 
-        root_task: dict[str, Any] | None = None
+        root_item: dict[str, Any] | None = None
         if isinstance(root_data, dict):
             if any(key in root_data for key in ("id", "slug", "name", "title")):
-                root_task = root_data
+                root_item = root_data
             else:
                 nested_items = _extract_task_items(root_data)
                 if nested_items:
-                    root_task = nested_items[0]
+                    root_item = nested_items[0]
                 else:
                     data_value = root_data.get("data")
                     if isinstance(data_value, dict):
-                        root_task = data_value
+                        root_item = data_value
 
-        if root_task is None:
+        if root_item is None:
             return _validation_error(
                 method="GET",
                 endpoint=root_endpoint,
                 error="Root task payload is missing or unsupported",
             )
 
-        visited: set[str] = set()
-        tree = await _visit(root_task, depth, visited)
+        seen: set[str] = set()
+        tree = await _visit(root_item, depth, seen)
         counters = summarize_tree_counts(tree)
         payload = {
             "root": tree,

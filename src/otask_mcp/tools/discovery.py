@@ -352,7 +352,7 @@ def _translate_ru_query(query: str) -> tuple[str, bool]:
 
     # Lazy-import RU→EN map — only loaded when otask_tool_search is called
     # with Russian-language tokens.
-    from ._ru_en_map import _RU_EN  # type: ignore[import-unused]
+    from ._ru_en_map import _RU_EN  # lazy import
 
     tokens = _tokenize_query(query)
     if not tokens:
@@ -1098,7 +1098,9 @@ def register_discovery_tools(
                 "Tool is hidden in the current profile. Use otask_tool_schema for full JSON Schema, "
                 "then otask_call(tool_name, args)."
             )
-            result.setdefault("_meta", {})["schema_source"] = "full_registry_readonly"
+            _meta: dict[str, Any] = {}
+            result["_meta"] = _meta
+            _meta["schema_source"] = "full_registry_readonly"
 
         # ── Cache write ────────────────────────────────────────────────
         if len(_SCHEMA_CACHE) < _SCHEMA_CACHE_MAXSIZE:
@@ -1284,14 +1286,14 @@ def register_discovery_tools(
             }
 
         prompt_name = str(name).strip()
-        known = {p["name"] for p in catalog}
+        known = {p.get("name") for p in catalog}
         if prompt_name not in known:
             return _validation_error(
                 method="otask_list_prompts",
                 endpoint="",
                 error=(
                     f"Unknown prompt '{prompt_name}'. "
-                    f"Available: {', '.join(sorted(known)) or '(none)'}"
+                    f"Available: {', '.join(sorted(n for n in known if isinstance(n, str))) or '(none)'}"
                 ),
             )
 

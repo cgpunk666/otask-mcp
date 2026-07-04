@@ -1198,3 +1198,5 @@ def register_consolidated_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) ->
             endpoint="/api/v1/ws/{ws_slug}/crm/funnels",
             error=f"Unknown action '{action}'. Supported: list, create, update, delete, status_list, status_create, status_update, status_delete",
         )
+
+    return {}
