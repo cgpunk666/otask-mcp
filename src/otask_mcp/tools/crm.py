@@ -1493,66 +1493,9 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool(annotations=_ann(de=True, idi=True))
-    async def otask_crm_tasks_bulk_delete(
-        task_ids: list[int | str] | None = None,
-        ids: list[int | str] | None = None,
-        ws_slug: str | None = None,
-    ) -> dict[str, Any]:
-        """Bulk-delete CRM board tasks via ``DELETE /crm/tasks``."""
-
-        method = "DELETE"
-        config = ctx.config_factory()
-        resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/crm/tasks"
-        if not resolved_ws:
-            return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws)
-        effective_ids = task_ids or ids
-        if not effective_ids:
-            return _validation_error(
-                method=method, endpoint=endpoint, error="task_ids must not be empty"
-            )
-        client = ctx.get_client(config)
-        data, err = await _do_request(
-            client, config, method, endpoint, json={"lists": effective_ids}, ws_slug=resolved_ws
-        )
-        if err is not None:
-            return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
-
     # ------------------------------------------------------------------
     # CRM tasks board
     # ------------------------------------------------------------------
-
-    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    async def otask_crm_tasks_list(
-        ws_slug: str | None = None,
-        page: int | None = None,
-        limit: int | None = None,
-        per_page: int | None = None,
-        query: str | None = None,
-    ) -> dict[str, Any]:
-        f"""List CRM board tasks (list view). {LIST_PAGINATION_DOC}"""
-
-        page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
-        method = "POST"
-        config = ctx.config_factory()
-        resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/crm/tasks/list"
-        if not resolved_ws:
-            return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws)
-        body = _compact_params({"page": page, "per_page": per_page, "query": query})
-        client = ctx.get_client(config)
-        data, err = await _do_request(
-            client, config, method, endpoint, json=body, ws_slug=resolved_ws
-        )
-        if err is not None:
-            return err
-        result = _normalize_success(method=method, endpoint=endpoint, data=data)
-        result["params"] = body
-        return result
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     async def otask_crm_tasks_columns(
@@ -1581,26 +1524,6 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         result = _normalize_success(method=method, endpoint=endpoint, data=data)
         result["params"] = body
         return result
-
-    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    async def otask_crm_task_get(
-        task: str | int,
-        ws_slug: str | None = None,
-    ) -> dict[str, Any]:
-        """Fetch a single CRM board task."""
-
-        method = "GET"
-        config = ctx.config_factory()
-        resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/crm/tasks/{task}"
-        if not resolved_ws:
-            return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws, task=task)
-        client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint)
-        if err is not None:
-            return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     # ------------------------------------------------------------------
     # CRM Funnels CRUD
