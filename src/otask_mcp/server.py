@@ -29,6 +29,7 @@ from .tools._task_description_markup import SERVER_INSTRUCTIONS_TASK_DESCRIPTION
 from .tools.accounts import register_accounts_tools
 from .tools.agent_playbook import register_agent_playbook_tools
 from .tools.articles import register_articles_tools
+from .tools.calendar import register_calendar_tools
 from .tools.clients import register_clients_tools
 from .tools.compact_output import (
     apply_compact_output as _apply_compact_output,  # noqa: F401 — accessed via globals()
@@ -472,6 +473,9 @@ globals().update(_CRM_TOOL_EXPORTS)
 
 _CRM_TASKS_TOOL_EXPORTS = register_crm_tasks_tools(mcp, ctx=_TOOL_CTX)
 globals().update(_CRM_TASKS_TOOL_EXPORTS)
+
+_CALENDAR_TOOL_EXPORTS = register_calendar_tools(mcp, ctx=_TOOL_CTX)
+globals().update(_CALENDAR_TOOL_EXPORTS)
 
 _PROJECTS_TOOL_EXPORTS = register_projects_tools(mcp, ctx=_TOOL_CTX)
 globals().update(_PROJECTS_TOOL_EXPORTS)
