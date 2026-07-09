@@ -840,6 +840,7 @@ def test_meta_profile_includes_all_discovery_tools() -> None:
         "otask_tool_schema",
         "otask_schema_summary",
         "otask_call",
+        "otask_call_batch",
     }
     assert meta_prefixes == expected, (
         f"Meta profile tools mismatch: {meta_prefixes} != {expected}"

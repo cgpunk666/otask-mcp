@@ -111,9 +111,9 @@ def _build_playbook() -> dict[str, Any]:
                     "step": 5,
                     "phase": "checklists",
                     "tool": "otask_task_checklist_change_status",
-                    "description": "Mark individual checklist items as done.",
+                    "description": "Mark individual checklist items as done (toggle only).",
                     "params": {"ws_slug": _WS, "task_slug": "my-task-slug", "checklist_item_id": 1, "checked": True},
-                    "pitfall": "Each checklist item must be updated individually; don't rely on description checkboxes.",
+                    "pitfall": "There is no otask_task_checklist_add — adding items is UI/upstream only. Toggle existing rows with change_status; don't use description checkboxes.",
                 },
             ],
             "order_of_operations": "list → get (for details) → create/patch → verify (get again)",
@@ -302,8 +302,9 @@ def _build_playbook() -> dict[str, Any]:
             "rules": [
                 {
                     "rule": "destructive_confirmation",
-                    "description": "Destructive operations (delete/destroy/remove/archive) require confirm_destructive=True when OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1.",
+                    "description": "Destructive operations (delete/destroy/remove/archive) require confirm_destructive=True when OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1. Pass confirm_destructive as a top-level param on otask_call / otask_call_batch — not inside args.",
                     "env": "OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1 (or OTASK_DESTRUCTIVE_MODE=preview)",
+                    "example": 'otask_call(tool_name="otask_task_delete", args={"ws_slug":"...", "task_slug":"..."}, confirm_destructive=True)',
                 },
                 {
                     "rule": "raw_request_blocked",

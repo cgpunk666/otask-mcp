@@ -123,13 +123,14 @@ All delete/destroy operations via `otask_call` use a two-step preview gate:
 
 ```python
 # Step 1: Preview (no side effects)
-otask_call(tool_name="otask_payments_delete", arguments={"ids": [123]})
+otask_call(tool_name="otask_payments_delete", args={"ids": [123]})
 # → Returns entities, impact, retry info
 
-# Step 2: Confirm
+# Step 2: Confirm — confirm_destructive is TOP-LEVEL on otask_call, not inside args
 otask_call(
     tool_name="otask_payments_delete",
-    arguments={"ids": [123], "confirm_destructive": true}
+    args={"ids": [123]},
+    confirm_destructive=True,
 )
 ```
 
@@ -247,13 +248,15 @@ execute **immediately** without confirmation. To enable the two-step preview gat
 OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1
 
 # Step 1 — preview (no side effects)
-otask_call(tool_name="otask_payments_delete", arguments={"ids": [123]})
+otask_call(tool_name="otask_payments_delete", args={"ids": [123]})
 # → Returns entities, impact, retry info
 
 # Step 2 — confirm
+# confirm_destructive is a top-level param on otask_call / otask_call_batch, NOT inside args
 otask_call(
     tool_name="otask_payments_delete",
-    arguments={"ids": [123], "confirm_destructive": true}
+    args={"ids": [123]},
+    confirm_destructive=True,
 )
 ```
 
@@ -290,7 +293,7 @@ To mark a task as done:
 
 1. **Change status:** `otask_task_patch(status="done")` or `otask_task_patch(board_column_id=<done_column_id>)`
 2. **Check response:** `_meta.status` and `_meta.resolved_board_column_id` must show completion
-3. **Checklist items:** Use `otask_task_checklist_change_status` for each item (NOT checkboxes in description)
+3. **Checklist items:** Use `otask_task_checklist_change_status` for each existing item (NOT checkboxes in description). There is no `otask_task_checklist_add` — adding items is UI/upstream only.
 4. **Subtasks:** Mark each subtask done individually before the parent
 
 Do NOT just edit the `description` with "✅ Выполнено" — that does NOT change the actual status.

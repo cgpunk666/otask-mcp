@@ -54,8 +54,11 @@ TOOL_PROFILE_PREFIXES: dict[str, tuple[str, ...]] = {
     "meta": (
         "otask_tool_search",
         "otask_tool_schema",
+        "otask_schema_summary",
         "otask_call",
+        "otask_call_batch",
         "otask_help",
+        "otask_list_prompts",
     ),
 }
 
@@ -137,6 +140,8 @@ SPECIAL_DOMAIN: dict[str, str] = {
     "otask_tool_schema": "discovery",
     "otask_schema_summary": "discovery",
     "otask_call": "discovery",
+    "otask_call_batch": "discovery",
+    "otask_list_prompts": "discovery",
 }
 
 WRITE_SUFFIXES: tuple[str, ...] = (

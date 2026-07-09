@@ -5,6 +5,59 @@ All notable changes to **oTask API MCP** (`otask-mcp`) will be documented in thi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.1] — 2026-07-09
+
+### Added
+
+- **`otask_call_batch` in meta profile:** Meta allowlist now exposes batch calls alongside `otask_call` (7 discovery tools). Synced `tool_inventory.py` + `test_meta_profile`.
+
+### Changed
+
+- **Agent DX docs:** Checklist add is UI/upstream-only (no `otask_task_checklist_add`); `confirm_destructive` documented as top-level on `otask_call` / `otask_call_batch`, not inside `args`.
+- **Version:** 1.9.0 → **1.9.1**.
+
+### Fixed
+
+- Meta profile drift: Cursor descriptors listed `otask_call_batch` while server allowlist omitted it.
+
+## [1.9.0] — 2026-07-09
+
+### Added
+
+- **Calendar module (3 tools):** `otask_calendar_weekly`, `otask_calendar_days_load_more`, `otask_calendar_month_days` — weekly/month calendar views and load-more for day ranges.
+- **CRM Tasks module (7 tools):** New `crm_tasks.py` — `otask_crm_tasks_list`, `otask_crm_tasks_list_view`, `otask_crm_task_get` / `update` / `duplicate` / `delete`, `otask_crm_tasks_bulk_delete`.
+- **Funnel CRUD (+ status CRUD):** `otask_crm_funnel_get` / `create` / `update` / `delete` / `duplicate`, plus `otask_crm_funnel_status_create` / `update` / `delete`.
+- **Workspace CRUD:** `otask_workspace_create` / `update` / `destroy` (alongside existing overview).
+- **Member management expansion:** Additional member lifecycle tools (`info`, `update`, `destroy`, invite cancel/accept/cancel, export, resolve, etc.).
+- **Task list pagination helpers:** `otask_task_list_get`, `otask_task_list_get_more`, `otask_task_list_get_children`.
+- **`otask_task_attach_from_url`:** Attach a file to a task from a remote URL.
+- **Wave 5 observability (partial):**
+  - Structured JSON logging via `OTASK_LOG_FORMAT=json` (`logging_config.py`; default remains `text`).
+  - Health endpoints: MCP `otask_health` + HTTP `/health` and `/ready`.
+  - Offline performance benchmark (`scripts/benchmark.py`) wired into CI (`quality.yml`).
+- **Audit docs:** `ENDPOINT_ROUTES_AUDIT.md`, updated `GAP_ANALYSIS.md`.
+
+### Changed
+
+- **CRM tool layout:** Overlapping CRM task tools removed from `crm.py`; canonical implementations live in `crm_tasks.py`.
+- **Version:** 1.8.2 → **1.9.0** (`pyproject.toml`, `__init__.py`).
+- **API coverage:** Large gap closure — commit notes ~+28 tools across funnels, CRM deals/tasks, workspace/members, and task list pagination (plus calendar and attach-from-url).
+
+### Fixed
+
+- **#75 `otask_crm_deal_delete`:** Accept `deal_id` directly (slug often null upstream).
+- **#78 `otask_article_delete`:** Fallback to archive when delete returns 404.
+- **#79 `otask_comment_update` / task comment update:** Transparent delete-and-recreate when API returns 405.
+- **#80 HTML `<em>` tags:** Replace `<em>` with `<i>` before sending content to the API.
+- **#81 `otask_storage_create_folder`:** Auto-browse parent to resolve folder slug.
+- **#82 `otask_payments_list`:** Client-side `category_id` filtering.
+- **15 endpoint-route audit findings:** Critical GET→POST on workspace routes; path mismatches (`global_search`, `member_*`, storage, CRM/article create); method mismatches (comment update, member/role/client update).
+
+### Quality
+
+- **mypy:** Zero errors (cleared remaining issues across typed modules).
+- Benchmark step added to GitHub Actions quality workflow.
+
 ## [1.8.2] — 2026-06-27
 
 ### Added

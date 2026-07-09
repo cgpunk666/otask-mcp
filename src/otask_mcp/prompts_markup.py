@@ -66,7 +66,7 @@ def task_description_markup_prompt_text(*, ws_slug: str = "{ws_slug}") -> str:
         "- api.otask.ru, otask.ru/.../articles/, /articles/ paths\n"
         "- Markdown or bare URLs in text (wrap in <a href>)\n"
         "- Raw URL as link text — use human-readable titles\n"
-        "- Unicode ☐/☑ for checklists — use otask_task_checklist_* tools instead\n\n"
+        "- Unicode ☐/☑ for checklists — use otask_task_checklist_change_status instead (add items via UI; no MCP add tool)\n\n"
         "Write tools attach _meta.description_*_warning when format looks wrong."
     )
 

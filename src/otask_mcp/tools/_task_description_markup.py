@@ -104,7 +104,7 @@ def plain_urls_description_warning() -> str:
 def unicode_checkbox_description_warning() -> str:
     return (
         "Task description uses unicode checkbox characters (☐/☑). "
-        "Use otask_task_checklist_* tools for checklists, not description text. "
+        "Use otask_task_checklist_change_status for checklist toggles (no MCP add tool; adding items is UI/upstream), not description text. "
         "See otask_help(topic='complete-task')."
     )
 

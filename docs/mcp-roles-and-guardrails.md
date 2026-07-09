@@ -86,7 +86,7 @@ Legend: **W** = write/create/update, **D** = delete/destroy/remove, **B** = bypa
 | Destructive tool / `action=delete` / `destructiveHint=True` without `confirm_destructive` | **No mutation** — returns `ok=false`, `error_code=confirmation_required`, `entities` (from read-only preview: delete→get, consolidated delete→get/list/browse), `impact`, and `retry` with `confirm_destructive: true` |
 | Same call with `confirm_destructive=True` | Executes via `_FULL_TOOL_REGISTRY` (works in **meta** profile for hidden tools) |
 
-**Agent workflow:** `otask_call(tool_name, args)` → review `entities` + `impact` with the user → `otask_call(..., confirm_destructive=True)` using the `retry` payload. For batch deletes, set `confirm_destructive=True` on the batch only after every destructive item was approved (or split read and write batches).
+**Agent workflow:** `otask_call(tool_name, args)` → review `entities` + `impact` with the user → `otask_call(..., confirm_destructive=True)` using the `retry` payload. `confirm_destructive` is a **top-level** param on `otask_call` / `otask_call_batch`, not inside `args`. For batch deletes, set `confirm_destructive=True` on the batch only after every destructive item was approved (or split read and write batches).
 
 Example `confirmation_required` excerpt:
 
@@ -285,7 +285,7 @@ Never: api.otask.ru, otask.ru/.../articles/, Markdown syntax, bare URLs, unicode
 
 After write: check `_meta.content_*_warning` / `_meta.description_*_warning` and fix if present.
 
-Task "done" status: `otask_task_complete` — not ✅ in description. Task checklists: `otask_task_checklist_*`.
+Task "done" status: `otask_task_complete` — not ✅ in description. Task checklists: `otask_task_checklist_change_status` (toggle only; adding items is UI/upstream — no MCP add tool).
 ```
 
 ---

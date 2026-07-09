@@ -228,7 +228,7 @@
 **Что делать:**
 - Установи `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1` в конфиге MCP-хоста.
 - После включения первый вызов вернёт preview (entities, impact, retry).
-- Передай `confirm_destructive: true` в аргументах повторного вызова для выполнения.
+- Передай `confirm_destructive=True` как **top-level** параметр `otask_call` / `otask_call_batch` (не внутри `args`).
 - Для исключения отдельных инструментов: `OTASK_DESTRUCTIVE_SKIP=otask_task_archive`.
 
 ---

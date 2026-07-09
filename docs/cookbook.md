@@ -1529,7 +1529,8 @@ export OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1
 
 При включённом флаге первый вызов деструктивного инструмента возвращает preview
 (список сущностей, impact, warning), а для выполнения нужно передать
-`confirm_destructive: true` в аргументах.
+`confirm_destructive=True` как **top-level** параметр `otask_call` / `otask_call_batch`
+(не внутри `args`).
 
 ```bash
 # Включить для всех инструментов

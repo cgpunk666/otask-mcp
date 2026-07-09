@@ -113,6 +113,7 @@ _TOOL_PROFILE_PREFIXES: dict[str, tuple[str, ...]] = {
         "otask_tool_schema",
         "otask_schema_summary",
         "otask_call",
+        "otask_call_batch",
         "otask_help",
         "otask_list_prompts",
     ),

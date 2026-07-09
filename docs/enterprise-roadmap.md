@@ -13,18 +13,19 @@
   - *Evidence-driven quality*: каждое требование подтверждается тестами/метриками.
   - *Backward compatibility first*: несовместимые изменения только через контролируемый процесс.
 
-## Current status: v1.8.0 ✅ RELEASED
+## Current status: v1.9.1 ✅ RELEASED
 
-- **274 tools** (full profile; **214** consolidated exposed — see [tool-inventory.md](tool-inventory.md))
+- Shipped after **v1.8.0** / **v1.8.2** / **v1.9.0**: calendar module, CRM Tasks module, funnel/workspace CRUD gap closure, audit/bug fixes (#75–#82), mypy clean, Wave 5 observability hooks (JSON logging, health routes, CI benchmark); **v1.9.1** meta `otask_call_batch` + agent DX docs — see [CHANGELOG.md](../CHANGELOG.md)
 - **95% API catalog coverage** (230/242 endpoints — see [coverage-matrix.md](coverage-matrix.md))
-- **20+ source files** under `tools/` (domain modules + consolidated + helpers)
-- CI: `ruff check`, `mypy`, **`pytest`**, `pip wheel`, import verification (`quality.yml`)
+- Domain modules under `tools/` (incl. `calendar.py`, `crm_tasks.py` + consolidated helpers)
+- CI: `ruff check`, `mypy`, **`pytest`**, `pip wheel`, import verification, offline benchmark (`quality.yml`)
 - Automatic retry with exponential backoff for 5xx/network errors
 - Pagination helper with `auto_paginate` on list tools
 - Feature-gated endpoint handling (`feature_unavailable` error code)
 - Domain loading via `OTASK_TOOL_DOMAINS` env var
 - Short descriptions toggle via `OTASK_SHORT_DESCRIPTIONS` env var
 - Consolidated profile: 54 individual tools → 9 action-based tools
+- Observability (Wave 5 partial): `OTASK_LOG_FORMAT`, MCP/HTTP health, `scripts/benchmark.py`
 
 ---
 
@@ -89,12 +90,14 @@ Completed in v0.9.0–v0.10.0:
 
 ## Remaining: Wave 5 — Observability and operations
 
+Partial in **v1.9.0:** structured JSON logging (`OTASK_LOG_FORMAT`), health endpoints (MCP + HTTP), offline benchmark in CI. Still open:
+
 - Incident response framework (SEV model, runbook templates)
 - Chaos/failure-injection testing scenarios
 - Error-budget policy and SLO monitoring
 - Advanced security: threat model, periodic secret scanning
-- Structured logging and observability hooks
-- Performance regression detection (tool count, startup time)
+- Broader observability hooks / metrics beyond logging + health
+- Performance regression detection with baseline comparison (artifact upload is placeholder)
 
 ---
 

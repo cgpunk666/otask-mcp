@@ -12,27 +12,29 @@
 
 ## Коротко о важном
 
-- Версия: **1.8.2**
+- Версия: **1.9.1**
 - Python: **3.11+**
-- Инструментов: **285** (full profile; consolidated exposed **218**)
+- Инструментов: full profile расширен относительно 1.8.2 (calendar, CRM Tasks, funnel/workspace CRUD и др.; см. [CHANGELOG.md](CHANGELOG.md))
 - Покрытие каталога API: **95%** (230/242 endpoints; см. `docs/coverage-matrix.md`)
 - Тестов: **923**
 - **Async:** `httpx.AsyncClient`; `otask_call_batch` — до 5 параллельных вызовов
-- Default профиль инструментов: **`meta`** (минимум tool-noise)
-- Ключевые фичи: batch-вызовы, response compaction, schema cache, search auto-expand (124-term RU→EN словарь), bulk workspace cleanup, read cache (TTL 120s), `outputSchema` (top-20 tools), CRM auto-funnel, comment/workspace aliases, agent playbook
+- Default профиль инструментов: **`meta`** (минимум tool-noise; 7 discovery tools включая `otask_call_batch`)
+- Ключевые фичи: batch-вызовы, response compaction, schema cache, search auto-expand (124-term RU→EN словарь), bulk workspace cleanup, read cache (TTL 120s), `outputSchema` (top-20 tools), CRM auto-funnel, calendar, CRM Tasks, comment/workspace aliases, agent playbook, JSON logging (`OTASK_LOG_FORMAT`)
 - Профили: `meta` (discovery), `core` (повседневная работа), `consolidated` (mixed-use), `full` (полный каталог), scoped (tasks/crm/projects/finance)
 
-### Новое в v1.8.2
+### Новое в v1.9.1
 
-- **Новые инструменты:** `otask_task_unarchive` (симметрично archive), `otask_task_comment_add` (naming alias), `otask_mcp_version` (диагностика), `otask_agent_playbook` (10 секций гайдов)
-- **Compact-параметры:** `otask_members_list` и `otask_projects_list` получили `compact` — payload до -90%
-- **teams_list compact:** Чистый формат `{teams: [{id, slug, name}], compact: true}` — -89% payload
-- **Cache invalidation:** Авто-инвалидация после create/delete проекта; починены 2 бага `cache_invalidate`
-- **project_health:** Name-matching по display name; 404 на несуществующий проект; `project.*` больше не null
-- **comment_update:** Метод исправлен на PUT (F59-1)
-- **`OTASK_CACHE_TTL` env var:** Переопределение TTL кеша (default 120с)
-- **Archived visibility:** `otask_tasks_compact_list(archived=True)` показывает архивные задачи
-- **Тестов:** 923 (+161), инструментов: 285 (+4)
+- **Meta:** `otask_call_batch` в allowlist (7 exposed tools)
+- **DX docs:** checklist add = UI/upstream; `confirm_destructive` — top-level на `otask_call`
+
+### Новое в v1.9.0
+
+- **Calendar:** `otask_calendar_weekly`, `otask_calendar_days_load_more`, `otask_calendar_month_days`
+- **CRM Tasks:** модуль из 7 инструментов (list / list-view / get / update / duplicate / delete / bulk-delete)
+- **API coverage:** Funnel CRUD + status CRUD, workspace create/update/destroy, расширенный member lifecycle, task list pagination helpers, `otask_task_attach_from_url`
+- **Wave 5 (частично):** JSON-логирование (`OTASK_LOG_FORMAT`), health (`otask_health` + HTTP `/health`/`/ready`), benchmark в CI
+- **Багфиксы:** #75–#82 (deal delete, article delete→archive, comment 405, `<em>`→`<i>`, storage folder slug, payments category filter) + 15 audit-правок маршрутов
+- **Quality:** mypy — 0 ошибок
 
 Полная история изменений: [CHANGELOG.md](CHANGELOG.md).
 
@@ -163,7 +165,7 @@ O!task хранит **KB article `content` и task `description`** в CKEditor 5
 | Bold | `<strong>text</strong>` | `**text**` |
 | Links | `<a href="/ws/{ws_slug}/document/{slug}">Title</a>` | `[text](url)`, bare URLs |
 | Checklists (KB) | `<ul class="todo-list">` + `<input type="checkbox" disabled>` | Unicode ☐/☑ in cells |
-| Checklists (tasks) | `otask_task_checklist_*` tools | ☑ in description text |
+| Checklists (tasks) | `otask_task_checklist_change_status` (toggle existing items) | ☑ in description text; no MCP add tool |
 
 ### Internal link paths
 
@@ -188,6 +190,6 @@ O!task хранит **KB article `content` и task `description`** в CKEditor 5
 | `otask_task_comment_update` | API не принимает PUT (405) — upstream bug | Использовать `otask_comment_add` + delete |
 | `otask_article_delete` | Permanent delete 404 на API — endpoint не реализован | Архивация работает; permanent delete в ожидании |
 | `otask_storage_create_folder` | API не возвращает slug созданной папки | Использовать `otask_storage_browse` после create |
-| `otask_task_checklist_add` | Нет инструмента для добавления пункта чеклиста | Использовать update description с todo-list HTML |
+| Checklist item create | Нет MCP-инструмента `otask_task_checklist_add`; в API нет явного POST create (только change-status) | Добавление пунктов — UI/upstream; toggle существующих: `otask_task_checklist_change_status` |
 
 Подробнее: [docs/troubleshooting.md](docs/troubleshooting.md)
