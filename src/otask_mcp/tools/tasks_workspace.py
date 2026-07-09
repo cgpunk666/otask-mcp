@@ -8,6 +8,7 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 
 from ..server_core import (
+    _compact_params,
     _compact_task,
     _do_request,
     _extract_compact_pagination,
@@ -47,7 +48,7 @@ def register_tasks_workspace_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         does not expose via dedicated endpoints.
         """
 
-        method = "GET"
+        method = "POST"
         config = shared.ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}"
@@ -153,5 +154,79 @@ def register_tasks_workspace_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
             }
 
         return _normalize_success(method=method, endpoint=endpoint, data=payload)
+
+    @mcp_server.tool(annotations=_ann())
+    async def otask_workspace_create(
+        name: str,
+        description: str | None = None,
+    ) -> dict[str, Any]:
+        """Create a new workspace (team space)."""
+
+        method = "POST"
+        endpoint = "/api/v1/ws/create"
+        body = _compact_params({"name": name, "description": description})
+        if not body or "name" not in body:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="name is required",
+                field="name",
+            )
+        config = shared.ctx.config_factory()
+        client = shared.ctx.get_client(config)
+        data, err = await _do_request(client, config, method, endpoint, json=body)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann())
+    async def otask_workspace_update(
+        ws_slug: str,
+        name: str | None = None,
+        description: str | None = None,
+    ) -> dict[str, Any]:
+        """Update workspace settings (name, description)."""
+
+        method = "POST"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/update"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        body = _compact_params({"name": name, "description": description})
+        if not body:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="At least one of name or description must be provided",
+            )
+
+        client = shared.ctx.get_client(config)
+        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(de=True))
+    async def otask_workspace_destroy(
+        ws_slug: str,
+    ) -> dict[str, Any]:
+        """Permanently delete a workspace (DESTRUCTIVE — cannot be undone)."""
+
+        method = "DELETE"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/destroy"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        client = shared.ctx.get_client(config)
+        data, err = await _do_request(client, config, method, endpoint, ws_slug=resolved_ws)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     return collect_task_tool_exports(locals())

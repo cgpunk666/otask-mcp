@@ -155,6 +155,16 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
 
             pag_payments = pag_result.get("items", []) if pag_result else []
             pag_payments = filter_payments_by_member(pag_payments, member_id)
+
+            # Bug #82: API silently ignores category_id — apply client-side filter
+            api_total_pag = len(pag_payments)
+            if category_id is not None:
+                target_cat = str(category_id)
+                pag_payments = [
+                    p for p in pag_payments
+                    if isinstance(p, dict) and str(p.get("category_id") or "") == target_cat
+                ]
+
             pages_fetched = pag_result.get("pages_fetched", 0) if pag_result else 0
             truncated = pag_result.get("truncated", False) if pag_result else False
 
@@ -170,6 +180,10 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
                 "truncated": truncated,
                 "max_items_applied": max_items_applied_pag,
             }
+            if category_id is not None:
+                result["_meta"]["_filtered"] = True
+                result["_meta"]["_filtered_total"] = len(pag_payments)
+                result["_meta"]["_api_total"] = api_total_pag
             result["params"] = _compact_params({**params, "auto_paginate": True})
             return result
 
@@ -199,6 +213,19 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         payments: list[Any] = extract_payment_items(data)
         payments = filter_payments_by_member(payments, member_id)
 
+        # Bug #82: API silently ignores category_id — apply client-side filter
+        api_total = len(payments) if isinstance(payments, list) else 0
+        filtered_applied = False
+        if category_id is not None and isinstance(payments, list):
+            target_cat = str(category_id)
+            filtered_list = [
+                p for p in payments
+                if isinstance(p, dict) and str(p.get("category_id") or "") == target_cat
+            ]
+            if len(filtered_list) != len(payments):
+                filtered_applied = True
+                payments = filtered_list
+
         if isinstance(payments, list):
             for p in payments:
                 if isinstance(p, dict) and "category_name" not in p:
@@ -221,6 +248,10 @@ def register_finance_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             "category_names_resolved": category_names_resolved,
             "max_items_applied": max_items_applied,
         }
+        if filtered_applied:
+            result["_meta"]["_filtered"] = True
+            result["_meta"]["_filtered_total"] = len(payments) if isinstance(payments, list) else 0
+            result["_meta"]["_api_total"] = api_total
         return result
 
     @mcp_server.tool(annotations=_ann())

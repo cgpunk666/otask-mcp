@@ -225,9 +225,22 @@ def register_articles_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             return archive_err
 
         # Step 2: Permanently delete via DELETE on the article resource.
+        # Upstream API bug #78: permanent delete may return 404 permanently.
+        # When that happens, fall back to the archive state with a warning.
         data, err = await _do_request(client, config, method, endpoint, ws_slug=resolved_ws)
 
         if err is not None:
+            # Check for 404 — upstream API permanently returns 404 for some articles.
+            if isinstance(err, dict) and err.get("status_code") == 404:
+                return _normalize_success(
+                    method=method,
+                    endpoint=endpoint,
+                    data={
+                        "permanent_delete_unavailable": True,
+                        "fallback": "archived",
+                        "detail": "Permanent delete returned 404 (upstream API bug). Article has been archived instead.",
+                    },
+                )
             return err
 
         return _normalize_success(

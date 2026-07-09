@@ -242,7 +242,7 @@ def register_accounts_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
     ) -> dict[str, Any]:
         """Update a workspace role by slug."""
 
-        method = "POST"
+        method = "PUT"
         config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/roles/{role_slug}/update"

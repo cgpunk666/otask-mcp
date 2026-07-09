@@ -139,7 +139,33 @@ def register_storage_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             data = await client.request(method, endpoint, json=body)
         except OtaskAPIError as exc:
             return _normalize_error(exc, method=method, endpoint=endpoint)
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        # Bug #81: The create-folder API returns data: null (no slug).
+        # Browse the parent folder to find the newly created folder by name
+        # and return its full object (with slug).
+        try:
+            browse_endpoint = f"/api/v1/ws/{resolved_ws}/storages/{resolved_parent_slug}"
+            browse_data = await client.request("GET", browse_endpoint)
+            found_folder = None
+            if isinstance(browse_data, dict):
+                items = browse_data.get("data", [])
+                if isinstance(items, list):
+                    for item in items:
+                        if isinstance(item, dict) and item.get("name") == name:
+                            found_folder = item
+                            break
+            if found_folder is not None:
+                return _normalize_success(method=method, endpoint=endpoint, data=found_folder)
+        except Exception:
+            pass
+
+        # Fallback: return the original response with a warning
+        result = _normalize_success(method=method, endpoint=endpoint, data=data)
+        result["_warning"] = (
+            "Folder created via API but the response did not include a slug. "
+            "Browse the parent folder with otask_storage_browse to find the new folder."
+        )
+        return result
 
     @mcp_server.tool(annotations=_ann())
     async def otask_storage_upload(

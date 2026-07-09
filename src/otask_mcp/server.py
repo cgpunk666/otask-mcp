@@ -764,9 +764,9 @@ def build_http_asgi_app(*, require_bearer: bool = True):
 
 def main() -> None:
     """Run the MCP server (stdio by default, streamable-http when env says so)."""
-    import logging
+    from .logging_config import setup_logging
 
-    logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper())
+    setup_logging()
 
     transport = os.getenv("OTASK_MCP_TRANSPORT", "stdio").strip().lower()
     if transport == "streamable-http":
@@ -780,11 +780,11 @@ def main() -> None:
 def main_http() -> None:
     """Run MCP over Streamable HTTP (uvicorn)."""
 
-    import logging
-
     import uvicorn
 
-    logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper())
+    from .logging_config import setup_logging
+
+    setup_logging()
     app = build_http_asgi_app()
     host = os.getenv("MCP_HOST", "0.0.0.0")
     port = int(os.getenv("MCP_PORT", "8000"))

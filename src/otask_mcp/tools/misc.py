@@ -29,9 +29,11 @@ def register_misc_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, A
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     async def otask_health() -> dict[str, Any]:
-        """Return a placeholder health check for the oTask MCP server."""
+        """Return health status for the oTask MCP server: service status, tool count, and version."""
 
-        return {"ok": True, "status": "ok", "service": "otask-mcp"}
+        version = __import__("otask_mcp").__version__
+        tool_count = len(mcp_server._tool_manager._tools)
+        return {"status": "ok", "tool_count": tool_count, "version": version}
 
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     async def otask_mcp_version() -> dict[str, Any]:

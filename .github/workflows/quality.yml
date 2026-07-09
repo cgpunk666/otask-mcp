@@ -41,3 +41,14 @@ jobs:
           python -c "from otask_mcp.config import OtaskConfig; print('config OK')"
           python -c "from otask_mcp.client import OtaskClient; print('client OK')"
           python -c "from otask_mcp.server import main; print('server OK')"
+
+      - name: Benchmark (offline)
+        run: python scripts/benchmark.py
+
+      - name: Archive benchmark results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-results
+          path: /dev/null  # placeholder — extend when baseline comparison is needed
+          retention-days: 7

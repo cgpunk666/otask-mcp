@@ -279,10 +279,11 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
     @mcp_server.tool(annotations=_ann(idi=True))
     async def otask_member_change_role(
         member_id: int | str,
-        role_id: int | str,
+        role_slug: str | None = None,
+        role_id: int | str | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
-        """Change a workspace member's role."""
+        """Change a workspace member's role. Provide either ``role_slug`` or ``role_id``."""
 
         method = "POST"
         config = ctx.config_factory()
@@ -292,8 +293,20 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             return _missing_ws_error(method=method, endpoint=endpoint_template)
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
 
+        body = {"member_id": member_id}
+        if role_slug is not None:
+            body["role_slug"] = role_slug
+        elif role_id is not None:
+            body["role_id"] = role_id
+        else:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Either role_slug or role_id is required",
+            )
+
         client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json={"member_id": member_id, "role_id": role_id}, ws_slug=resolved_ws)
+        data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
@@ -438,6 +451,36 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
+    @mcp_server.tool(annotations=_ann(idi=True))
+    async def otask_member_cancel(
+        member_id: int | str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Cancel a pending workspace invitation (alias for ``otask_member_cancel_invite``)."""
+
+        method = "DELETE"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/members/{id}/cancel"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, id=member_id)
+
+        client = ctx.get_client(config)
+        data, err = await _do_request(client, config, method, endpoint, ws_slug=resolved_ws)
+        if err is not None:
+            if err.get("status_code") == 404:
+                invite_endpoint = f"/api/v1/ws/{resolved_ws}/members/{member_id}/invite"
+                invite_data, invite_err = await _do_request(client, config, method, invite_endpoint, ws_slug=resolved_ws)
+                if invite_err is not None:
+                    return invite_err
+                result = _normalize_success(method=method, endpoint=invite_endpoint, data=invite_data)
+                result["fallback"] = True
+                result["fallback_from"] = endpoint
+                return result
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     async def otask_members_export(
         ws_slug: str | None = None,
@@ -483,4 +526,4 @@ def register_members_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
         return _normalize_success(method=method, endpoint=endpoint, data=result)
 
-    return {"otask_members_list": otask_members_list, "otask_member_get": otask_member_get, "otask_member_invite": otask_member_invite, "otask_member_change_role": otask_member_change_role, "otask_member_remove": otask_member_remove, "otask_member_info": otask_member_info, "otask_member_update": otask_member_update, "otask_member_destroy": otask_member_destroy, "otask_member_cancel_invite": otask_member_cancel_invite, "otask_member_accept": otask_member_accept, "otask_members_export": otask_members_export, "otask_member_resolve": otask_member_resolve}
+    return {"otask_members_list": otask_members_list, "otask_member_get": otask_member_get, "otask_member_invite": otask_member_invite, "otask_member_change_role": otask_member_change_role, "otask_member_remove": otask_member_remove, "otask_member_info": otask_member_info, "otask_member_update": otask_member_update, "otask_member_destroy": otask_member_destroy, "otask_member_cancel_invite": otask_member_cancel_invite, "otask_member_cancel": otask_member_cancel, "otask_member_accept": otask_member_accept, "otask_members_export": otask_members_export, "otask_member_resolve": otask_member_resolve}

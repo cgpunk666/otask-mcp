@@ -198,6 +198,270 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             result["params"] = body
         return result
 
+    # ------------------------------------------------------------------
+    # Funnel CRUD tools
+    # ------------------------------------------------------------------
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    async def otask_crm_funnel_get(
+        funnel: str | int,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Fetch a single CRM funnel by slug or id.
+
+        ``funnel`` is the funnel slug or numeric id.
+        """
+        method = "GET"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
+        client = ctx.get_client(config)
+        data, err = await _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann())
+    async def otask_crm_funnel_create(
+        name: str | None = None,
+        description: str | None = None,
+        color: str | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Create a CRM funnel. ``name`` is required."""
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        if _is_missing(name):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Missing required CRM funnel create field(s): name",
+                missing_fields=["name"],
+            )
+
+        body = _compact_params(
+            {
+                "name": name,
+                "description": description,
+                "color": color,
+            }
+        )
+
+        client = ctx.get_client(config)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(idi=True))
+    async def otask_crm_funnel_update(
+        funnel: str | int,
+        ws_slug: str | None = None,
+        name: str | None = None,
+        description: str | None = None,
+        color: str | None = None,
+    ) -> dict[str, Any]:
+        """Update a CRM funnel by slug or id.
+
+        All fields (``name``, ``description``, ``color``) are optional.
+        """
+        method = "PATCH"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
+        body = _compact_params(
+            {
+                "name": name,
+                "description": description,
+                "color": color,
+            }
+        )
+        if not body:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="CRM funnel update body must not be empty",
+            )
+
+        client = ctx.get_client(config)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
+    async def otask_crm_funnel_delete(
+        funnel: str | int,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Delete a CRM funnel permanently by slug or id.
+
+        WARNING: This is a destructive operation. There is no undo.
+        """
+        method = "DELETE"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
+        client = ctx.get_client(config)
+        data, err = await _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann())
+    async def otask_crm_funnel_duplicate(
+        funnel: str | int,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Duplicate a CRM funnel by slug or id.
+
+        Creates a copy of the funnel including its statuses.
+        """
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/duplicate"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
+        client = ctx.get_client(config)
+        data, err = await _do_request(
+            client, config, method, endpoint, ws_slug=resolved_ws
+        )
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann())
+    async def otask_crm_funnel_status_create(
+        funnel: str | int,
+        name: str | None = None,
+        color: str | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Create a CRM funnel status. ``name`` is required.
+
+        ``color`` is an optional hex color string (e.g. ``\"#FF5733\"``).
+        """
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
+
+        if _is_missing(name):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="Missing required CRM funnel status create field(s): name",
+                missing_fields=["name"],
+            )
+
+        body = _compact_params(
+            {
+                "name": name,
+                "color": color,
+            }
+        )
+
+        client = ctx.get_client(config)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(idi=True))
+    async def otask_crm_funnel_status_update(
+        funnel: str | int,
+        status: str | int,
+        ws_slug: str | None = None,
+        name: str | None = None,
+        color: str | None = None,
+    ) -> dict[str, Any]:
+        """Update a CRM funnel status by slug or id.
+
+        All fields (``name``, ``color``) are optional.
+        """
+        method = "PATCH"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+
+        endpoint = endpoint_template.format(
+            ws_slug=resolved_ws, funnel=funnel, status=status
+        )
+        body = _compact_params(
+            {
+                "name": name,
+                "color": color,
+            }
+        )
+        if not body:
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="CRM funnel status update body must not be empty",
+            )
+
+        client = ctx.get_client(config)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
+    async def otask_crm_funnel_status_delete(
+        funnel: str | int,
+        status: str | int,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Delete a CRM funnel status permanently by slug or id.
+
+        WARNING: This is a destructive operation. There is no undo.
+        """
+        method = "DELETE"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(
+            ws_slug=resolved_ws, funnel=funnel, status=status
+        )
+        client = ctx.get_client(config)
+        data, err = await _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
     @mcp_server.tool(annotations=_ann(ro=True, idi=True))
     async def otask_crm_deals_list(
         funnel: int | str,
@@ -1023,9 +1287,22 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         method = "DELETE"
         config = ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals/{deal_slug}"
         if not resolved_ws:
-            return _missing_ws_error(method=method, endpoint=endpoint_template)
+            return _missing_ws_error(method=method, endpoint="/api/v1/ws/{ws_slug}/crm/deals/{deal_id}")
+
+        client = ctx.get_client(config)
+
+        # --- Shortcut: deal_id provided directly, slug not required ---
+        # API often returns slug: null, so bypass slug resolution entirely.
+        if deal_id is not None and not _is_missing(deal_id) and (_is_missing(deal_slug) or deal_slug is None):
+            endpoint = f"/api/v1/ws/{resolved_ws}/crm/deals/{deal_id}"
+            data, err = await _do_request(client, config, method, endpoint)
+            if err is not None:
+                return err
+            return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+        # --- Fallback: slug-based path (backward compat) ---
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/deals/{deal_slug}"
 
         resolved_deal, id_err = _resolve_deal_identifier(
             deal_slug,
@@ -1035,8 +1312,6 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         )
         if id_err is not None:
             return id_err
-
-        client = ctx.get_client(config)
 
         # Resolve slug to numeric ID when the API expects numeric path segments
         if not str(resolved_deal).strip().isdigit():
@@ -1392,46 +1667,6 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
-    @mcp_server.tool(annotations=_ann())
-    async def otask_crm_funnel_duplicate(
-        funnel: int | str,
-        ws_slug: str | None = None,
-    ) -> dict[str, Any]:
-        """Duplicate a CRM funnel."""
-
-        method = "POST"
-        config = ctx.config_factory()
-        resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/duplicate"
-        if not resolved_ws:
-            return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
-        client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, ws_slug=resolved_ws)
-        if err is not None:
-            return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    async def otask_crm_funnel_get(
-        funnel: int | str,
-        ws_slug: str | None = None,
-    ) -> dict[str, Any]:
-        """Fetch a single CRM funnel by id."""
-
-        method = "GET"
-        config = ctx.config_factory()
-        resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"
-        if not resolved_ws:
-            return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
-        client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint)
-        if err is not None:
-            return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
-
     @mcp_server.tool(annotations=_ann(idi=True))
     async def otask_crm_deal_complete(
         deal_slug: str | int | None = None,
@@ -1494,6 +1729,193 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     # ------------------------------------------------------------------
+    # CRM Tasks — list / CRUD
+    # ------------------------------------------------------------------
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    async def otask_crm_tasks_list(
+        ws_slug: str | None = None,
+        funnel_id: int | str | None = None,
+        status_id: int | str | None = None,
+        page: int | None = None,
+        limit: int | None = None,
+        per_page: int | None = None,
+    ) -> dict[str, Any]:
+        f"""List CRM tasks with optional funnel/status filter. {LIST_PAGINATION_DOC}"""
+
+        page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/tasks"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        body = _compact_params(
+            {"funnel_id": funnel_id, "status_id": status_id, "page": page, "per_page": per_page}
+        )
+        result = await _post_json(endpoint, body=body)
+        if result.get("ok") is True:
+            result["params"] = body
+        return result
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    async def otask_crm_tasks_list_view(
+        ws_slug: str | None = None,
+        funnel_id: int | str | None = None,
+        query: str | None = None,
+        page: int | None = None,
+        limit: int | None = None,
+        per_page: int | None = None,
+    ) -> dict[str, Any]:
+        f"""List CRM tasks as a flat view with optional search query. {LIST_PAGINATION_DOC}"""
+
+        page, per_page = resolve_page_and_limit(page=page, limit=limit, per_page=per_page)
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/tasks/list"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        body = _compact_params(
+            {"funnel_id": funnel_id, "query": query, "page": page, "per_page": per_page}
+        )
+        result = await _post_json(endpoint, body=body)
+        if result.get("ok") is True:
+            result["params"] = body
+        return result
+
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
+    async def otask_crm_tasks_bulk_delete(
+        task_ids: list[int | str] | None = None,
+        ids: list[int | str] | None = None,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Bulk-delete CRM tasks via ``DELETE /crm/tasks``."""
+
+        method = "DELETE"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/tasks"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+        effective_ids = task_ids or ids
+        if not effective_ids:
+            return _validation_error(
+                method=method, endpoint=endpoint, error="task_ids must not be empty"
+            )
+        client = ctx.get_client(config)
+        data, err = await _do_request(
+            client, config, method, endpoint, json={"lists": effective_ids}, ws_slug=resolved_ws
+        )
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    async def otask_crm_task_get(
+        task: str | int,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Fetch a single CRM task by slug or id."""
+
+        method = "GET"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/tasks/{task}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task=task)
+        client = ctx.get_client(config)
+        data, err = await _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(idi=True))
+    async def otask_crm_task_update(
+        task: str | int,
+        ws_slug: str | None = None,
+        name: str | None = None,
+        description: str | None = None,
+        status_id: int | str | None = None,
+        assignee_id: int | str | None = None,
+        due_date: str | None = None,
+    ) -> dict[str, Any]:
+        """Update a CRM task's fields (name, description, status, assignee, due_date)."""
+
+        method = "PATCH"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/tasks/{task}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task=task)
+
+        body = _compact_params(
+            {
+                "name": name,
+                "description": description,
+                "status_id": status_id,
+                "assignee_id": assignee_id,
+                "due_date": due_date,
+            }
+        )
+        if not body:
+            return _validation_error(
+                method=method, endpoint=endpoint, error="CRM task update body must not be empty"
+            )
+        client = ctx.get_client(config)
+        data, err = await _do_request(
+            client, config, method, endpoint, json=body, ws_slug=resolved_ws
+        )
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann())
+    async def otask_crm_task_duplicate(
+        task: str | int,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Duplicate a CRM task."""
+
+        method = "POST"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/tasks/{task}/duplicate"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task=task)
+        client = ctx.get_client(config)
+        data, err = await _do_request(client, config, method, endpoint, ws_slug=resolved_ws)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(de=True, idi=True))
+    async def otask_crm_task_delete(
+        task: str | int,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Delete a CRM task permanently."""
+
+        method = "DELETE"
+        config = ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/crm/tasks/{task}"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws, task=task)
+        client = ctx.get_client(config)
+        data, err = await _do_request(client, config, method, endpoint)
+        if err is not None:
+            return err
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    # ------------------------------------------------------------------
     # CRM tasks board
     # ------------------------------------------------------------------
 
@@ -1524,189 +1946,6 @@ def register_crm_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[str, An
         result = _normalize_success(method=method, endpoint=endpoint, data=data)
         result["params"] = body
         return result
-
-    # ------------------------------------------------------------------
-    # CRM Funnels CRUD
-    # ------------------------------------------------------------------
-
-    @mcp_server.tool(annotations=_ann())
-    async def otask_crm_funnel_create(
-        name: str | None = None,
-        ws_slug: str | None = None,
-    ) -> dict[str, Any]:
-        """Create a new CRM funnel in a workspace."""
-
-        method = "POST"
-        config = ctx.config_factory()
-        resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels"
-        if not resolved_ws:
-            return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws)
-
-        if _is_missing(name):
-            return _validation_error(
-                method=method,
-                endpoint=endpoint,
-                error="Missing required field: name",
-                missing_fields=["name"],
-            )
-
-        body = {"name": name}
-        client = ctx.get_client(config)
-        data, err = await _do_request(
-            client, config, method, endpoint, json=body, ws_slug=resolved_ws
-        )
-        if err is not None:
-            return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-    @mcp_server.tool(annotations=_ann(idi=True))
-    async def otask_crm_funnel_update(
-        funnel: int | str,
-        ws_slug: str | None = None,
-        name: str | None = None,
-    ) -> dict[str, Any]:
-        """Update a CRM funnel's name."""
-
-        method = "PATCH"
-        config = ctx.config_factory()
-        resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"
-        if not resolved_ws:
-            return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
-
-        body = _compact_params({"name": name})
-        if not body:
-            return _validation_error(
-                method=method,
-                endpoint=endpoint,
-                error="CRM funnel update body must not be empty",
-            )
-
-        client = ctx.get_client(config)
-        data, err = await _do_request(
-            client, config, method, endpoint, json=body, ws_slug=resolved_ws
-        )
-        if err is not None:
-            return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-    @mcp_server.tool(annotations=_ann(de=True, idi=True))
-    async def otask_crm_funnel_delete(
-        funnel: int | str,
-        ws_slug: str | None = None,
-    ) -> dict[str, Any]:
-        """Delete a CRM funnel permanently."""
-
-        method = "DELETE"
-        config = ctx.config_factory()
-        resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"
-        if not resolved_ws:
-            return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
-
-        client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint)
-        if err is not None:
-            return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-    # ------------------------------------------------------------------
-    # CRM Funnel Statuses CRUD
-    # ------------------------------------------------------------------
-
-    @mcp_server.tool(annotations=_ann())
-    async def otask_crm_funnel_status_create(
-        funnel: int | str,
-        name: str | None = None,
-        ws_slug: str | None = None,
-        color: str | None = None,
-    ) -> dict[str, Any]:
-        """Create a new status in a CRM funnel."""
-
-        method = "POST"
-        config = ctx.config_factory()
-        resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses"
-        if not resolved_ws:
-            return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel)
-
-        if _is_missing(name):
-            return _validation_error(
-                method=method,
-                endpoint=endpoint,
-                error="Missing required field: name",
-                missing_fields=["name"],
-            )
-
-        body = _compact_params({"name": name, "color": color})
-        client = ctx.get_client(config)
-        data, err = await _do_request(
-            client, config, method, endpoint, json=body, ws_slug=resolved_ws
-        )
-        if err is not None:
-            return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-    @mcp_server.tool(annotations=_ann(idi=True))
-    async def otask_crm_funnel_status_update(
-        funnel: int | str,
-        status: int | str,
-        ws_slug: str | None = None,
-        name: str | None = None,
-        color: str | None = None,
-    ) -> dict[str, Any]:
-        """Update a CRM funnel status's name and/or color."""
-
-        method = "PATCH"
-        config = ctx.config_factory()
-        resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}"
-        if not resolved_ws:
-            return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel, status=status)
-
-        body = _compact_params({"name": name, "color": color})
-        if not body:
-            return _validation_error(
-                method=method,
-                endpoint=endpoint,
-                error="CRM funnel status update body must not be empty",
-            )
-
-        client = ctx.get_client(config)
-        data, err = await _do_request(
-            client, config, method, endpoint, json=body, ws_slug=resolved_ws
-        )
-        if err is not None:
-            return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-    @mcp_server.tool(annotations=_ann(de=True, idi=True))
-    async def otask_crm_funnel_status_delete(
-        funnel: int | str,
-        status: int | str,
-        ws_slug: str | None = None,
-    ) -> dict[str, Any]:
-        """Delete a CRM funnel status permanently."""
-
-        method = "DELETE"
-        config = ctx.config_factory()
-        resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}"
-        if not resolved_ws:
-            return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws, funnel=funnel, status=status)
-
-        client = ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint)
-        if err is not None:
-            return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     exported = {
         name: obj

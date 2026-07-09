@@ -18,6 +18,7 @@ from ..server_core import (
     _extract_ws_slug_from_endpoint,
     _is_missing,
     _missing_ws_error,
+    _normalize_error,
     _normalize_success,
     _resolve_ws_slug,
     _validation_error,
@@ -958,5 +959,127 @@ def register_tasks_list_tools(mcp_server: FastMCP, *, shared: TaskToolsShared) -
             "counters": counters,
         }
         return _normalize_success(method=method, endpoint=endpoint, data=payload)
+
+    # ── Paginated task list endpoints ────────────────────────────────────────
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    async def otask_task_list_get(
+        ws_slug: str | None = None,
+        project_id: int | str | None = None,
+        query: str | None = None,
+        page: int | None = None,
+        limit: int | None = None,
+    ) -> dict[str, Any]:
+        """Paginated task list fetch using the POST list/get endpoint.
+
+        Returns the first page of tasks with pagination metadata.
+        ``page`` and ``limit`` control pagination (default page=1, limit=50).
+        ``project_id`` scopes results to a project; ``query`` filters by title/text.
+        Use ``otask_task_list_get_more`` with the returned cursor for subsequent pages.
+        """
+
+        method = "POST"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/list/get"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        body: dict[str, Any] = {}
+        if project_id is not None:
+            body["project_id"] = project_id
+        if query is not None:
+            body["query"] = query
+        if page is not None:
+            body["page"] = page
+        else:
+            body["page"] = 1
+        if limit is not None:
+            body["limit"] = limit
+        else:
+            body["limit"] = 50
+
+        client = shared.ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    async def otask_task_list_get_more(
+        cursor: str,
+        ws_slug: str | None = None,
+        project_id: int | str | None = None,
+    ) -> dict[str, Any]:
+        """Fetch the next page of paginated task results using a cursor.
+
+        ``cursor`` is the pagination cursor returned by ``otask_task_list_get``.
+        ``project_id`` must match the original request if it was provided.
+        """
+
+        method = "POST"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/list/get-more"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        if _is_missing(cursor):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="cursor is required",
+                missing_fields=["cursor"],
+            )
+
+        body: dict[str, Any] = {"cursor": cursor}
+        if project_id is not None:
+            body["project_id"] = project_id
+
+        client = shared.ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
+
+    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
+    async def otask_task_list_get_children(
+        task_slug: str,
+        ws_slug: str | None = None,
+    ) -> dict[str, Any]:
+        """Fetch the direct children of a task via the paginated list/get-children endpoint.
+
+        ``task_slug`` is the slug (or id) of the parent task.
+        Returns the direct subtask children without recursive expansion.
+        For recursive tree building, use ``otask_task_tree`` instead.
+        """
+
+        method = "POST"
+        config = shared.ctx.config_factory()
+        resolved_ws = _resolve_ws_slug(config, ws_slug)
+        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/list/get-children"
+        if not resolved_ws:
+            return _missing_ws_error(method=method, endpoint=endpoint_template)
+        endpoint = endpoint_template.format(ws_slug=resolved_ws)
+
+        if _is_missing(task_slug):
+            return _validation_error(
+                method=method,
+                endpoint=endpoint,
+                error="task_slug is required",
+                missing_fields=["task_slug"],
+            )
+
+        body: dict[str, Any] = {"task_slug": task_slug}
+        client = shared.ctx.get_client(config)
+        try:
+            data = await client.request(method, endpoint, json=body)
+        except OtaskAPIError as exc:
+            return _normalize_error(exc, method=method, endpoint=endpoint)
+        return _normalize_success(method=method, endpoint=endpoint, data=data)
 
     return collect_task_tool_exports(locals())

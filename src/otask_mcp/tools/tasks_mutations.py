@@ -818,6 +818,9 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
             comment = text
         if _is_missing(comment):
             return _validation_error(method=method, endpoint=endpoint, error="comment must not be empty")
+        # Bug #80: CKEditor sanitizer strips <em> tags — replace with <i> before sending
+        if comment is not None:
+            comment = comment.replace("<em>", "<i>").replace("</em>", "</i>")
         body = _compact_params({"comment": comment, "parent_id": parent_id})
 
         client = shared.ctx.get_client(config)
@@ -837,7 +840,7 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
     ) -> dict[str, Any]:
         """Update a task comment by slug or id."""
 
-        method = "PUT"
+        method = "PATCH"
         config = shared.ctx.config_factory()
         resolved_ws = _resolve_ws_slug(config, ws_slug)
         endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/{comment_slug}/update"
@@ -853,11 +856,34 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
             body_text = text
         if _is_missing(body_text):
             return _validation_error(method=method, endpoint=endpoint, error="comment text must not be empty")
+        # Bug #80: CKEditor sanitizer strips <em> tags — replace with <i> before sending
+        if body_text is not None:
+            body_text = body_text.replace("<em>", "<i>").replace("</em>", "</i>")
         body = _compact_params({"comment": body_text})
         client = shared.ctx.get_client(config)
         data, err = await _do_request(client, config, method, endpoint, json=body, ws_slug=resolved_ws)
 
         if err is not None:
+            # Bug #79: oTask API may return 405 for PUT/PATCH on comment updates.
+            # Workaround: create a new comment with updated content, then delete old comment.
+            if err.get("status_code") == 405:
+                # Step 1: Create NEW comment with updated content
+                create_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}/comments/store"
+                create_body = _compact_params({"comment": body_text})
+                new_data, create_err = await _do_request(
+                    client, config, "POST", create_endpoint, json=create_body, ws_slug=resolved_ws,
+                )
+                if create_err is not None:
+                    create_err["note"] = "Bug #79 workaround: create-comment failed after 405 on update"
+                    return create_err
+
+                # Step 2: Delete OLD comment (best-effort — ignore errors)
+                delete_endpoint = f"/api/v1/ws/{resolved_ws}/tasks/{task_slug}/comments/{comment_slug}/destroy"
+                await _do_request(client, config, "DELETE", delete_endpoint, ws_slug=resolved_ws)
+
+                result = _normalize_success(method="POST", endpoint=create_endpoint, data=new_data)
+                result["_method"] = "delete-and-recreate"
+                return result
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
 

@@ -610,24 +610,6 @@ def register_post160_ctx_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict
         )
 
     @mcp_server.tool(annotations=_ctx_ann())
-    async def otask_workspace_create(
-        name: str,
-        json_body: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        """Create a new workspace (team space)."""
-
-        body = dict(json_body or {})
-        body.setdefault("name", name)
-        config = ctx.config_factory()
-        endpoint = "/api/v1/ws/create"
-        client = ctx.get_client(config)
-        try:
-            data = await client.request("POST", endpoint, json=_compact_params(body))
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method="POST", endpoint=endpoint)
-        return _normalize_success(method="POST", endpoint=endpoint, data=data)
-
-    @mcp_server.tool(annotations=_ctx_ann())
     async def otask_workspaces_change_position(
         workspace_slugs: list[str],
     ) -> dict[str, Any]:
@@ -641,42 +623,6 @@ def register_post160_ctx_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict
         except OtaskAPIError as exc:
             return _normalize_error(exc, method="POST", endpoint=endpoint)
         return _normalize_success(method="POST", endpoint=endpoint, data=data)
-
-    @mcp_server.tool(annotations=_ctx_ann(de=True))
-    async def otask_workspace_destroy(ws_slug: str) -> dict[str, Any]:
-        """Permanently delete a workspace (destructive)."""
-
-        return await _simple(
-            ctx,
-            method="DELETE",
-            endpoint_template="/api/v1/ws/{ws_slug}/destroy",
-            ws_slug=ws_slug,
-        )
-
-    @mcp_server.tool(annotations=_ctx_ann())
-    async def otask_workspace_update(
-        ws_slug: str,
-        json_body: dict[str, Any] | None = None,
-        name: str | None = None,
-    ) -> dict[str, Any]:
-        """Update workspace settings."""
-
-        body = dict(json_body or {})
-        if name:
-            body.setdefault("name", name)
-        if not body:
-            return _validation_error(
-                method="POST",
-                endpoint="/api/v1/ws/{ws_slug}/update",
-                error="json_body or name required",
-            )
-        return await _simple(
-            ctx,
-            method="POST",
-            endpoint_template="/api/v1/ws/{ws_slug}/update",
-            ws_slug=ws_slug,
-            json_body=_compact_params(body),
-        )
 
     @mcp_server.tool(annotations=_ctx_ann(ro=True, idi=True))
     async def otask_workspace_leave(ws_slug: str | None = None) -> dict[str, Any]:

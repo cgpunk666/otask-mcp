@@ -87,7 +87,12 @@ def wrap_otask_bearer_app(app: ASGIApp, *, require_bearer: bool = True) -> ASGIA
 
 
 async def _health(_request: Request) -> JSONResponse:
-    return JSONResponse({"ok": True, "service": "otask-mcp"})
+    """Return server health including service status, tool count, and version."""
+    from .server import mcp
+
+    version = __import__("otask_mcp").__version__
+    tool_count = len(mcp._tool_manager._tools)
+    return JSONResponse({"status": "ok", "tool_count": tool_count, "version": version})
 
 
 async def _ready(_request: Request) -> JSONResponse:
