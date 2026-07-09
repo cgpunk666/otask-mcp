@@ -5,6 +5,19 @@ All notable changes to **oTask API MCP** (`otask-mcp`) will be documented in thi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Breaking security default:** Destructive confirmation gate is now **always active** (previously opt-in via `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1`). All destructive calls via `otask_call` / `otask_call_batch` (delete/destroy/remove/archive, `action=delete`, `destructiveHint=True`) now unconditionally return a `confirmation_required` preview envelope unless `confirm_destructive=True` is passed as a top-level parameter. The `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE` and `OTASK_DESTRUCTIVE_SKIP` environment variables are no longer evaluated — preview is mandatory for all destructive tools. See [ADR-004](docs/adr/ADR-004-destructive-preview-gate.md).
+
+### Migration from v1.9.1 and earlier
+
+If you relied on `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1` being optional:
+- Destructive calls that previously went straight through will now return `confirmation_required` on the first call.
+- **Fix:** Always call destructive tools twice: first without `confirm_destructive` (gets preview), then with `confirm_destructive=True` after reviewing the entities and impact.
+- Remove `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE` and `OTASK_DESTRUCTIVE_SKIP` from your env — they have no effect.
+
 ## [1.9.1] — 2026-07-09
 
 ### Added

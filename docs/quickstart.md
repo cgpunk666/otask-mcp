@@ -39,7 +39,7 @@ cp .env.example .env
 Безопасность:
 
 - оставляй `OTASK_ENABLE_RAW_REQUEST=0`, если нет явной задачи для raw endpoint.
-- `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1` — включает двухшаговое подтверждение для delete/destroy/remove/archive операций (по умолчанию выключено).
+- Деструктивные операции (delete/destroy/remove/archive) **всегда** требуют двухшагового preview/confirm — см. [Agent Playbook](agent-playbook.md#destructive-confirmation-gate).
 
 Профили инструментов:
 

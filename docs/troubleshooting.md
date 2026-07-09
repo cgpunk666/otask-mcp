@@ -219,17 +219,16 @@
 
 ---
 
-## `confirm_destructive` doesn't work / destructive calls go straight through
+## `confirm_destructive` returns `confirmation_required` unexpectedly
 
-**Симптом:** Delete/remove/archive операции выполняются без запроса подтверждения, даже если передаёшь `confirm_destructive: true` или ожидаешь preview.
+**Симптом:** Delete/remove/archive операции возвращают `confirmation_required` вместо выполнения, даже если раньше (v1.9.1 и старше) проходили сразу.
 
-**Причина:** `confirm_destructive` — **opt-in** механизм. По умолчанию (без `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1`) все деструктивные вызовы выполняются немедленно с переданными аргументами. Параметр `confirm_destructive` просто игнорируется.
+**Причина:** Начиная с текущей версии деструктивный гейт **всегда активен** (ранее требовал `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1`). Первый вызов всегда возвращает preview — для выполнения нужно передать `confirm_destructive=True`.
 
 **Что делать:**
-- Установи `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1` в конфиге MCP-хоста.
-- После включения первый вызов вернёт preview (entities, impact, retry).
-- Передай `confirm_destructive=True` как **top-level** параметр `otask_call` / `otask_call_batch` (не внутри `args`).
-- Для исключения отдельных инструментов: `OTASK_DESTRUCTIVE_SKIP=otask_task_archive`.
+1. Первый вызов — получи preview (entities, impact, retry).
+2. Второй вызов — передай `confirm_destructive=True` как **top-level** параметр `otask_call` / `otask_call_batch` (не внутри `args`).
+3. Удали `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE` / `OTASK_DESTRUCTIVE_SKIP` из конфига — эти переменные больше не используются.
 
 ---
 

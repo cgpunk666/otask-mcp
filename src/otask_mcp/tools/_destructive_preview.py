@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import inspect
-import os
 import re
 from typing import Any
 
@@ -518,28 +517,27 @@ async def execute_otask_call(
             ),
         )
 
-    # Destructive confirmation gate — opt-in via OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1.
-    # When disabled (default), destructive calls go straight through with no preview.
-    require_confirm = os.getenv("OTASK_REQUIRE_CONFIRM_DESTRUCTIVE") == "1"
+    # Destructive confirmation gate — always active per ADR-004.
+    # Accept confirm_destructive at gateway level OR inside domain tool args.
+    effective_confirm = confirm_destructive or bool(kwargs.pop("confirm_destructive", False))
 
-    if require_confirm:
-        # Accept confirm_destructive at gateway level OR inside domain tool args.
-        effective_confirm = confirm_destructive or bool(kwargs.pop("confirm_destructive", False))
-
-        if classify_destructive_call(tool_name, kwargs, tool_obj=tool_obj):
-            if not effective_confirm:
-                return await build_destructive_confirmation(
-                    mcp_server,
-                    tool_name=tool_name,
-                    args=kwargs,
-                    compact=compact,
-                )
+    if classify_destructive_call(tool_name, kwargs, tool_obj=tool_obj):
+        if not effective_confirm:
+            return await build_destructive_confirmation(
+                mcp_server,
+                tool_name=tool_name,
+                args=kwargs,
+                compact=compact,
+            )
 
     try:
         result = await invoke_registered_tool(tool_obj, kwargs)
         if isinstance(result, dict):
             result["_called_via"] = "otask_call"
             result["_called_tool"] = tool_name
+            # Normalize: ensure every successful otask_call result carries "ok": True
+            # for consistent contract behavior.
+            result.setdefault("ok", True)
             if compact:
                 data = result.get("data")
                 if data is not None:

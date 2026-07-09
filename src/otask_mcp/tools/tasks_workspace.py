@@ -70,13 +70,13 @@ def register_tasks_workspace_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         projects_endpoint = f"/api/v1/ws/{resolved_ws}/panel/projects"
         tasks_endpoint = f"/api/v1/ws/{resolved_ws}/tasks"
 
-        members_data, members_err = await _do_request(client, config, method, members_endpoint, params={"per_page": sample_limit}, ws_slug=resolved_ws)
+        members_data, members_err = await _do_request(client, config, "GET", members_endpoint, params={"per_page": sample_limit}, ws_slug=resolved_ws)
         if members_err is not None:
             return members_err
-        projects_data, projects_err = await _do_request(client, config, method, projects_endpoint, params={"per_page": sample_limit}, ws_slug=resolved_ws)
+        projects_data, projects_err = await _do_request(client, config, "GET", projects_endpoint, params={"per_page": sample_limit}, ws_slug=resolved_ws)
         if projects_err is not None:
             return projects_err
-        tasks_data, tasks_err = await _do_request(client, config, method, tasks_endpoint, params={"per_page": 100}, ws_slug=resolved_ws)
+        tasks_data, tasks_err = await _do_request(client, config, "GET", tasks_endpoint, params={"per_page": 100}, ws_slug=resolved_ws)
         if tasks_err is not None:
             return tasks_err
 

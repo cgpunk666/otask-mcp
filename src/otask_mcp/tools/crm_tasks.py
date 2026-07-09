@@ -287,14 +287,15 @@ def register_crm_tasks_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[s
 
     @mcp_server.tool(annotations=_ann(de=True))
     async def otask_crm_tasks_bulk_delete(
-        task_slugs_or_ids: list[str | int],
+        task_ids: list[int | str] | None = None,
+        task_slugs_or_ids: list[str | int] | None = None,
         ws_slug: str | None = None,
     ) -> dict[str, Any]:
         """Bulk delete multiple CRM tasks permanently.
 
         .. warning:: This action is **destructive** and cannot be undone.
 
-        Accepts a list of task slugs (strings) or numeric ids. All matching
+        Accepts a list of task IDs or slugs. All matching
         tasks are deleted in a single API call.
         """
         method = "DELETE"
@@ -304,16 +305,17 @@ def register_crm_tasks_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[s
         if not resolved_ws:
             return _missing_ws_error(method=method, endpoint=endpoint_template)
 
-        if not task_slugs_or_ids:
+        effective_ids = task_ids or task_slugs_or_ids
+        if not effective_ids:
             return _validation_error(
                 method=method,
                 endpoint=endpoint_template,
-                error="task_slugs_or_ids must be a non-empty list",
-                field="task_slugs_or_ids",
+                error="task_ids must be a non-empty list",
+                field="task_ids",
             )
 
         endpoint = endpoint_template.format(ws_slug=resolved_ws)
-        body = {"lists": task_slugs_or_ids}
+        body = {"lists": effective_ids}
         client = ctx.get_client(config)
         data, err = await _do_request(
             client, config, method, endpoint, json=body, ws_slug=resolved_ws

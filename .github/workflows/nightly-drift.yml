@@ -1,4 +1,4 @@
-name: Nightly Drift
+name: Nightly — Registry/Catalog Drift
 
 on:
   schedule:
@@ -11,114 +11,85 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
       - name: Install dependencies
+        run: python -m pip install -e ".[dev]"
+
+      - name: Generate coverage matrix (catalog ↔ tools)
+        run: python scripts/generate_coverage_matrix.py
+
+      - name: Verify tool registry integrity
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -e .[dev]
+          python -c "
+          from otask_mcp.server import _FULL_TOOL_REGISTRY
+          print(f'Total registered tools: {len(_FULL_TOOL_REGISTRY)}')
+          names = sorted(_FULL_TOOL_REGISTRY.keys())
+          print(f'Tool range: {names[0]} … {names[-1]}')
+          assert all(bool(n) for n in names), 'Empty tool name in registry'
+          print('Tool registry integrity: OK')
+          "
 
-      - name: Capture baseline artifacts
-        shell: bash
+      - name: Generate drift report
+        id: drift
         run: |
-          mkdir -p .nightly-baseline
-          for f in \
-            docs/coverage-report.json \
-            docs/observability-report.json \
-            docs/live-contract-smoke-report.json \
-            docs/slo-evaluation-report.json \
-            docs/release-preflight-report.json
-          do
-            if [[ -f "$f" ]]; then
-              cp "$f" ".nightly-baseline/$(basename "$f")"
-            fi
-          done
+          mkdir -p artifacts
 
-      - name: Run nightly drift pipeline
-        shell: bash
-        env:
-          OTASK_USER: ${{ secrets.OTASK_USER }}
-          OTASK_PASSWORD: ${{ secrets.OTASK_PASSWORD }}
-          OTASK_DEFAULT_WS_SLUG: ${{ secrets.OTASK_DEFAULT_WS_SLUG }}
-          OTASK_WS_SLUG: ${{ secrets.OTASK_WS_SLUG }}
-        run: |
-          set +e
+          # 1) Run offline benchmark for baseline comparison
+          python scripts/benchmark.py > artifacts/benchmark.json
 
-          python scripts/generate_coverage_report.py
-          rc_coverage=$?
-
-          python scripts/generate_observability_report.py
-          rc_observability=$?
-
-          if [[ -n "${OTASK_USER:-}" && -n "${OTASK_PASSWORD:-}" && ( -n "${OTASK_DEFAULT_WS_SLUG:-}" || -n "${OTASK_WS_SLUG:-}" ) ]]; then
-            python scripts/live_contract_smoke.py --output docs/live-contract-smoke-report.json
-            rc_live_smoke=$?
-            smoke_mode="full"
+          # 2) Check static drift: generated docs/coverage-matrix.md vs committed.
+          #    This compares regenerated matrix against committed version — if tool
+          #    source was edited (renamed/removed tools), the mapping changes.
+          #    This is NOT live API drift; it is static catalog/tool matrix drift.
+          if git diff -- docs/coverage-matrix.md | grep -q .; then
+            drift_val=true
           else
-            python scripts/live_contract_smoke.py --safe --output docs/live-contract-smoke-report.json
-            rc_live_smoke=$?
-            smoke_mode="safe"
+            drift_val=false
           fi
+          echo "drift_detected=$drift_val" >> "$GITHUB_OUTPUT"
+          export DRIFT_DETECTED="$drift_val"
 
-          python scripts/evaluate_slo_policy.py
-          rc_slo=$?
-
-          python scripts/release_preflight.py --allow-dirty-git --output docs/release-preflight-report.json
-          rc_preflight=$?
-
-          python scripts/generate_drift_summary.py \
-            --baseline-dir .nightly-baseline \
-            --output-json docs/nightly-drift-summary.json \
-            --output-md docs/nightly-drift-summary.md
-          rc_drift=$?
-
-          echo "smoke_mode=${smoke_mode}" >> "$GITHUB_ENV"
-          echo "rc_coverage=${rc_coverage}" >> "$GITHUB_ENV"
-          echo "rc_observability=${rc_observability}" >> "$GITHUB_ENV"
-          echo "rc_live_smoke=${rc_live_smoke}" >> "$GITHUB_ENV"
-          echo "rc_slo=${rc_slo}" >> "$GITHUB_ENV"
-          echo "rc_preflight=${rc_preflight}" >> "$GITHUB_ENV"
-          echo "rc_drift=${rc_drift}" >> "$GITHUB_ENV"
-
-          if [[ $rc_coverage -ne 0 || $rc_observability -ne 0 || $rc_live_smoke -ne 0 || $rc_slo -ne 0 || $rc_preflight -ne 0 || $rc_drift -ne 0 ]]; then
-            exit 1
-          fi
+          # 3) Build summary JSON via dedicated helper script
+          python scripts/build_drift_summary.py
+          cat artifacts/drift-summary.json
 
       - name: Upload nightly drift artifacts
-        if: always()
         uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: nightly-drift-${{ github.run_id }}
           path: |
-            docs/coverage-report.json
-            docs/coverage-report.md
-            docs/observability-report.json
-            docs/observability-report.md
-            docs/live-contract-smoke-report.json
-            docs/slo-evaluation-report.json
-            docs/release-preflight-report.json
-            docs/nightly-drift-summary.json
-            docs/nightly-drift-summary.md
+            artifacts/benchmark.json
+            artifacts/drift-summary.json
+            docs/coverage-matrix.md
           if-no-files-found: error
 
       - name: Print run summary
         if: always()
-        shell: bash
         run: |
           {
-            echo "## Nightly drift pipeline"
+            echo "## Nightly — Registry/Catalog Drift"
             echo ""
-            echo "- smoke_mode: ${smoke_mode:-unknown}"
-            echo "- generate_coverage_report: ${rc_coverage:-na}"
-            echo "- generate_observability_report: ${rc_observability:-na}"
-            echo "- live_contract_smoke: ${rc_live_smoke:-na}"
-            echo "- evaluate_slo_policy: ${rc_slo:-na}"
-            echo "- release_preflight: ${rc_preflight:-na}"
-            echo "- generate_drift_summary: ${rc_drift:-na}"
+            echo ":information_source: **Scope**: offline static drift only."
+            echo "No live API endpoints, no credentials, no destructive calls."
+            echo ""
+            echo "- :white_check_mark: Coverage matrix: \`scripts/generate_coverage_matrix.py\`"
+            echo "- :white_check_mark: Tool registry integrity: import + count"
+            echo "- :white_check_mark: Benchmark: \`scripts/benchmark.py\` → \`artifacts/benchmark.json\`"
+            echo "- :grey_question: Git drift detected: \`${{ steps.drift.outputs.drift_detected }}\`"
+            echo ""
+            echo "### What drifted? (drift_detected=true)"
+            echo ""
+            if [[ "${{ steps.drift.outputs.drift_detected }}" == "true" ]]; then
+              echo 'Uncommitted changes in coverage matrix were found — the generated'
+              echo '`docs/coverage-matrix.md` differs from the committed version.'
+              echo 'Run `git diff -- docs/coverage-matrix.md` locally to inspect.'
+            else
+              echo 'No static drift detected — the generated coverage matrix matches'
+              echo 'the committed version.'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"

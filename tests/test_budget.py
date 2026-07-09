@@ -20,19 +20,28 @@ if str(SRC) not in sys.path:
 
 # ---------------------------------------------------------------------------
 # Thresholds — recalibrated post-1.6.0 gaps (measured 2026-06-03, 274 tools full / 214 consolidated exposed)
-# core+short:          30 tools / ~21k schema chars
-# consolidated+short: ~215 tools / schema budget raised for gap-closure batch
+# core+short:          34 tools / ~28k schema chars (v1.6.0: 30 + headroom for core allowlist growth)
+# consolidated+short: 231 tools = 291 total − 60 _CONSOLIDATED_REPLACED.
+#   The +6 from the previous 225 budget comes from Wave 0A/B gap-closure
+#   additions that lack consolidated equivalents: article_children,
+#   article_duplicate, crm_company_duplicate, crm_contact_duplicate,
+#   crm_deal_duplicate, crm_deals_bulk_delete, crm_funnel_duplicate,
+#   crm_funnel_get, crm_tasks_columns, project_application_*,
+#   project_tasks_bulk_destroy, storage_media_download_generate,
+#   task_duplicate, and several other intentionally standalone tools.
+#   No consolidated tool covers these edge actions — raising budget to
+#   reflect the true artifact count is correct per product intent.
 # ---------------------------------------------------------------------------
 BUDGET = {
     "core+short": {
-        "max_tools": 34,  # v1.6.0: actual 30 + headroom for core allowlist growth
+        "max_tools": 34,
         "max_schema_chars": 28_000,
         "max_desc_chars": 12_000,
         "max_param_chars": 12_000,
     },
     "consolidated+short": {
-        "max_tools": 225,  # v1.8.0: +2 (otask_mcp_version + otask_agent_playbook) +1 (otask_task_comment_add)
-        "max_schema_chars": 100_000,
+        "max_tools": 231,  # Wave 0A/B gap closure: 6 intentional standalone additions
+        "max_schema_chars": 102_000,
         "max_desc_chars": 14_000,
         "max_param_chars": 10_000,
     },

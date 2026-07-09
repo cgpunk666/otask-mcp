@@ -6,13 +6,12 @@ import contextvars
 import os
 from collections.abc import Awaitable, Callable
 
+from mcp.server.fastmcp import FastMCP
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 from starlette.types import ASGIApp
-
-from mcp.server.fastmcp import FastMCP
 
 _otask_bearer_token: contextvars.ContextVar[str | None] = contextvars.ContextVar(
     "otask_bearer_token",

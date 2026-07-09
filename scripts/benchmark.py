@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
 import sys
 import time
 from datetime import UTC, datetime
@@ -41,7 +40,7 @@ def _measure_tool_count() -> int:
         if mod.startswith("otask_mcp"):
             sys.modules.pop(mod, None)
 
-    import otask_mcp.server as server  # noqa: F811
+    import otask_mcp.server as server
 
     # Trigger registration by accessing the mcp object
     return len(server._FULL_TOOL_REGISTRY)

@@ -1518,29 +1518,30 @@ env:
 
 ---
 
-## `confirm_destructive` Opt-In
+## Destructive Confirmation (всегда включён)
 
-По умолчанию деструктивные операции (`otask_call` с delete/destroy/remove/archive)
-выполняются **без подтверждения**. Чтобы включить двухшаговый preview-гейт:
+Начиная с текущей версии, деструктивные операции (`otask_call` с delete/destroy/remove/archive)
+всегда требуют двухшагового preview-гейта — никакая переменная окружения не нужна.
 
-```bash
-export OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1
+```python
+# Шаг 1 — Preview (без сайд-эффектов)
+otask_call(tool_name="otask_payments_delete", args={"ids": [123]})
+# → ok=false, error_code="confirmation_required", entities, impact, retry
+
+# Шаг 2 — Confirm (confirm_destructive — top-level, не внутри args)
+otask_call(
+    tool_name="otask_payments_delete",
+    args={"ids": [123]},
+    confirm_destructive=True,
+)
 ```
 
-При включённом флаге первый вызов деструктивного инструмента возвращает preview
-(список сущностей, impact, warning), а для выполнения нужно передать
-`confirm_destructive=True` как **top-level** параметр `otask_call` / `otask_call_batch`
-(не внутри `args`).
+**Раньше** (v1.8.1–v1.9.1) гейт включался через `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1`.
+Теперь он обязателен всегда. Переменные `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE` и
+`OTASK_DESTRUCTIVE_SKIP` больше не используются — удалите их из конфигурации.
 
-```bash
-# Включить для всех инструментов
-OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1
-
-# Исключить конкретные инструменты из гейта (опционально)
-OTASK_DESTRUCTIVE_SKIP=otask_task_archive,otask_storage_delete
-```
-
-Подробнее: [ADR-004](adr/ADR-004-destructive-preview-gate.md), [агентский плейбук](agent-playbook.md).
+Подробнее: [ADR-004](adr/ADR-004-destructive-preview-gate.md),
+[агентский плейбук](agent-playbook.md#destructive-confirmation-gate).
 
 ---
 

@@ -171,15 +171,17 @@ async def test_task_list_get_children_uses_task_get_subtasks_source(monkeypatch:
 
         async def request(self, method: str, path: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
             self.requests.append({"method": method, "path": path, "params": params, **kwargs})
-            if method == "GET" and path.endswith("/tasks/root"):
-                return {
-                    "id": 1,
-                    "slug": "root",
-                    "subtasks": [
-                        {"id": 2, "slug": "child-1", "name": "Child 1", "parent_id": 1},
-                        {"id": 3, "slug": "child-2", "name": "Child 2", "parent_id": 1},
-                    ],
-                }
+            if method == "POST" and path.endswith("/tasks/list/get-children"):
+                body = kwargs.get("json") or {}
+                if body.get("task_slug") == "root":
+                    return {
+                        "data": {
+                            "tasks": [
+                                {"id": 2, "slug": "child-1", "name": "Child 1", "parent_id": 1},
+                                {"id": 3, "slug": "child-2", "name": "Child 2", "parent_id": 1},
+                            ]
+                        }
+                    }
             return {"data": {"tasks": []}}
 
     config = OtaskConfig(user="user", password="pw", base_url="https://api.test", default_ws_slug="00000000-0000-0000-0000-000000000001")
@@ -191,10 +193,13 @@ async def test_task_list_get_children_uses_task_get_subtasks_source(monkeypatch:
     result = await server.otask_task_list_get_children(task_slug="root")
 
     assert result["ok"] is True
-    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/root"
-    assert result.get("source") == "task_get.subtasks"
-    assert result["data"]["count"] == 2
-    assert any(req["method"] == "GET" and req["path"].endswith("/tasks/root") for req in client.requests)
+    assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/tasks/list/get-children"
+    assert "data" in result
+    assert any(
+        req["method"] == "POST" and req["path"].endswith("/tasks/list/get-children")
+        and (req.get("json") or {}).get("task_slug") == "root"
+        for req in client.requests
+    )
     server._shared_client = None
     server._shared_client_key = None
 

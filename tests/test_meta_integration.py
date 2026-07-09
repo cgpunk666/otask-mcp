@@ -215,11 +215,11 @@ async def test_call_block_raw():
     assert "otask_raw_request" in result["error"]
 
 
-async def test_call_block_destructive():
+async def test_call_block_destructive() -> None:
     blocked = 0
     for tn in ("otask_project_delete", "otask_member_destroy", "otask_crm_deal_delete"):
         result = await server.otask_call(tool_name=tn, args={})
-        if result["ok"] is False and "destructive" in result.get("error", "").lower():
+        if result.get("error_code") == "confirmation_required":
             blocked += 1
     assert blocked >= 1, f"Expected at least 1 destructive tool blocked, got {blocked}"
 

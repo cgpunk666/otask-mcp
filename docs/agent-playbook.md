@@ -240,19 +240,19 @@ no API round-trip is made. See [cookbook.md](cookbook.md#input-validation-_valid
 
 ## Destructive Confirmation Gate
 
-By default, destructive operations (delete/destroy/remove/archive) via `otask_call`
-execute **immediately** without confirmation. To enable the two-step preview gate:
+All destructive operations (delete/destroy/remove/archive) via `otask_call` /
+`otask_call_batch` require a mandatory two-step preview/confirm gate.
+**The gate is always active** — no environment variable is needed.
 
 ```python
-# Set in env
-OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1
-
-# Step 1 — preview (no side effects)
+# Step 1 — Preview (no side effects)
 otask_call(tool_name="otask_payments_delete", args={"ids": [123]})
-# → Returns entities, impact, retry info
+# → Returns ok=false, error_code="confirmation_required",
+#   entities, impact, retry info
 
-# Step 2 — confirm
-# confirm_destructive is a top-level param on otask_call / otask_call_batch, NOT inside args
+# Step 2 — Confirm
+# confirm_destructive is a top-level param on otask_call / otask_call_batch,
+# NOT inside args
 otask_call(
     tool_name="otask_payments_delete",
     args={"ids": [123]},
@@ -260,8 +260,32 @@ otask_call(
 )
 ```
 
-Opt-in only: without `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1`, the `confirm_destructive`
-parameter is silently ignored and operations go straight through.
+**Before/after example:**
+
+```python
+# First call — returns preview
+response = otask_call(tool_name="otask_task_delete", args={"task_slug": "TASK-1001"})
+# response == {
+#     "ok": False,
+#     "error_code": "confirmation_required",
+#     "operation": "delete",
+#     "entities": [{"type": "task", "slug": "TASK-1001", ...}],
+#     "impact": ["Deletion is permanent after archive steps.", "Re-run with confirm_destructive=True"],
+#     "retry": {"tool_name": "otask_task_delete", "args": {"task_slug": "TASK-1001"}, "confirm_destructive": True, "compact": True}
+# }
+
+# Second call — passes confirmation (top-level, not inside args)
+result = otask_call(
+    tool_name="otask_task_delete",
+    args={"task_slug": "TASK-1001"},
+    confirm_destructive=True,
+)
+# result == {"ok": True, "data": {...}}
+```
+
+> **Note:** Previously (v1.8.1–v1.9.1) the gate was opt-in via `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1`.
+> As of the current release it is always-on per [ADR-004](adr/ADR-004-destructive-preview-gate.md).
+> Remove any `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE` or `OTASK_DESTRUCTIVE_SKIP` env vars — they have no effect.
 
 ---
 

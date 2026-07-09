@@ -130,7 +130,9 @@ async def test_crm_deal_complete(fake_setup: dict[str, Any]) -> None:
 async def test_crm_tasks_list(fake_setup: dict[str, Any]) -> None:
     result = await server.otask_crm_tasks_list(page=1, per_page=20)
     assert result["ok"] is True
-    assert last_request(fake_setup)["path"].endswith("/crm/tasks/list")
+    # otask_crm_tasks_list uses POST /crm/tasks (column/kanban view).
+    # otask_crm_tasks_list_view uses POST /crm/tasks/list (flat list view).
+    assert last_request(fake_setup)["path"].endswith("/crm/tasks")
 
 
 async def test_custom_fields_list(fake_setup: dict[str, Any]) -> None:

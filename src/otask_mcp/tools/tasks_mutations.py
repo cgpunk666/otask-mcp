@@ -12,7 +12,6 @@ from ..server_core import (
     _do_request,
     _is_missing,
     _missing_ws_error,
-    _normalize_error,
     _normalize_success,
     _resolve_ws_slug,
     _validation_error,
@@ -40,7 +39,6 @@ from ._tasks_helpers import (
     collect_task_tool_exports,
     extract_task_object,
     fetch_board_columns_for_task,
-    fetch_task_subtasks,
     find_board_column_for_status,
     link_child_task_to_parent,
     resolve_project_id,
@@ -1137,105 +1135,6 @@ def register_tasks_mutations_tools(mcp_server: FastMCP, *, shared: TaskToolsShar
         if err is not None:
             return err
         return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    async def otask_task_list_get(
-        ws_slug: str | None = None,
-        page: int | None = None,
-        per_page: int | None = None,
-    ) -> dict[str, Any]:
-        """Get tasks via detailed POST list endpoint (advanced/raw payload).
-
-        Agent guidance:
-        - Prefer ``otask_tasks_compact_list`` for scenario-first workflows.
-        - Use this endpoint mainly for diagnostics/edge cases requiring full
-          backend response structure.
-        - Do not start with workspace-wide raw scans.
-        """
-
-        method = "POST"
-        config = shared.ctx.config_factory()
-        resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/list/get"
-        if not resolved_ws:
-            return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws)
-
-        body = _compact_params({"page": page, "per_page": per_page})
-        client = shared.ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json=body or None, ws_slug=resolved_ws)
-
-        if err is not None:
-            return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    async def otask_task_list_get_more(
-        ws_slug: str | None = None,
-        page: int | None = None,
-        per_page: int | None = None,
-    ) -> dict[str, Any]:
-        """Paginate further into the detailed raw task-list endpoint.
-
-        Advanced/debug helper for ``otask_task_list_get`` flows. For typical
-        agent work, prefer scoped ``otask_tasks_compact_list`` calls instead of
-        iterating broad raw pages.
-        """
-
-        method = "POST"
-        config = shared.ctx.config_factory()
-        resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/list/get-more"
-        if not resolved_ws:
-            return _missing_ws_error(method=method, endpoint=endpoint_template)
-        endpoint = endpoint_template.format(ws_slug=resolved_ws)
-
-        body = _compact_params({"page": page, "per_page": per_page})
-        client = shared.ctx.get_client(config)
-        data, err = await _do_request(client, config, method, endpoint, json=body or None, ws_slug=resolved_ws)
-
-        if err is not None:
-            return err
-        return _normalize_success(method=method, endpoint=endpoint, data=data)
-
-    @mcp_server.tool(annotations=_ann(ro=True, idi=True))
-    async def otask_task_list_get_children(
-        ws_slug: str | None = None,
-        task_slug: str | None = None,
-    ) -> dict[str, Any]:
-        """Get child subtasks for the raw detailed list-view workflow.
-
-        Intended as a companion to ``otask_task_list_get`` when reconstructing
-        list-view trees. For normal retrieval, resolve candidates with
-        ``otask_tasks_compact_list`` and then use targeted ``otask_task_get``.
-        """
-
-        method = "GET"
-        config = shared.ctx.config_factory()
-        resolved_ws = _resolve_ws_slug(config, ws_slug)
-        endpoint_template = "/api/v1/ws/{ws_slug}/tasks/{task_slug}"
-        if not resolved_ws:
-            return _missing_ws_error(method=method, endpoint=endpoint_template)
-        if _is_missing(task_slug):
-            return _validation_error(
-                method=method,
-                endpoint=endpoint_template,
-                error="task_slug must not be empty",
-                field="task_slug",
-            )
-        endpoint = endpoint_template.format(ws_slug=resolved_ws, task_slug=task_slug)
-        assert task_slug is not None
-
-        client = shared.ctx.get_client(config)
-        try:
-            subtasks, _task_obj = await fetch_task_subtasks(client, resolved_ws, task_slug)
-        except OtaskAPIError as exc:
-            return _normalize_error(exc, method=method, endpoint=endpoint)
-
-        payload = {"count": len(subtasks), "items": subtasks}
-        result = _normalize_success(method=method, endpoint=endpoint, data=payload)
-        result["source"] = "task_get.subtasks"
-        return result
 
     @mcp_server.tool(annotations=_ann())
     async def otask_task_comment_create(

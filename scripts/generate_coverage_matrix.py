@@ -102,7 +102,6 @@ _PATH_PARAM_CANONICAL: dict[str, str] = {
     "application_slug": "application_slug",
     "application": "application_slug",
     "media": "media_slug",
-    "media_slug": "media_slug",
     "tasksCustomField_id": "field_id",
     "field_id": "field_id",
     "customFieldId": "custom_field_id",
@@ -187,7 +186,7 @@ def _extract_string(node: ast.AST) -> str | None:
                 parts.append("{param}")
         return "".join(parts)
     if isinstance(node, ast.Tuple):
-        joined = "".join(part for part in (_extract_string(elt) or "") for elt in node.elts)
+        joined = "".join(_extract_string(elt) or "" for elt in node.elts)
         return joined or None
     return None
 

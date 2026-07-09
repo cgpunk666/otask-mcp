@@ -19,12 +19,19 @@ async def test_storage_create_folder_posts_name_and_optional_parent(fake_setup: 
     assert result["ok"] is True
     assert result["method"] == "POST"
     assert result["endpoint"] == "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media/create-folder"
-    assert last_request(fake_setup) == {
+    # The implementation does POST create-folder first, then GET browse parent
+    # to locate the newly created folder. Check the POST request specifically.
+    all_requests = [req for client in fake_setup["clients"] for req in client.requests]
+    create_req = next(req for req in all_requests if req["path"].endswith("/create-folder"))
+    assert create_req == {
         "method": "POST",
         "path": "/api/v1/ws/00000000-0000-0000-0000-000000000001/storages/media/create-folder",
         "params": None,
         "json": {"folderNew": "Documents", "currentFolder": "parent-1"},
     }
+    # Also verify that a follow-up GET browse request was made (to resolve new folder slug)
+    browse_req = next(req for req in all_requests if "/storages/" in req["path"] and req["method"] == "GET")
+    assert browse_req is not None
 
 
 async def test_storage_create_folder_without_parent(fake_setup: dict[str, Any]) -> None:

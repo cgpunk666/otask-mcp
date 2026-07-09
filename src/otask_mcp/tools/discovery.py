@@ -1121,8 +1121,7 @@ def register_discovery_tools(
 
         Permanently blocks ``otask_raw_request`` (even with ``confirm_destructive``).
 
-        Destructive operations (delete/destroy/remove/archive) go straight through
-        by default. Set ``OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1`` to require
+        Destructive operations (delete/destroy/remove/archive) require
         ``confirm_destructive=True`` with a read-only preview before execution.
 
         Hidden tools (both destructive and non-destructive) resolve via ``_FULL_TOOL_REGISTRY`` in meta/core.
@@ -1153,7 +1152,7 @@ def register_discovery_tools(
         """Call multiple oTask tools in a single round-trip.
 
         Accepts a list of ``{tool_name, args}`` dicts. Each call is independent.
-        Destructive calls go straight through by default (same gate as ``otask_call``).
+        Destructive calls require ``confirm_destructive=True`` (same gate as ``otask_call``).
 
         Calls run concurrently (bounded to 5 in-flight) while preserving input order
         in the ``results`` array. Use ``concurrency=1`` for sequential execution

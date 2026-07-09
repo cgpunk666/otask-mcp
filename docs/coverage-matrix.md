@@ -5,13 +5,17 @@
 ## Summary
 
 - Catalog endpoints: **242**
-- Mapped to MCP tools (heuristic + aliases): **230** (**95.0%**)
-- UNMAPPED (Phase 2): **0**
+- Mapped to MCP tools (heuristic + aliases): **225** (**93.0%**)
+- UNMAPPED (Phase 2): **5**
 - Intentionally unmapped: **12**
 
 ## Phase 2 gap list (UNMAPPED)
 
-- _(none — all catalog endpoints mapped or intentionally deferred)_
+- `POST /api/v1/ws/{ws_slug}/crm/tasks/list` — Получить задачи (Список)
+- `GET /api/v1/ws/{ws_slug}/crm/tasks/{task}` — Получить задачу
+- `PATCH /api/v1/ws/{ws_slug}/crm/tasks/{task}` — Обновить задачу
+- `POST /api/v1/ws/{ws_slug}/crm/tasks/{task}/duplicate` — Дублировать задачу
+- `DELETE /api/v1/ws/{ws_slug}/crm/tasks/{task}` — Удалить задачу
 
 ## Intentionally unmapped
 
@@ -96,10 +100,10 @@
 | GET | `/api/v1/ws/{ws_slug}/kanbans/tags` | Задачи | Получить метки | otask_kanban_tags, otask_tags_list |
 | POST | `/api/v1/ws/{ws_slug}/kanbans/tasks` | Задачи | Получить еще задачи в колонку канбана | otask_kanban_tasks |
 | GET | `/api/v1/ws/{ws_slug}/tasks` | Задачи | Получить список задач | otask_changes_since, otask_review_queue, otask_task_resolve, otask_tasks_compact_list, otask_tasks_digest, otask_tasks_for_member, otask_tasks_list |
-| GET | `/api/v1/ws/{ws_slug}/tasks/calendar` | Задачи | Получить недельный календарь | otask_task_calendar |
-| POST | `/api/v1/ws/{ws_slug}/tasks/calendar/days` | Задачи | Получить еще задачи в колонку недельного календаря | otask_task_calendar_load_more |
+| GET | `/api/v1/ws/{ws_slug}/tasks/calendar` | Задачи | Получить недельный календарь | otask_calendar_weekly, otask_task_calendar |
+| POST | `/api/v1/ws/{ws_slug}/tasks/calendar/days` | Задачи | Получить еще задачи в колонку недельного календаря | otask_calendar_days_load_more, otask_task_calendar_load_more |
 | GET | `/api/v1/ws/{ws_slug}/tasks/month-calendar` | Задачи | Получить календарь | otask_task_month_calendar |
-| POST | `/api/v1/ws/{ws_slug}/tasks/month-calendar/days` | Задачи | Получить еще задачи для дня в календаре | otask_task_month_calendar_load_more |
+| POST | `/api/v1/ws/{ws_slug}/tasks/month-calendar/days` | Задачи | Получить еще задачи для дня в календаре | otask_calendar_month_days, otask_task_month_calendar_load_more |
 | POST | `/api/v1/ws/{ws_slug}/tasks/create` | Задачи | Создать задачу | otask_task_create, otask_task_create_subtask |
 | POST | `/api/v1/ws/{ws_slug}/tasks/upload` | Задачи | Загрузка файла во временное хранилище | otask_task_upload_temp |
 | POST | `/api/v1/ws/{ws_slug}/tasks/export` | Задачи | Экспорт задач | otask_tasks_export |
@@ -107,7 +111,7 @@
 | POST | `/api/v1/ws/{ws_slug}/tasks/import` | Задачи | Импорт задач | otask_tasks_import |
 | POST | `/api/v1/ws/{ws_slug}/tasks/list/get` | Задачи | Получить список задач | otask_task_list_get |
 | POST | `/api/v1/ws/{ws_slug}/tasks/list/get-more` | Задачи | Получить еще задачи в список | otask_task_list_get_more |
-| POST | `/api/v1/ws/{ws_slug}/tasks/list/get-children` | Задачи | Получить подзадачи в списке задач | otask_task_tree |
+| POST | `/api/v1/ws/{ws_slug}/tasks/list/get-children` | Задачи | Получить подзадачи в списке задач | otask_task_list_get_children, otask_task_tree |
 | POST | `/api/v1/ws/{ws_slug}/tasks/columns` | Задачи | Создать статус задачи | otask_task_column_create |
 | DELETE | `/api/v1/ws/{ws_slug}/tasks/columns/{taskColumn_id}` | Задачи | Удалить статус задачи | otask_task_column_delete |
 | PUT | `/api/v1/ws/{ws_slug}/tasks/columns/{taskColumn_id}` | Задачи | Обновить статус задачи | otask_task_column_update |
@@ -118,7 +122,7 @@
 | POST | `/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}/options` | Задачи | Создать вариант значения для кастомного поля задачи | otask_custom_field_option_create |
 | PATCH | `/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}/options/{option_id}` | Задачи | Обновить вариант значения для кастомного поля задачи | otask_custom_field_option_update |
 | DELETE | `/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}/options/{option_id}` | Задачи | Удалить вариант значения для кастомного поля задачи | otask_custom_field_option_delete |
-| GET | `/api/v1/ws/{ws_slug}/tasks/{task_slug}` | Задачи | Получить задачу | otask_custom_fields_list, otask_task_calendar, otask_task_columns, otask_task_get, otask_task_list_get_children, otask_task_month_calendar, otask_task_search_within, otask_task_tags_list |
+| GET | `/api/v1/ws/{ws_slug}/tasks/{task_slug}` | Задачи | Получить задачу | otask_calendar_weekly, otask_custom_fields_list, otask_task_calendar, otask_task_columns, otask_task_get, otask_task_month_calendar, otask_task_search_within, otask_task_tags_list |
 | PUT | `/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-fields/{customFieldId}` | Задачи | Обновить значение поля пользователя | otask_task_custom_field_set_value |
 | POST | `/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-fields/{customFieldId}` | Задачи | Прикрепить поле пользователя к задаче | otask_task_custom_field_attach |
 | DELETE | `/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-fields/{customFieldId}` | Задачи | Открепить поле пользователя от задачи | otask_task_custom_field_detach |
@@ -206,7 +210,7 @@
 | POST | `/api/v1/ws/{ws_slug}/members/export` | Команда | Экспорт участников команды | otask_members_export |
 | PUT | `/api/v1/ws/{ws_slug}/members/{id}/update` | Команда | Обновить информацию участника команды | otask_member_update |
 | DELETE | `/api/v1/ws/{ws_slug}/members/{id}/destroy` | Команда | Удалить пользователя из пространства | otask_member_destroy, otask_member_remove |
-| DELETE | `/api/v1/ws/{ws_slug}/members/{id}/cancel` | Команда | Отклонить ожидающего пользователя | otask_member_cancel_invite |
+| DELETE | `/api/v1/ws/{ws_slug}/members/{id}/cancel` | Команда | Отклонить ожидающего пользователя | otask_member_cancel, otask_member_cancel_invite |
 | POST | `/api/v1/ws/{ws_slug}/members/{id}/accept` | Команда | Принять ожидающего пользователя | otask_member_accept |
 | DELETE | `/api/v1/ws/{ws_slug}/members/{id}/invite` | Команда | Отменить приглашение | otask_member_cancel_invite |
 | GET | `/api/v1/ws/{ws_slug}/members/{id}/info` | Команда | Получить информацию об участнике команды | otask_member, otask_member_get, otask_member_info |
@@ -263,12 +267,12 @@
 | PATCH | `/api/v1/ws/{ws_slug}/crm/deals/{deal}/complete` | CRM | Завершить/Отменить завершение сделки | otask_crm_deal_complete |
 | DELETE | `/api/v1/ws/{ws_slug}/crm/deals/{deal}` | CRM | Удалить сделку | otask_crm_deal_delete, otask_workspace_cleanup, workspace_tools |
 | POST | `/api/v1/ws/{ws_slug}/crm/tasks` | CRM | Получить задачи (Столбцы) | otask_crm_tasks_columns |
-| POST | `/api/v1/ws/{ws_slug}/crm/tasks/list` | CRM | Получить задачи (Список) | otask_crm_tasks_list |
+| POST | `/api/v1/ws/{ws_slug}/crm/tasks/list` | CRM | Получить задачи (Список) | UNMAPPED (Phase 2) |
 | DELETE | `/api/v1/ws/{ws_slug}/crm/tasks` | CRM | Удалить задачи | otask_crm_tasks_bulk_delete |
-| GET | `/api/v1/ws/{ws_slug}/crm/tasks/{task}` | Задачи | Получить задачу | otask_crm_task_get |
-| PATCH | `/api/v1/ws/{ws_slug}/crm/tasks/{task}` | Задачи | Обновить задачу | otask_crm_task_update |
-| POST | `/api/v1/ws/{ws_slug}/crm/tasks/{task}/duplicate` | Задачи | Дублировать задачу | otask_crm_task_duplicate |
-| DELETE | `/api/v1/ws/{ws_slug}/crm/tasks/{task}` | Задачи | Удалить задачу | otask_crm_task_delete |
+| GET | `/api/v1/ws/{ws_slug}/crm/tasks/{task}` | Задачи | Получить задачу | UNMAPPED (Phase 2) |
+| PATCH | `/api/v1/ws/{ws_slug}/crm/tasks/{task}` | Задачи | Обновить задачу | UNMAPPED (Phase 2) |
+| POST | `/api/v1/ws/{ws_slug}/crm/tasks/{task}/duplicate` | Задачи | Дублировать задачу | UNMAPPED (Phase 2) |
+| DELETE | `/api/v1/ws/{ws_slug}/crm/tasks/{task}` | Задачи | Удалить задачу | UNMAPPED (Phase 2) |
 | GET | `/api/v1/ws/{ws_slug}/articles` | База знаний | Получить документы | otask_article, otask_articles_list |
 | POST | `/api/v1/ws/{ws_slug}/articles` | База знаний | Создать документ | otask_article_create |
 | GET | `/api/v1/ws/{ws_slug}/articles/{article_slug}` | База знаний | Получить документ | otask_article, otask_article_get |
