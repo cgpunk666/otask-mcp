@@ -1,0 +1,26 @@
+{
+  "$schema": "contract-v1",
+  "tool_name": "otask_comment_add",
+  "domain": "Comments",
+  "version": 1,
+  "methods": ["POST"],
+  "endpoint_template": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/store",
+  "body_schema": {
+    "properties": {
+      "comment": {"type": ["string", "null"]},
+      "parent_id": {"type": ["integer", "string", "null"]}
+    },
+    "notes": "If `comment` is missing, `text` param alias is used instead. `<em>` tags are replaced with `<i>` (Bug #80 workaround)."
+  },
+  "success_envelope": {
+    "keys_always_present": ["ok", "method", "endpoint", "data"]
+  },
+  "error_conditions": [
+    {"condition": "ws_slug missing", "code": 400},
+    {"condition": "empty comment", "code": 400, "envelope": {"ok": false, "error": "comment must not be empty"}}
+  ],
+  "fallback_chains": [],
+  "source_files": ["src/otask_mcp/tools/tasks_mutations.py"],
+  "annotation": "no ro/idi/de",
+  "last_verified": "2026-07-10"
+}

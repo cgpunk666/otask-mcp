@@ -1,0 +1,25 @@
+{
+  "$schema": "contract-v1",
+  "tool_name": "otask_crm_tasks_bulk_delete",
+  "domain": "CRM Tasks",
+  "version": 1,
+  "methods": ["DELETE"],
+  "endpoint_template": "/api/v1/ws/{ws_slug}/crm/tasks",
+  "body_schema": {
+    "required": ["lists"],
+    "properties": {
+      "lists": {"type": "array", "items": {"type": ["integer", "string"]}, "description": "Task IDs or slugs to delete"}
+    }
+  },
+  "success_envelope": {
+    "keys_always_present": ["ok", "method", "endpoint", "data"]
+  },
+  "error_conditions": [
+    {"condition": "ws_slug missing", "code": 400},
+    {"condition": "task_ids empty", "code": 400, "envelope": {"ok": false, "error": "task_ids must be a non-empty list"}}
+  ],
+  "fallback_chains": [],
+  "source_files": ["src/otask_mcp/tools/crm_tasks.py"],
+  "annotation": "de=True",
+  "last_verified": "2026-07-10"
+}

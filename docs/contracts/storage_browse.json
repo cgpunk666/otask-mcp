@@ -1,0 +1,29 @@
+{
+  "$schema": "contract-v1",
+  "tool_name": "otask_storage_browse",
+  "domain": "Storage",
+  "version": 1,
+  "methods": ["GET"],
+  "endpoint_template": "/api/v1/ws/{ws_slug}/storages[{,folder_slug}]",
+  "query_params": {
+    "folder_slug": {"type": ["string", "null"], "description": "If provided, browse specific folder; else browse root"}
+  },
+  "success_envelope": {
+    "keys_always_present": ["ok", "method", "endpoint", "data"]
+  },
+  "error_conditions": [
+    {"condition": "ws_slug missing", "code": 400}
+  ],
+  "fallback_chains": [
+    {
+      "trigger": {"status_code": 500, "condition": "normalized_folder_slug is None (root browse)"},
+      "chain": [
+        "GET /api/v1/ws/{ws}/storages/media",
+        "If fallback also fails, return error from fallback endpoint"
+      ]
+    }
+  ],
+  "source_files": ["src/otask_mcp/tools/storage.py"],
+  "annotation": "ro=True, idi=True",
+  "last_verified": "2026-07-10"
+}

@@ -1,0 +1,28 @@
+{
+  "$schema": "contract-v1",
+  "tool_name": "otask_crm_tasks_list",
+  "domain": "CRM Tasks",
+  "version": 1,
+  "methods": ["POST"],
+  "endpoint_template": "/api/v1/ws/{ws_slug}/crm/tasks",
+  "body_schema": {
+    "properties": {
+      "funnel_id": {"type": ["integer", "string", "null"], "description": "Filter to a specific CRM funnel"},
+      "page": {"type": ["integer", "null"]},
+      "per_page": {"type": ["integer", "null"]}
+    }
+  },
+  "success_envelope": {
+    "keys_always_present": ["ok", "method", "endpoint", "data", "params"],
+    "data_structure": "upstream raw response — column/kanban grouped tasks"
+  },
+  "error_conditions": [
+    {"condition": "ws_slug missing", "code": 400, "envelope": {"ok": false, "error": "ws_slug is required", "status_code": 400}},
+    {"condition": "funnel_id empty string", "code": 400, "envelope": {"ok": false, "error": "funnel_id must not be an empty string", "status_code": 400}},
+    {"condition": "upstream API error", "code": "dynamic"}
+  ],
+  "fallback_chains": [],
+  "source_files": ["src/otask_mcp/tools/crm_tasks.py"],
+  "annotation": "ro=True, idi=True",
+  "last_verified": "2026-07-10"
+}

@@ -33,7 +33,7 @@ jobs:
       # Strict lint for CI-critical scripts — these run in automated workflows
       # and must be clean of all lint errors.
       - name: Ruff (CI-critical scripts — strict)
-        run: ruff check scripts/benchmark.py scripts/generate_coverage_matrix.py scripts/build_drift_summary.py
+        run: ruff check scripts/benchmark.py scripts/generate_coverage_matrix.py scripts/build_drift_summary.py scripts/snapshot_api_contract.py
       # Relaxed lint for legacy/smoke/dev scripts. These contain intentional
       # Russian/Cyrillic prose (RUF001/RUF003), f-strings as formatting convention
       # (F541), unused noqa directives (RUF100, RUF102), imports after env setup

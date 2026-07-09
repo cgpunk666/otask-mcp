@@ -1,0 +1,24 @@
+{
+  "$schema": "contract-v1",
+  "tool_name": "otask_comments_list",
+  "domain": "Comments",
+  "version": 1,
+  "methods": ["POST"],
+  "endpoint_template": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/get",
+  "body_schema": {
+    "properties": {
+      "excepit_ids": {"type": ["array", "string", "null"]},
+      "comment_id": {"type": ["integer", "string", "null"]}
+    }
+  },
+  "success_envelope": {
+    "keys_always_present": ["ok", "method", "endpoint", "data"]
+  },
+  "error_conditions": [
+    {"condition": "ws_slug missing", "code": 400}
+  ],
+  "fallback_chains": [],
+  "source_files": ["src/otask_mcp/tools/tasks_mutations.py"],
+  "annotation": "ro=True, idi=True",
+  "last_verified": "2026-07-10"
+}

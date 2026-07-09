@@ -53,7 +53,21 @@ jobs:
           echo "drift_detected=$drift_val" >> "$GITHUB_OUTPUT"
           export DRIFT_DETECTED="$drift_val"
 
-          # 3) Build summary JSON via dedicated helper script
+          # 3) Detect API contract drift before writing an artifact.  `--check`
+          #    compares source-derived data with the committed baseline and never
+          #    mutates the checkout.  The result is alert-only in this first phase.
+          contract_drift_val=false
+          if ! python scripts/snapshot_api_contract.py --check; then
+            contract_drift_val=true
+          fi
+          echo "contract_drift_detected=$contract_drift_val" >> "$GITHUB_OUTPUT"
+          export CONTRACT_DRIFT_DETECTED="$contract_drift_val"
+
+          # 4) Generate a fresh inspectable artifact without overwriting the
+          #    committed baseline that the preceding check compared.
+          python scripts/snapshot_api_contract.py --output artifacts/api-catalog-v1.json
+
+          # 5) Build summary JSON via dedicated helper script
           python scripts/build_drift_summary.py
           cat artifacts/drift-summary.json
 
@@ -64,6 +78,7 @@ jobs:
           name: nightly-drift-${{ github.run_id }}
           path: |
             artifacts/benchmark.json
+            artifacts/api-catalog-v1.json
             artifacts/drift-summary.json
             docs/coverage-matrix.md
           if-no-files-found: error
@@ -80,16 +95,23 @@ jobs:
             echo "- :white_check_mark: Coverage matrix: \`scripts/generate_coverage_matrix.py\`"
             echo "- :white_check_mark: Tool registry integrity: import + count"
             echo "- :white_check_mark: Benchmark: \`scripts/benchmark.py\` → \`artifacts/benchmark.json\`"
+            echo "- :white_check_mark: API contract snapshot: \`scripts/snapshot_api_contract.py\`"
             echo "- :grey_question: Git drift detected: \`${{ steps.drift.outputs.drift_detected }}\`"
+            echo "- :grey_question: Contract drift detected: \`${{ steps.drift.outputs.contract_drift_detected }}\` (alert-only)"
             echo ""
-            echo "### What drifted? (drift_detected=true)"
+            echo "### What drifted?"
             echo ""
             if [[ "${{ steps.drift.outputs.drift_detected }}" == "true" ]]; then
-              echo 'Uncommitted changes in coverage matrix were found — the generated'
-              echo '`docs/coverage-matrix.md` differs from the committed version.'
-              echo 'Run `git diff -- docs/coverage-matrix.md` locally to inspect.'
+              echo '- **Coverage matrix**: uncommitted changes in `docs/coverage-matrix.md`.'
+              echo '  Run `git diff -- docs/coverage-matrix.md` locally to inspect.'
             else
-              echo 'No static drift detected — the generated coverage matrix matches'
-              echo 'the committed version.'
+              echo '- **Coverage matrix**: no drift.'
+            fi
+            if [[ "${{ steps.drift.outputs.contract_drift_detected }}" == "true" ]]; then
+              echo '- **API contract snapshot**: regenerated snapshot differs from committed'
+              echo '  `docs/contracts/api-catalog-v1.json`.  The regenerated artifact is uploaded;'
+              echo '  run `scripts/snapshot_api_contract.py --check` locally to see the diff.'
+            else
+              echo '- **API contract snapshot**: committed snapshot is up to date with source.'
             fi
           } >> "$GITHUB_STEP_SUMMARY"

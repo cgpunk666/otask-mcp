@@ -1,0 +1,28 @@
+{
+  "$schema": "contract-v1",
+  "tool_name": "otask_crm_task_update",
+  "domain": "CRM Tasks",
+  "version": 1,
+  "methods": ["PATCH"],
+  "endpoint_template": "/api/v1/ws/{ws_slug}/crm/tasks/{task}",
+  "body_schema": {
+    "properties": {
+      "name": {"type": ["string", "null"]},
+      "description": {"type": ["string", "null"]},
+      "priority_id": {"type": ["integer", "string", "null"]}
+    },
+    "at_least_one_of": ["name", "description", "priority_id"]
+  },
+  "success_envelope": {
+    "keys_always_present": ["ok", "method", "endpoint", "data"]
+  },
+  "error_conditions": [
+    {"condition": "ws_slug missing", "code": 400},
+    {"condition": "task_slug_or_id missing", "code": 400},
+    {"condition": "empty body", "code": 400, "envelope": {"ok": false, "error": "CRM task update body must not be empty"}}
+  ],
+  "fallback_chains": [],
+  "source_files": ["src/otask_mcp/tools/crm_tasks.py"],
+  "annotation": "idi=True",
+  "last_verified": "2026-07-10"
+}

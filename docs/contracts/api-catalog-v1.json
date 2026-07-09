@@ -1,0 +1,5277 @@
+{
+  "version": "1",
+  "schema": "https://raw.githubusercontent.com/nousresearch/otask-mcp/main/docs/contracts/api-catalog-v1.schema.json",
+  "counts": {
+    "catalog_endpoints": 242,
+    "tool_map_entries": 187,
+    "catalog_with_tool_match": 139,
+    "catalog_unmapped": 103,
+    "tool_map_unmatched_in_catalog": 32
+  },
+  "catalog_endpoints": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/remove-account",
+      "title": "Удаление аккаунта пользователя",
+      "section": "Пользователь"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}/delete",
+      "title": "Удалить документ",
+      "section": "База знаний"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/clients/destroy",
+      "title": "Удалить клиентов",
+      "section": "Клиенты"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies",
+      "title": "Удалить компании",
+      "section": "CRM"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts",
+      "title": "Удалить контакты",
+      "section": "CRM"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals",
+      "title": "Удалить сделки",
+      "section": "CRM"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals/{deal}",
+      "title": "Удалить сделку",
+      "section": "CRM"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}",
+      "title": "Удалить воронку",
+      "section": "CRM"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}",
+      "title": "Удалить этап воронки",
+      "section": "CRM"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks",
+      "title": "Удалить задачи",
+      "section": "CRM"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks/{task}",
+      "title": "Удалить задачу",
+      "section": "Задачи"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/destroy",
+      "title": "Удалить пространство",
+      "section": "Команда"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/members/{id}/cancel",
+      "title": "Отклонить ожидающего пользователя",
+      "section": "Команда"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/members/{id}/destroy",
+      "title": "Удалить пользователя из пространства",
+      "section": "Команда"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/members/{id}/invite",
+      "title": "Отменить приглашение",
+      "section": "Команда"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/payments/categories/{category}",
+      "title": "Удалить категорию",
+      "section": "Финансы"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/payments/destroy",
+      "title": "Удалить платежи",
+      "section": "Финансы"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications/{application_slug}",
+      "title": "Удалить приложение проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}",
+      "title": "Удалить доску проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/destroy",
+      "title": "Удалить папки/файлы проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/{note_slug}/destroy",
+      "title": "Удалить блокнот",
+      "section": "Проекты"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/payments/destroy",
+      "title": "Создать платеж для проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/tasks/destroy",
+      "title": "Удалить задачи проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/roles/{roleSlug}/destroy",
+      "title": "Удалить роль",
+      "section": "Команда"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/storages/media/destroy",
+      "title": "Удалить файлы/папки",
+      "section": "Хранилище"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tags/{tag_id}/destroy",
+      "title": "Удалить метку",
+      "section": "Задачи"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/columns/{taskColumn_id}",
+      "title": "Удалить статус задачи",
+      "section": "Задачи"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}",
+      "title": "Удалить поле пользователя в задачах",
+      "section": "Задачи"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}/options/{option_id}",
+      "title": "Удалить вариант значения для кастомного поля задачи",
+      "section": "Задачи"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/{comment_slug}/destroy",
+      "title": "Удалить комментарий",
+      "section": "Задачи"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-fields/{customFieldId}",
+      "title": "Открепить поле пользователя от задачи",
+      "section": "Задачи"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/destroy",
+      "title": "Удалить задачу",
+      "section": "Задачи"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/files/{file_slug}",
+      "title": "Удалить файл в задаче",
+      "section": "Задачи"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals/{intervalId}",
+      "title": "Удалить интервал задачи",
+      "section": "Задачи"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/reminder",
+      "title": "Выключить напоминание о задаче",
+      "section": "Задачи"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me",
+      "title": "Получить информацию о пользователе",
+      "section": "Пользователь"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/teams",
+      "title": "Получить пространства пользователя",
+      "section": "Команда"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/teams/requests",
+      "title": "Получить приглашения в команду",
+      "section": "Команда"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users",
+      "title": "Получить информацию о пользователе #2",
+      "section": "Пользователь"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/articles",
+      "title": "Получить документы",
+      "section": "База знаний"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}",
+      "title": "Получить документ",
+      "section": "База знаний"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}/children",
+      "title": "Получить дочерние документы",
+      "section": "База знаний"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/clients",
+      "title": "Получить список клиентов",
+      "section": "Клиенты"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/clients/all",
+      "title": "Получить список всех клиентов",
+      "section": "Клиенты"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies/all",
+      "title": "Получить все компании",
+      "section": "CRM"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies/{company}",
+      "title": "Получить компанию",
+      "section": "CRM"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts/all",
+      "title": "Получить все контакты",
+      "section": "CRM"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts/{contact}",
+      "title": "Получить контакт",
+      "section": "CRM"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals/{deal}",
+      "title": "Получить сделку",
+      "section": "CRM"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels",
+      "title": "Получить воронки",
+      "section": "CRM"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}",
+      "title": "Получить воронку",
+      "section": "CRM"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks/{task}",
+      "title": "Получить задачу",
+      "section": "Задачи"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/global-search",
+      "title": "Глобальный поиск",
+      "section": "Команда"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/kanbans",
+      "title": "Получить канбан задач",
+      "section": "Задачи"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/kanbans/tags",
+      "title": "Получить метки",
+      "section": "Задачи"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/leave",
+      "title": "Покинуть пространство",
+      "section": "Команда"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/members",
+      "title": "Получить список участников пространства/приглашенных пользователей с пагинацией",
+      "section": "Команда"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/members/list",
+      "title": "Получить список всех активных участников пространства",
+      "section": "Команда"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/members/{id}/info",
+      "title": "Получить информацию об участнике команды",
+      "section": "Команда"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/panel/projects",
+      "title": "Получить проекты",
+      "section": "Проекты"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/panel/summary",
+      "title": "Получить данные сводки",
+      "section": "Команда"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/payments",
+      "title": "Получить платежи",
+      "section": "Финансы"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/payments/analytics",
+      "title": "Получить аналитику финансов",
+      "section": "Финансы"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/payments/categories",
+      "title": "Получить категории",
+      "section": "Финансы"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/payments/categories/{category}",
+      "title": "Получить категорию",
+      "section": "Финансы"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/payments/members",
+      "title": "Получить список участников команды для платежей",
+      "section": "Финансы"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/all",
+      "title": "Получить список всех проектов #1",
+      "section": "Проекты"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/grouped-by-manager",
+      "title": "Получить проекты сгруппированные по колонкам",
+      "section": "Проекты"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/list",
+      "title": "Получить список всех проектов #2",
+      "section": "Проекты"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications",
+      "title": "Получить приложения проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards",
+      "title": "Получить список досок проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}",
+      "title": "Получить задачи для доски",
+      "section": "Проекты"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/files",
+      "title": "Получить файлы проекта для сводки",
+      "section": "Проекты"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media",
+      "title": "Получить файлы проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/{media}",
+      "title": "Получить файла папки проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/{media}/download",
+      "title": "Скачать файл проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes",
+      "title": "Получить блокноты проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/{note_slug}/pdf/download",
+      "title": "Экспорт блокнота в PDF",
+      "section": "Проекты"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/payments",
+      "title": "Получить список платежей проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/statistics",
+      "title": "Получить статистику по финансам проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/summary",
+      "title": "Получить проект",
+      "section": "Проекты"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/tasks",
+      "title": "Получить список задач проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/roles",
+      "title": "Получить список ролей пространства",
+      "section": "Команда"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/statistics",
+      "title": "Получить статистику пространства",
+      "section": "Команда"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/storages",
+      "title": "Получить хранилище",
+      "section": "Хранилище"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/storages/media/{mediaSlug}/download",
+      "title": "Скачать файл",
+      "section": "Хранилище"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/storages/{media_slug}",
+      "title": "Получить содержимое папки",
+      "section": "Хранилище"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks",
+      "title": "Получить список задач",
+      "section": "Задачи"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/calendar",
+      "title": "Получить недельный календарь",
+      "section": "Задачи"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/month-calendar",
+      "title": "Получить календарь",
+      "section": "Задачи"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}",
+      "title": "Получить задачу",
+      "section": "Задачи"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/media/{mediaSlug}/download",
+      "title": "Скачать файл задачи",
+      "section": "Задачи"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/search",
+      "title": "Поиск родительской задачи",
+      "section": "Задачи"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies/{company}",
+      "title": "Обновить поле компании",
+      "section": "CRM"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts/{contact}",
+      "title": "Обновить поле контакта",
+      "section": "CRM"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals/{deal}",
+      "title": "Обновить сделку",
+      "section": "CRM"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals/{deal}/complete",
+      "title": "Завершить/Отменить завершение сделки",
+      "section": "CRM"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}",
+      "title": "Обновить воронку",
+      "section": "CRM"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}",
+      "title": "Обновить этап воронки",
+      "section": "CRM"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks/{task}",
+      "title": "Обновить задачу",
+      "section": "Задачи"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/payments/categories/{category}",
+      "title": "Обновить категорию",
+      "section": "Финансы"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}",
+      "title": "Обновить проект",
+      "section": "Проекты"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}",
+      "title": "Обновить название доски",
+      "section": "Проекты"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}/options/{option_id}",
+      "title": "Обновить вариант значения для кастомного поля задачи",
+      "section": "Задачи"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/{comment_slug}/update",
+      "title": "Обновить комментарий",
+      "section": "Задачи"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals/{intervalId}/update-comment",
+      "title": "Обновить комментарий интервала",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/analytics/1",
+      "title": "Первый шаг онбординга",
+      "section": "Пользователь"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/analytics/2",
+      "title": "Второй шаг онбординга",
+      "section": "Пользователь"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "title": "Вход",
+      "section": "Пользователь"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/logout",
+      "title": "Выход",
+      "section": "Пользователь"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/register",
+      "title": "Регистрация",
+      "section": "Пользователь"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/reset",
+      "title": "Сброс пароля",
+      "section": "Пользователь"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/teams/requests/{requestId}/accept",
+      "title": "Принять приглашение в команду",
+      "section": "Команда"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/teams/requests/{requestId}/cancel",
+      "title": "Отклонить приглашение в команду",
+      "section": "Команда"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/pictureUpdate",
+      "title": "Изменить аватарку пользователя",
+      "section": "Пользователь"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/start-partner",
+      "title": "Стать партнером",
+      "section": "Пользователь"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/subscribes/update",
+      "title": "Изменить уведомления",
+      "section": "Пользователь"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/update",
+      "title": "Изменить данные пользователя",
+      "section": "Пользователь"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/update-settings",
+      "title": "Изменить настройки пользователя",
+      "section": "Пользователь"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/updatePassword",
+      "title": "Изменить пароль",
+      "section": "Пользователь"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/change-position",
+      "title": "Изменить порядок пространств",
+      "section": "Команда"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/create",
+      "title": "Создать пространство",
+      "section": "Команда"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}",
+      "title": "Получить доски проектов и статусы задач",
+      "section": "Команда"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/articles",
+      "title": "Создать документ",
+      "section": "База знаний"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}/duplicate",
+      "title": "Дублировать документ",
+      "section": "База знаний"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}/update",
+      "title": "Обновить документ",
+      "section": "База знаний"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/clients/create",
+      "title": "Создать клиента",
+      "section": "Клиенты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/clients/example-import",
+      "title": "Скачать пример файла для импорта",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/clients/export",
+      "title": "Экспорт клиентов",
+      "section": "Клиенты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/clients/import",
+      "title": "Импорт клиентов",
+      "section": "Клиенты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/clients/{client_slug}/update",
+      "title": "Обновить клиента",
+      "section": "Клиенты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies",
+      "title": "Получить компании с пагинацией",
+      "section": "CRM"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies/create",
+      "title": "Создать компанию",
+      "section": "CRM"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies/duplicate",
+      "title": "Дублировать компании",
+      "section": "CRM"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts",
+      "title": "Получить контакты с пагинацией",
+      "section": "CRM"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts/create",
+      "title": "Создать контакт",
+      "section": "CRM"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts/duplicate",
+      "title": "Дублировать контакты",
+      "section": "CRM"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals",
+      "title": "Создать сделку",
+      "section": "CRM"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals/{deal}/duplicate",
+      "title": "Дублировать сделку",
+      "section": "CRM"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels",
+      "title": "Создать воронку",
+      "section": "CRM"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/statuses",
+      "title": "Получить этапы воронок",
+      "section": "CRM"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/deals",
+      "title": "Получить сделки воронки (Столбцы)",
+      "section": "CRM"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/deals/list",
+      "title": "Получить сделки воронки (Список)",
+      "section": "CRM"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/duplicate",
+      "title": "Дублировать воронку",
+      "section": "CRM"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses",
+      "title": "Создать этап для воронки",
+      "section": "CRM"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks",
+      "title": "Получить задачи (Столбцы)",
+      "section": "CRM"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks/list",
+      "title": "Получить задачи (Список)",
+      "section": "CRM"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks/{task}/duplicate",
+      "title": "Дублировать задачу",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/kanbans/tasks",
+      "title": "Получить еще задачи в колонку канбана",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/members/change-role",
+      "title": "Изменить роль участника",
+      "section": "Команда"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/members/export",
+      "title": "Экспорт участников команды",
+      "section": "Команда"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/members/invite",
+      "title": "Пригласить пользователей в пространство",
+      "section": "Команда"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/members/{id}/accept",
+      "title": "Принять ожидающего пользователя",
+      "section": "Команда"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/payments/categories",
+      "title": "Создать категорию",
+      "section": "Финансы"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/payments/create",
+      "title": "Создать платеж",
+      "section": "Финансы"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/payments/example-import",
+      "title": "Скачать пример файла для импорта",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/payments/export",
+      "title": "Экспорт платежей",
+      "section": "Финансы"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/payments/import",
+      "title": "Импорт платежей",
+      "section": "Финансы"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/payments/{payment_slug}/update",
+      "title": "Обновление платежа",
+      "section": "Финансы"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/create",
+      "title": "Создать проект",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/example-import",
+      "title": "Скачать пример файла для импорта проектов",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/export",
+      "title": "Экспорт проектов",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/grouped-by-manager/load-more",
+      "title": "Получить проекты для колонки",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/import",
+      "title": "Импорт проектов",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}",
+      "title": "Обновить проект",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications",
+      "title": "Создать приложение для проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications/change-position",
+      "title": "Изменить порядок приложений проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications/{application_slug}/update-pinned",
+      "title": "Закрепить/открепить приложение проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards",
+      "title": "Создать доску для проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/change-position",
+      "title": "Изменить позицию досок",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/close",
+      "title": "Завершить/восстановить проект",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/destroy",
+      "title": "Удалить проект",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/create-folder",
+      "title": "Создать папку в файлах проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/mediaDownloadGenerate",
+      "title": "Скачать файлы/папки из проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/{media}/editname",
+      "title": "Изменить имя файла/папки проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/{media}/upload",
+      "title": "Загрузить файл в папку",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/move-kanban",
+      "title": "Переместить проект в колонку",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/create",
+      "title": "Создать блокнот для проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/update-list",
+      "title": "Изменить порядок блокнотов",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/{note_slug}/update",
+      "title": "Изменить блокнот",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/{note_slug}/update-pinned",
+      "title": "Закрепить/открепить блокнот",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/payments/create",
+      "title": "Создать платеж для проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/payments/{payment_slug}/update",
+      "title": "Изменить платеж проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-description",
+      "title": "Изменить описание проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-pinned",
+      "title": "Закрепить/открепить проект",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-tags",
+      "title": "Прикрепить/открепить метку проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/reports/members",
+      "title": "Получить отчет по участникам",
+      "section": "Отчеты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/reports/projects",
+      "title": "Получить отчет по проектам",
+      "section": "Отчеты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/reports/tasks",
+      "title": "Получить отчет по задачам",
+      "section": "Отчеты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/reports/tasks/{task_slug}",
+      "title": "Получить подзадачи в отчетах",
+      "section": "Отчеты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/roles/create",
+      "title": "Создать роль",
+      "section": "Команда"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/storages/media/create-folder",
+      "title": "Создать папку в хранилище",
+      "section": "Хранилище"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/storages/media/download-generate",
+      "title": "Скачать несколько файлов или папок",
+      "section": "Хранилище"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/storages/media/upload",
+      "title": "Загрузка файла в системную папку \"Без проекта\"",
+      "section": "Хранилище"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/storages/media/{mediaSlug}/editname",
+      "title": "Изменить название файла/папки",
+      "section": "Хранилище"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/storages/{media_slug}/upload",
+      "title": "Загрузить файл в папку",
+      "section": "Проекты"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tags/create",
+      "title": "Создать метку",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tags/{tag_id}/change-position",
+      "title": "Изменить позицию метки",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/calendar/days",
+      "title": "Получить еще задачи в колонку недельного календаря",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/columns",
+      "title": "Создать статус задачи",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/create",
+      "title": "Создать задачу",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields",
+      "title": "Создать поле пользователя для задач",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/change-position",
+      "title": "Изменить порядок полей пользователя в задачах",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}/options",
+      "title": "Создать вариант значения для кастомного поля задачи",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/example-import",
+      "title": "Скачать пример файла для импорта",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/export",
+      "title": "Экспорт задач",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/import",
+      "title": "Импорт задач",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/list/get",
+      "title": "Получить список задач",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/list/get-children",
+      "title": "Получить подзадачи в списке задач",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/list/get-more",
+      "title": "Получить еще задачи в список",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/month-calendar/days",
+      "title": "Получить еще задачи для дня в календаре",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/upload",
+      "title": "Загрузка файла во временное хранилище",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/check/change-status",
+      "title": "Проверить может ли пользователь менять статус задачи",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/get",
+      "title": "Получить комментарии",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/store",
+      "title": "Отправить комментарий",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-fields/{customFieldId}",
+      "title": "Прикрепить поле пользователя к задаче",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/disable-recurring",
+      "title": "Выключить повторение задачи",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/duplicate",
+      "title": "Дублировать задачу",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/in-archive",
+      "title": "Переместить задачу в архив",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals",
+      "title": "Добавить интервал в задачу",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals/get",
+      "title": "Получить интервалы задачи",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/move",
+      "title": "Переместить задачу",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/move-calendar",
+      "title": "Переместить задачу в календаре",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/parent",
+      "title": "Установить родителя для задачи",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/reminder",
+      "title": "Установить напоминание о задаче",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/start-timer",
+      "title": "Запустить таймер задачи",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/stop-timer",
+      "title": "Остановить таймер задачи",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update",
+      "title": "Обновить задачу",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update-picture",
+      "title": "Обновить обложку задачи",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update-recurring",
+      "title": "Обновить повторение задачи",
+      "section": "Задачи"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/update",
+      "title": "Обновить пространство",
+      "section": "Команда"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/members/{id}/update",
+      "title": "Обновить информацию участника команды",
+      "section": "Команда"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications/{application_slug}",
+      "title": "Изменить приложение проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/change-position",
+      "title": "Изменить позицию проекта",
+      "section": "Проекты"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/roles/{roleSlug}/update",
+      "title": "Обновить роль",
+      "section": "Команда"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tags/{tag_id}/update",
+      "title": "Обновить метку",
+      "section": "Задачи"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tasks/columns/{taskColumn_id}",
+      "title": "Обновить статус задачи",
+      "section": "Задачи"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}",
+      "title": "Обновить поле пользователя в задачах",
+      "section": "Задачи"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-fields/{customFieldId}",
+      "title": "Обновить значение поля пользователя",
+      "section": "Задачи"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/files/get",
+      "title": "Получить файлы задачи",
+      "section": "Задачи"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/files/upload",
+      "title": "Загрузить файл в задачу",
+      "section": "Задачи"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals/{intervalId}",
+      "title": "Обновить интервал задачи",
+      "section": "Задачи"
+    }
+  ],
+  "tool_map_entries": [
+    {
+      "tool": "otask_account_get",
+      "method": "GET",
+      "path": "/api/v1/account"
+    },
+    {
+      "tool": "otask_account_update",
+      "method": "PATCH",
+      "path": "/api/v1/account"
+    },
+    {
+      "tool": "otask_article_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/articles"
+    },
+    {
+      "tool": "otask_article_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}/delete"
+    },
+    {
+      "tool": "otask_article_get",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}"
+    },
+    {
+      "tool": "otask_article_update",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}/update"
+    },
+    {
+      "tool": "otask_articles_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/articles"
+    },
+    {
+      "tool": "otask_auth_status",
+      "method": "GET",
+      "path": "/api/v1/auth/status"
+    },
+    {
+      "tool": "otask_board_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards"
+    },
+    {
+      "tool": "otask_board_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}"
+    },
+    {
+      "tool": "otask_board_snapshot",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}"
+    },
+    {
+      "tool": "otask_board_tasks",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}"
+    },
+    {
+      "tool": "otask_board_update",
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}"
+    },
+    {
+      "tool": "otask_cache_invalidate",
+      "method": "LOCAL",
+      "path": "otask_cache_invalidate"
+    },
+    {
+      "tool": "otask_client_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/clients/create"
+    },
+    {
+      "tool": "otask_client_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/clients/{client_slug}/destroy"
+    },
+    {
+      "tool": "otask_client_get",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/clients/{client_slug}"
+    },
+    {
+      "tool": "otask_client_update",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/clients/{client_slug}/update"
+    },
+    {
+      "tool": "otask_clients_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/clients"
+    },
+    {
+      "tool": "otask_comment_add",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/store"
+    },
+    {
+      "tool": "otask_comments_list",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/get"
+    },
+    {
+      "tool": "otask_crm_companies_list",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies"
+    },
+    {
+      "tool": "otask_crm_company_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies/create"
+    },
+    {
+      "tool": "otask_crm_company_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies/{company_slug}/destroy"
+    },
+    {
+      "tool": "otask_crm_company_get",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies/{company_slug}"
+    },
+    {
+      "tool": "otask_crm_company_update",
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies/{company_slug}"
+    },
+    {
+      "tool": "otask_crm_contact_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts/create"
+    },
+    {
+      "tool": "otask_crm_contact_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts/{contact_slug}/destroy"
+    },
+    {
+      "tool": "otask_crm_contact_get",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts/{contact_slug}"
+    },
+    {
+      "tool": "otask_crm_contact_update",
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts/{contact_slug}"
+    },
+    {
+      "tool": "otask_crm_contacts_list",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts"
+    },
+    {
+      "tool": "otask_crm_custom_field_values_get",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/{entity_type}/{entity_slug}/custom-field-values"
+    },
+    {
+      "tool": "otask_crm_custom_field_values_list",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/custom-field-values"
+    },
+    {
+      "tool": "otask_crm_custom_field_values_update",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/{entity_type}/{entity_slug}/custom-field-values/update"
+    },
+    {
+      "tool": "otask_crm_deal_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals"
+    },
+    {
+      "tool": "otask_crm_deal_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals/{deal_slug}"
+    },
+    {
+      "tool": "otask_crm_deal_get",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals/{deal_slug}"
+    },
+    {
+      "tool": "otask_crm_deal_update",
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals/{deal_slug}"
+    },
+    {
+      "tool": "otask_crm_deals_compact_list",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/deals/list"
+    },
+    {
+      "tool": "otask_crm_deals_list",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/deals/list"
+    },
+    {
+      "tool": "otask_crm_funnel_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels"
+    },
+    {
+      "tool": "otask_crm_funnel_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"
+    },
+    {
+      "tool": "otask_crm_funnel_duplicate",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/duplicate"
+    },
+    {
+      "tool": "otask_crm_funnel_get",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"
+    },
+    {
+      "tool": "otask_crm_funnel_status_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses"
+    },
+    {
+      "tool": "otask_crm_funnel_status_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}"
+    },
+    {
+      "tool": "otask_crm_funnel_status_update",
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}"
+    },
+    {
+      "tool": "otask_crm_funnel_statuses_list",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/statuses"
+    },
+    {
+      "tool": "otask_crm_funnel_update",
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}"
+    },
+    {
+      "tool": "otask_crm_funnels_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels"
+    },
+    {
+      "tool": "otask_crm_task_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks/{task}"
+    },
+    {
+      "tool": "otask_crm_task_duplicate",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks/{task}/duplicate"
+    },
+    {
+      "tool": "otask_crm_task_get",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks/{task}"
+    },
+    {
+      "tool": "otask_crm_task_update",
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks/{task}"
+    },
+    {
+      "tool": "otask_crm_tasks_bulk_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks"
+    },
+    {
+      "tool": "otask_crm_tasks_list",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks"
+    },
+    {
+      "tool": "otask_crm_tasks_list_view",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks/list"
+    },
+    {
+      "tool": "otask_custom_field_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/custom-fields/create"
+    },
+    {
+      "tool": "otask_custom_field_values_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/custom-field-values"
+    },
+    {
+      "tool": "otask_custom_fields_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/custom-fields"
+    },
+    {
+      "tool": "otask_global_search",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/global-search"
+    },
+    {
+      "tool": "otask_health",
+      "method": "GET",
+      "path": "/api/v1/health"
+    },
+    {
+      "tool": "otask_kanban_tags_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/kanbans/tags"
+    },
+    {
+      "tool": "otask_kanban_tasks_list",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/kanbans/tasks"
+    },
+    {
+      "tool": "otask_member_accept",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/members/{member_id}/accept"
+    },
+    {
+      "tool": "otask_member_cancel",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/members/{member_id}/cancel"
+    },
+    {
+      "tool": "otask_member_change_role",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/members/change-role"
+    },
+    {
+      "tool": "otask_member_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/members/{member_slug}/destroy"
+    },
+    {
+      "tool": "otask_member_get",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/members/{member_slug}/info"
+    },
+    {
+      "tool": "otask_member_info",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/members/{member_id}/info"
+    },
+    {
+      "tool": "otask_member_invite",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/members/invite"
+    },
+    {
+      "tool": "otask_member_remove",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/members/{member_slug}/destroy"
+    },
+    {
+      "tool": "otask_member_resolve",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/members"
+    },
+    {
+      "tool": "otask_member_update",
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/members/{member_slug}/update"
+    },
+    {
+      "tool": "otask_members_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/members"
+    },
+    {
+      "tool": "otask_payment_analytics",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/payments/analytics"
+    },
+    {
+      "tool": "otask_payment_categories_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/payments/categories"
+    },
+    {
+      "tool": "otask_payment_category_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/payments/categories"
+    },
+    {
+      "tool": "otask_payment_category_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/payments/categories/{category}"
+    },
+    {
+      "tool": "otask_payment_category_get",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/payments/categories/{category}"
+    },
+    {
+      "tool": "otask_payment_category_update",
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/payments/categories/{category}"
+    },
+    {
+      "tool": "otask_payment_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/payments/create"
+    },
+    {
+      "tool": "otask_payment_update",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/payments/{payment_slug}/update"
+    },
+    {
+      "tool": "otask_payments_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/payments/destroy"
+    },
+    {
+      "tool": "otask_payments_envelope_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/payments-envelopes/create"
+    },
+    {
+      "tool": "otask_payments_envelope_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/payments-envelopes/{envelope_slug}/destroy"
+    },
+    {
+      "tool": "otask_payments_envelope_update",
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/payments-envelopes/{envelope_slug}"
+    },
+    {
+      "tool": "otask_payments_envelopes_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/payments-envelopes"
+    },
+    {
+      "tool": "otask_payments_export",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/payments/export"
+    },
+    {
+      "tool": "otask_payments_import",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/payments/import"
+    },
+    {
+      "tool": "otask_payments_import_example",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/payments/example-import"
+    },
+    {
+      "tool": "otask_payments_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/payments"
+    },
+    {
+      "tool": "otask_payments_summary",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/payments"
+    },
+    {
+      "tool": "otask_project_applications",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications"
+    },
+    {
+      "tool": "otask_project_board_columns_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards"
+    },
+    {
+      "tool": "otask_project_board_tasks_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}"
+    },
+    {
+      "tool": "otask_project_boards_compact_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards"
+    },
+    {
+      "tool": "otask_project_boards_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards"
+    },
+    {
+      "tool": "otask_project_close",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/close"
+    },
+    {
+      "tool": "otask_project_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/create"
+    },
+    {
+      "tool": "otask_project_delete",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/destroy"
+    },
+    {
+      "tool": "otask_project_folders_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/folders"
+    },
+    {
+      "tool": "otask_project_get",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/summary"
+    },
+    {
+      "tool": "otask_project_media",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media"
+    },
+    {
+      "tool": "otask_project_media_create_folder",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/create-folder"
+    },
+    {
+      "tool": "otask_project_media_destroy",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/destroy"
+    },
+    {
+      "tool": "otask_project_note_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/create"
+    },
+    {
+      "tool": "otask_project_note_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/{note_slug}/destroy"
+    },
+    {
+      "tool": "otask_project_note_update",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/{note_slug}/update"
+    },
+    {
+      "tool": "otask_project_notes",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes"
+    },
+    {
+      "tool": "otask_project_patch",
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}"
+    },
+    {
+      "tool": "otask_project_payment_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/payments/create"
+    },
+    {
+      "tool": "otask_project_payments",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/payments"
+    },
+    {
+      "tool": "otask_project_statistics",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/statistics"
+    },
+    {
+      "tool": "otask_project_summary",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/summary"
+    },
+    {
+      "tool": "otask_project_tasks",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/tasks"
+    },
+    {
+      "tool": "otask_project_update",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-description"
+    },
+    {
+      "tool": "otask_project_update_description",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-description"
+    },
+    {
+      "tool": "otask_project_update_pinned",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-pinned"
+    },
+    {
+      "tool": "otask_project_update_tags",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-tags"
+    },
+    {
+      "tool": "otask_projects_export",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/export"
+    },
+    {
+      "tool": "otask_projects_import_example",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/example-import"
+    },
+    {
+      "tool": "otask_projects_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/panel/projects"
+    },
+    {
+      "tool": "otask_report_members",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/reports/members"
+    },
+    {
+      "tool": "otask_report_projects",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/reports/projects"
+    },
+    {
+      "tool": "otask_report_subtasks",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/reports/tasks/{task_slug}"
+    },
+    {
+      "tool": "otask_report_tasks",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/reports/tasks"
+    },
+    {
+      "tool": "otask_role_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/roles/create"
+    },
+    {
+      "tool": "otask_role_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/roles/{role_slug}/destroy"
+    },
+    {
+      "tool": "otask_role_get",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/roles/{role_slug}"
+    },
+    {
+      "tool": "otask_role_update",
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/roles/{role_slug}/update"
+    },
+    {
+      "tool": "otask_roles_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/roles"
+    },
+    {
+      "tool": "otask_storage_browse",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/storages"
+    },
+    {
+      "tool": "otask_storage_browse_folder",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/storages/{folder_slug}"
+    },
+    {
+      "tool": "otask_storage_create_folder",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/storages/media/create-folder"
+    },
+    {
+      "tool": "otask_storage_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/storages/media/destroy"
+    },
+    {
+      "tool": "otask_storage_download",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/storages/media/{media_slug}/download"
+    },
+    {
+      "tool": "otask_storage_folder_body",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/storages/{folder_slug}"
+    },
+    {
+      "tool": "otask_storage_move",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/storages/move"
+    },
+    {
+      "tool": "otask_storage_rename",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/storages/media/{media_slug}/editname"
+    },
+    {
+      "tool": "otask_storage_upload",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/storages/media/upload"
+    },
+    {
+      "tool": "otask_tag_change_position",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tags/{tag_id}/change-position"
+    },
+    {
+      "tool": "otask_tag_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tags/create"
+    },
+    {
+      "tool": "otask_tag_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tags/{tag_id}/destroy"
+    },
+    {
+      "tool": "otask_tag_update",
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tags/{tag_id}/update"
+    },
+    {
+      "tool": "otask_task_archive",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/in-archive"
+    },
+    {
+      "tool": "otask_task_checklist_change_status",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/checklist/{checklist_id}"
+    },
+    {
+      "tool": "otask_task_column_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/columns"
+    },
+    {
+      "tool": "otask_task_column_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/columns/{task_column_id}"
+    },
+    {
+      "tool": "otask_task_column_update",
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tasks/columns/{task_column_id}"
+    },
+    {
+      "tool": "otask_task_columns",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/task-columns"
+    },
+    {
+      "tool": "otask_task_comment_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/{comment_slug}/destroy"
+    },
+    {
+      "tool": "otask_task_comment_update",
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/{comment_slug}/update"
+    },
+    {
+      "tool": "otask_task_complete",
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}"
+    },
+    {
+      "tool": "otask_task_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/create"
+    },
+    {
+      "tool": "otask_task_create_subtask",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/create-subtask"
+    },
+    {
+      "tool": "otask_task_custom_field_values_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-field-values"
+    },
+    {
+      "tool": "otask_task_custom_fields_update",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-field-values/update"
+    },
+    {
+      "tool": "otask_task_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/destroy"
+    },
+    {
+      "tool": "otask_task_get",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}"
+    },
+    {
+      "tool": "otask_task_list_get",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/list/get"
+    },
+    {
+      "tool": "otask_task_list_get_children",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/list/get-children"
+    },
+    {
+      "tool": "otask_task_list_get_more",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/list/get-more"
+    },
+    {
+      "tool": "otask_task_month_calendar",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/month-calendar"
+    },
+    {
+      "tool": "otask_task_move",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/move"
+    },
+    {
+      "tool": "otask_task_patch",
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}"
+    },
+    {
+      "tool": "otask_task_remove_reminder",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/reminder"
+    },
+    {
+      "tool": "otask_task_set_parent",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/parent"
+    },
+    {
+      "tool": "otask_task_set_reminder",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/reminder"
+    },
+    {
+      "tool": "otask_task_tags_update",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update"
+    },
+    {
+      "tool": "otask_task_tree",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/tree"
+    },
+    {
+      "tool": "otask_task_update",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update"
+    },
+    {
+      "tool": "otask_tasks_compact_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks"
+    },
+    {
+      "tool": "otask_tasks_digest",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks"
+    },
+    {
+      "tool": "otask_tasks_export",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/export"
+    },
+    {
+      "tool": "otask_tasks_for_member",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks"
+    },
+    {
+      "tool": "otask_tasks_import",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/import"
+    },
+    {
+      "tool": "otask_tasks_import_example",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/example-import"
+    },
+    {
+      "tool": "otask_tasks_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks"
+    },
+    {
+      "tool": "otask_teams_list",
+      "method": "GET",
+      "path": "/api/v1/teams"
+    },
+    {
+      "tool": "otask_workspace_cleanup",
+      "method": "LOCAL",
+      "path": "/api/v1/ws/{ws_slug}/cleanup"
+    },
+    {
+      "tool": "otask_workspace_create",
+      "method": "POST",
+      "path": "/api/v1/ws/create"
+    },
+    {
+      "tool": "otask_workspace_destroy",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/destroy"
+    },
+    {
+      "tool": "otask_workspace_overview",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}"
+    },
+    {
+      "tool": "otask_workspace_settings",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/settings"
+    },
+    {
+      "tool": "otask_workspace_statistics",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/statistics"
+    },
+    {
+      "tool": "otask_workspace_update",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/update"
+    }
+  ],
+  "cross_references": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/remove-account",
+      "title": "Удаление аккаунта пользователя",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}/delete",
+      "title": "Удалить документ",
+      "section": "База знаний",
+      "matched_tools": [
+        "otask_article_delete"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/clients/destroy",
+      "title": "Удалить клиентов",
+      "section": "Клиенты",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies",
+      "title": "Удалить компании",
+      "section": "CRM",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts",
+      "title": "Удалить контакты",
+      "section": "CRM",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals",
+      "title": "Удалить сделки",
+      "section": "CRM",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals/{deal}",
+      "title": "Удалить сделку",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_deal_delete"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}",
+      "title": "Удалить воронку",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_funnel_delete"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}",
+      "title": "Удалить этап воронки",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_funnel_status_delete"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks",
+      "title": "Удалить задачи",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_tasks_bulk_delete"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks/{task}",
+      "title": "Удалить задачу",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_crm_task_delete"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/destroy",
+      "title": "Удалить пространство",
+      "section": "Команда",
+      "matched_tools": [
+        "otask_workspace_destroy"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/members/{id}/cancel",
+      "title": "Отклонить ожидающего пользователя",
+      "section": "Команда",
+      "matched_tools": [
+        "otask_member_cancel"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/members/{id}/destroy",
+      "title": "Удалить пользователя из пространства",
+      "section": "Команда",
+      "matched_tools": [
+        "otask_member_delete",
+        "otask_member_remove"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/members/{id}/invite",
+      "title": "Отменить приглашение",
+      "section": "Команда",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/payments/categories/{category}",
+      "title": "Удалить категорию",
+      "section": "Финансы",
+      "matched_tools": [
+        "otask_payment_category_delete"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/payments/destroy",
+      "title": "Удалить платежи",
+      "section": "Финансы",
+      "matched_tools": [
+        "otask_payments_delete"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications/{application_slug}",
+      "title": "Удалить приложение проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}",
+      "title": "Удалить доску проекта",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_board_delete"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/destroy",
+      "title": "Удалить папки/файлы проекта",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_media_destroy"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/{note_slug}/destroy",
+      "title": "Удалить блокнот",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_note_delete"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/payments/destroy",
+      "title": "Создать платеж для проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/tasks/destroy",
+      "title": "Удалить задачи проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/roles/{roleSlug}/destroy",
+      "title": "Удалить роль",
+      "section": "Команда",
+      "matched_tools": [
+        "otask_role_delete"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/storages/media/destroy",
+      "title": "Удалить файлы/папки",
+      "section": "Хранилище",
+      "matched_tools": [
+        "otask_storage_delete"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tags/{tag_id}/destroy",
+      "title": "Удалить метку",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_tag_delete"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/columns/{taskColumn_id}",
+      "title": "Удалить статус задачи",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_task_column_delete"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}",
+      "title": "Удалить поле пользователя в задачах",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}/options/{option_id}",
+      "title": "Удалить вариант значения для кастомного поля задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/{comment_slug}/destroy",
+      "title": "Удалить комментарий",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_task_comment_delete"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-fields/{customFieldId}",
+      "title": "Открепить поле пользователя от задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/destroy",
+      "title": "Удалить задачу",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_task_delete"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/files/{file_slug}",
+      "title": "Удалить файл в задаче",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals/{intervalId}",
+      "title": "Удалить интервал задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/reminder",
+      "title": "Выключить напоминание о задаче",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_task_remove_reminder"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me",
+      "title": "Получить информацию о пользователе",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/teams",
+      "title": "Получить пространства пользователя",
+      "section": "Команда",
+      "matched_tools": [
+        "otask_teams_list"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/teams/requests",
+      "title": "Получить приглашения в команду",
+      "section": "Команда",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users",
+      "title": "Получить информацию о пользователе #2",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/articles",
+      "title": "Получить документы",
+      "section": "База знаний",
+      "matched_tools": [
+        "otask_articles_list"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}",
+      "title": "Получить документ",
+      "section": "База знаний",
+      "matched_tools": [
+        "otask_article_get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}/children",
+      "title": "Получить дочерние документы",
+      "section": "База знаний",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/clients",
+      "title": "Получить список клиентов",
+      "section": "Клиенты",
+      "matched_tools": [
+        "otask_clients_list"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/clients/all",
+      "title": "Получить список всех клиентов",
+      "section": "Клиенты",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies/all",
+      "title": "Получить все компании",
+      "section": "CRM",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies/{company}",
+      "title": "Получить компанию",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_company_get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts/all",
+      "title": "Получить все контакты",
+      "section": "CRM",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts/{contact}",
+      "title": "Получить контакт",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_contact_get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals/{deal}",
+      "title": "Получить сделку",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_deal_get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels",
+      "title": "Получить воронки",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_funnels_list"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}",
+      "title": "Получить воронку",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_funnel_get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks/{task}",
+      "title": "Получить задачу",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_crm_task_get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/global-search",
+      "title": "Глобальный поиск",
+      "section": "Команда",
+      "matched_tools": [
+        "otask_global_search"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/kanbans",
+      "title": "Получить канбан задач",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/kanbans/tags",
+      "title": "Получить метки",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_kanban_tags_list"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/leave",
+      "title": "Покинуть пространство",
+      "section": "Команда",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/members",
+      "title": "Получить список участников пространства/приглашенных пользователей с пагинацией",
+      "section": "Команда",
+      "matched_tools": [
+        "otask_member_resolve",
+        "otask_members_list"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/members/list",
+      "title": "Получить список всех активных участников пространства",
+      "section": "Команда",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/members/{id}/info",
+      "title": "Получить информацию об участнике команды",
+      "section": "Команда",
+      "matched_tools": [
+        "otask_member_get",
+        "otask_member_info"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/panel/projects",
+      "title": "Получить проекты",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_projects_list"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/panel/summary",
+      "title": "Получить данные сводки",
+      "section": "Команда",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/payments",
+      "title": "Получить платежи",
+      "section": "Финансы",
+      "matched_tools": [
+        "otask_payments_list",
+        "otask_payments_summary"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/payments/analytics",
+      "title": "Получить аналитику финансов",
+      "section": "Финансы",
+      "matched_tools": [
+        "otask_payment_analytics"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/payments/categories",
+      "title": "Получить категории",
+      "section": "Финансы",
+      "matched_tools": [
+        "otask_payment_categories_list"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/payments/categories/{category}",
+      "title": "Получить категорию",
+      "section": "Финансы",
+      "matched_tools": [
+        "otask_payment_category_get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/payments/members",
+      "title": "Получить список участников команды для платежей",
+      "section": "Финансы",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/all",
+      "title": "Получить список всех проектов #1",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/grouped-by-manager",
+      "title": "Получить проекты сгруппированные по колонкам",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/list",
+      "title": "Получить список всех проектов #2",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications",
+      "title": "Получить приложения проекта",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_applications"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards",
+      "title": "Получить список досок проекта",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_board_columns_list",
+        "otask_project_boards_compact_list",
+        "otask_project_boards_list"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}",
+      "title": "Получить задачи для доски",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_board_snapshot",
+        "otask_board_tasks",
+        "otask_project_board_tasks_list"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/files",
+      "title": "Получить файлы проекта для сводки",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media",
+      "title": "Получить файлы проекта",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_media"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/{media}",
+      "title": "Получить файла папки проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/{media}/download",
+      "title": "Скачать файл проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes",
+      "title": "Получить блокноты проекта",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_notes"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/{note_slug}/pdf/download",
+      "title": "Экспорт блокнота в PDF",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/payments",
+      "title": "Получить список платежей проекта",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_payments"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/statistics",
+      "title": "Получить статистику по финансам проекта",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_statistics"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/summary",
+      "title": "Получить проект",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_get",
+        "otask_project_summary"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/tasks",
+      "title": "Получить список задач проекта",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_tasks"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/roles",
+      "title": "Получить список ролей пространства",
+      "section": "Команда",
+      "matched_tools": [
+        "otask_roles_list"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/statistics",
+      "title": "Получить статистику пространства",
+      "section": "Команда",
+      "matched_tools": [
+        "otask_workspace_statistics"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/storages",
+      "title": "Получить хранилище",
+      "section": "Хранилище",
+      "matched_tools": [
+        "otask_storage_browse"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/storages/media/{mediaSlug}/download",
+      "title": "Скачать файл",
+      "section": "Хранилище",
+      "matched_tools": [
+        "otask_storage_download"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/storages/{media_slug}",
+      "title": "Получить содержимое папки",
+      "section": "Хранилище",
+      "matched_tools": [
+        "otask_storage_browse_folder",
+        "otask_storage_folder_body"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks",
+      "title": "Получить список задач",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_tasks_compact_list",
+        "otask_tasks_digest",
+        "otask_tasks_for_member",
+        "otask_tasks_list"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/calendar",
+      "title": "Получить недельный календарь",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/month-calendar",
+      "title": "Получить календарь",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_task_month_calendar"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}",
+      "title": "Получить задачу",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_task_get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/media/{mediaSlug}/download",
+      "title": "Скачать файл задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/search",
+      "title": "Поиск родительской задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies/{company}",
+      "title": "Обновить поле компании",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_company_update"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts/{contact}",
+      "title": "Обновить поле контакта",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_contact_update"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals/{deal}",
+      "title": "Обновить сделку",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_deal_update"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals/{deal}/complete",
+      "title": "Завершить/Отменить завершение сделки",
+      "section": "CRM",
+      "matched_tools": []
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}",
+      "title": "Обновить воронку",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_funnel_update"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses/{status}",
+      "title": "Обновить этап воронки",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_funnel_status_update"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks/{task}",
+      "title": "Обновить задачу",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_crm_task_update"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/payments/categories/{category}",
+      "title": "Обновить категорию",
+      "section": "Финансы",
+      "matched_tools": [
+        "otask_payment_category_update"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}",
+      "title": "Обновить проект",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_patch"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/{board_slug}",
+      "title": "Обновить название доски",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_board_update"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}/options/{option_id}",
+      "title": "Обновить вариант значения для кастомного поля задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/{comment_slug}/update",
+      "title": "Обновить комментарий",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_task_comment_update"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals/{intervalId}/update-comment",
+      "title": "Обновить комментарий интервала",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/analytics/1",
+      "title": "Первый шаг онбординга",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/analytics/2",
+      "title": "Второй шаг онбординга",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "title": "Вход",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/logout",
+      "title": "Выход",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/register",
+      "title": "Регистрация",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/reset",
+      "title": "Сброс пароля",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/teams/requests/{requestId}/accept",
+      "title": "Принять приглашение в команду",
+      "section": "Команда",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/teams/requests/{requestId}/cancel",
+      "title": "Отклонить приглашение в команду",
+      "section": "Команда",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/pictureUpdate",
+      "title": "Изменить аватарку пользователя",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/start-partner",
+      "title": "Стать партнером",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/subscribes/update",
+      "title": "Изменить уведомления",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/update",
+      "title": "Изменить данные пользователя",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/update-settings",
+      "title": "Изменить настройки пользователя",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/updatePassword",
+      "title": "Изменить пароль",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/change-position",
+      "title": "Изменить порядок пространств",
+      "section": "Команда",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/create",
+      "title": "Создать пространство",
+      "section": "Команда",
+      "matched_tools": [
+        "otask_workspace_create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}",
+      "title": "Получить доски проектов и статусы задач",
+      "section": "Команда",
+      "matched_tools": [
+        "otask_workspace_overview"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/articles",
+      "title": "Создать документ",
+      "section": "База знаний",
+      "matched_tools": [
+        "otask_article_create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}/duplicate",
+      "title": "Дублировать документ",
+      "section": "База знаний",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}/update",
+      "title": "Обновить документ",
+      "section": "База знаний",
+      "matched_tools": [
+        "otask_article_update"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/clients/create",
+      "title": "Создать клиента",
+      "section": "Клиенты",
+      "matched_tools": [
+        "otask_client_create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/clients/example-import",
+      "title": "Скачать пример файла для импорта",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/clients/export",
+      "title": "Экспорт клиентов",
+      "section": "Клиенты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/clients/import",
+      "title": "Импорт клиентов",
+      "section": "Клиенты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/clients/{client_slug}/update",
+      "title": "Обновить клиента",
+      "section": "Клиенты",
+      "matched_tools": [
+        "otask_client_update"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies",
+      "title": "Получить компании с пагинацией",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_companies_list"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies/create",
+      "title": "Создать компанию",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_company_create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies/duplicate",
+      "title": "Дублировать компании",
+      "section": "CRM",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts",
+      "title": "Получить контакты с пагинацией",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_contacts_list"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts/create",
+      "title": "Создать контакт",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_contact_create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts/duplicate",
+      "title": "Дублировать контакты",
+      "section": "CRM",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals",
+      "title": "Создать сделку",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_deal_create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals/{deal}/duplicate",
+      "title": "Дублировать сделку",
+      "section": "CRM",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels",
+      "title": "Создать воронку",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_funnel_create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/statuses",
+      "title": "Получить этапы воронок",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_funnel_statuses_list"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/deals",
+      "title": "Получить сделки воронки (Столбцы)",
+      "section": "CRM",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/deals/list",
+      "title": "Получить сделки воронки (Список)",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_deals_compact_list",
+        "otask_crm_deals_list"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/duplicate",
+      "title": "Дублировать воронку",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_funnel_duplicate"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/statuses",
+      "title": "Создать этап для воронки",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_funnel_status_create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks",
+      "title": "Получить задачи (Столбцы)",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_tasks_list"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks/list",
+      "title": "Получить задачи (Список)",
+      "section": "CRM",
+      "matched_tools": [
+        "otask_crm_tasks_list_view"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/tasks/{task}/duplicate",
+      "title": "Дублировать задачу",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_crm_task_duplicate"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/kanbans/tasks",
+      "title": "Получить еще задачи в колонку канбана",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_kanban_tasks_list"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/members/change-role",
+      "title": "Изменить роль участника",
+      "section": "Команда",
+      "matched_tools": [
+        "otask_member_change_role"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/members/export",
+      "title": "Экспорт участников команды",
+      "section": "Команда",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/members/invite",
+      "title": "Пригласить пользователей в пространство",
+      "section": "Команда",
+      "matched_tools": [
+        "otask_member_invite"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/members/{id}/accept",
+      "title": "Принять ожидающего пользователя",
+      "section": "Команда",
+      "matched_tools": [
+        "otask_member_accept"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/payments/categories",
+      "title": "Создать категорию",
+      "section": "Финансы",
+      "matched_tools": [
+        "otask_payment_category_create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/payments/create",
+      "title": "Создать платеж",
+      "section": "Финансы",
+      "matched_tools": [
+        "otask_payment_create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/payments/example-import",
+      "title": "Скачать пример файла для импорта",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_payments_import_example"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/payments/export",
+      "title": "Экспорт платежей",
+      "section": "Финансы",
+      "matched_tools": [
+        "otask_payments_export"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/payments/import",
+      "title": "Импорт платежей",
+      "section": "Финансы",
+      "matched_tools": [
+        "otask_payments_import"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/payments/{payment_slug}/update",
+      "title": "Обновление платежа",
+      "section": "Финансы",
+      "matched_tools": [
+        "otask_payment_update"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/create",
+      "title": "Создать проект",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/example-import",
+      "title": "Скачать пример файла для импорта проектов",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_projects_import_example"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/export",
+      "title": "Экспорт проектов",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_projects_export"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/grouped-by-manager/load-more",
+      "title": "Получить проекты для колонки",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/import",
+      "title": "Импорт проектов",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}",
+      "title": "Обновить проект",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications",
+      "title": "Создать приложение для проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications/change-position",
+      "title": "Изменить порядок приложений проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications/{application_slug}/update-pinned",
+      "title": "Закрепить/открепить приложение проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards",
+      "title": "Создать доску для проекта",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_board_create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/change-position",
+      "title": "Изменить позицию досок",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/close",
+      "title": "Завершить/восстановить проект",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_close"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/destroy",
+      "title": "Удалить проект",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_delete"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/create-folder",
+      "title": "Создать папку в файлах проекта",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_media_create_folder"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/mediaDownloadGenerate",
+      "title": "Скачать файлы/папки из проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/{media}/editname",
+      "title": "Изменить имя файла/папки проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/{media}/upload",
+      "title": "Загрузить файл в папку",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/move-kanban",
+      "title": "Переместить проект в колонку",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/create",
+      "title": "Создать блокнот для проекта",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_note_create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/update-list",
+      "title": "Изменить порядок блокнотов",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/{note_slug}/update",
+      "title": "Изменить блокнот",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_note_update"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/{note_slug}/update-pinned",
+      "title": "Закрепить/открепить блокнот",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/payments/create",
+      "title": "Создать платеж для проекта",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_payment_create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/payments/{payment_slug}/update",
+      "title": "Изменить платеж проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-description",
+      "title": "Изменить описание проекта",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_update",
+        "otask_project_update_description"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-pinned",
+      "title": "Закрепить/открепить проект",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_update_pinned"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/update-tags",
+      "title": "Прикрепить/открепить метку проекта",
+      "section": "Проекты",
+      "matched_tools": [
+        "otask_project_update_tags"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/reports/members",
+      "title": "Получить отчет по участникам",
+      "section": "Отчеты",
+      "matched_tools": [
+        "otask_report_members"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/reports/projects",
+      "title": "Получить отчет по проектам",
+      "section": "Отчеты",
+      "matched_tools": [
+        "otask_report_projects"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/reports/tasks",
+      "title": "Получить отчет по задачам",
+      "section": "Отчеты",
+      "matched_tools": [
+        "otask_report_tasks"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/reports/tasks/{task_slug}",
+      "title": "Получить подзадачи в отчетах",
+      "section": "Отчеты",
+      "matched_tools": [
+        "otask_report_subtasks"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/roles/create",
+      "title": "Создать роль",
+      "section": "Команда",
+      "matched_tools": [
+        "otask_role_create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/storages/media/create-folder",
+      "title": "Создать папку в хранилище",
+      "section": "Хранилище",
+      "matched_tools": [
+        "otask_storage_create_folder"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/storages/media/download-generate",
+      "title": "Скачать несколько файлов или папок",
+      "section": "Хранилище",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/storages/media/upload",
+      "title": "Загрузка файла в системную папку \"Без проекта\"",
+      "section": "Хранилище",
+      "matched_tools": [
+        "otask_storage_upload"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/storages/media/{mediaSlug}/editname",
+      "title": "Изменить название файла/папки",
+      "section": "Хранилище",
+      "matched_tools": [
+        "otask_storage_rename"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/storages/{media_slug}/upload",
+      "title": "Загрузить файл в папку",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tags/create",
+      "title": "Создать метку",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_tag_create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tags/{tag_id}/change-position",
+      "title": "Изменить позицию метки",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_tag_change_position"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/calendar/days",
+      "title": "Получить еще задачи в колонку недельного календаря",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/columns",
+      "title": "Создать статус задачи",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_task_column_create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/create",
+      "title": "Создать задачу",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_task_create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields",
+      "title": "Создать поле пользователя для задач",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/change-position",
+      "title": "Изменить порядок полей пользователя в задачах",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}/options",
+      "title": "Создать вариант значения для кастомного поля задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/example-import",
+      "title": "Скачать пример файла для импорта",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_tasks_import_example"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/export",
+      "title": "Экспорт задач",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_tasks_export"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/import",
+      "title": "Импорт задач",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_tasks_import"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/list/get",
+      "title": "Получить список задач",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_task_list_get"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/list/get-children",
+      "title": "Получить подзадачи в списке задач",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_task_list_get_children"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/list/get-more",
+      "title": "Получить еще задачи в список",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_task_list_get_more"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/month-calendar/days",
+      "title": "Получить еще задачи для дня в календаре",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/upload",
+      "title": "Загрузка файла во временное хранилище",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/check/change-status",
+      "title": "Проверить может ли пользователь менять статус задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/get",
+      "title": "Получить комментарии",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_comments_list"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/comments/store",
+      "title": "Отправить комментарий",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_comment_add"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-fields/{customFieldId}",
+      "title": "Прикрепить поле пользователя к задаче",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/disable-recurring",
+      "title": "Выключить повторение задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/duplicate",
+      "title": "Дублировать задачу",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/in-archive",
+      "title": "Переместить задачу в архив",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_task_archive"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals",
+      "title": "Добавить интервал в задачу",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals/get",
+      "title": "Получить интервалы задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/move",
+      "title": "Переместить задачу",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_task_move"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/move-calendar",
+      "title": "Переместить задачу в календаре",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/parent",
+      "title": "Установить родителя для задачи",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_task_set_parent"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/reminder",
+      "title": "Установить напоминание о задаче",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_task_set_reminder"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/start-timer",
+      "title": "Запустить таймер задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/stop-timer",
+      "title": "Остановить таймер задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update",
+      "title": "Обновить задачу",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_task_tags_update",
+        "otask_task_update"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update-picture",
+      "title": "Обновить обложку задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update-recurring",
+      "title": "Обновить повторение задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/update",
+      "title": "Обновить пространство",
+      "section": "Команда",
+      "matched_tools": [
+        "otask_workspace_update"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/members/{id}/update",
+      "title": "Обновить информацию участника команды",
+      "section": "Команда",
+      "matched_tools": [
+        "otask_member_update"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications/{application_slug}",
+      "title": "Изменить приложение проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/change-position",
+      "title": "Изменить позицию проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/roles/{roleSlug}/update",
+      "title": "Обновить роль",
+      "section": "Команда",
+      "matched_tools": [
+        "otask_role_update"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tags/{tag_id}/update",
+      "title": "Обновить метку",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_tag_update"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tasks/columns/{taskColumn_id}",
+      "title": "Обновить статус задачи",
+      "section": "Задачи",
+      "matched_tools": [
+        "otask_task_column_update"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}",
+      "title": "Обновить поле пользователя в задачах",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-fields/{customFieldId}",
+      "title": "Обновить значение поля пользователя",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/files/get",
+      "title": "Получить файлы задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/files/upload",
+      "title": "Загрузить файл в задачу",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals/{intervalId}",
+      "title": "Обновить интервал задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    }
+  ],
+  "unmapped_catalog_endpoints": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/remove-account",
+      "title": "Удаление аккаунта пользователя",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/clients/destroy",
+      "title": "Удалить клиентов",
+      "section": "Клиенты",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies",
+      "title": "Удалить компании",
+      "section": "CRM",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts",
+      "title": "Удалить контакты",
+      "section": "CRM",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals",
+      "title": "Удалить сделки",
+      "section": "CRM",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/members/{id}/invite",
+      "title": "Отменить приглашение",
+      "section": "Команда",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications/{application_slug}",
+      "title": "Удалить приложение проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/payments/destroy",
+      "title": "Создать платеж для проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/tasks/destroy",
+      "title": "Удалить задачи проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}",
+      "title": "Удалить поле пользователя в задачах",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}/options/{option_id}",
+      "title": "Удалить вариант значения для кастомного поля задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-fields/{customFieldId}",
+      "title": "Открепить поле пользователя от задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/files/{file_slug}",
+      "title": "Удалить файл в задаче",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals/{intervalId}",
+      "title": "Удалить интервал задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me",
+      "title": "Получить информацию о пользователе",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/teams/requests",
+      "title": "Получить приглашения в команду",
+      "section": "Команда",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users",
+      "title": "Получить информацию о пользователе #2",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}/children",
+      "title": "Получить дочерние документы",
+      "section": "База знаний",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/clients/all",
+      "title": "Получить список всех клиентов",
+      "section": "Клиенты",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies/all",
+      "title": "Получить все компании",
+      "section": "CRM",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts/all",
+      "title": "Получить все контакты",
+      "section": "CRM",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/kanbans",
+      "title": "Получить канбан задач",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/leave",
+      "title": "Покинуть пространство",
+      "section": "Команда",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/members/list",
+      "title": "Получить список всех активных участников пространства",
+      "section": "Команда",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/panel/summary",
+      "title": "Получить данные сводки",
+      "section": "Команда",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/payments/members",
+      "title": "Получить список участников команды для платежей",
+      "section": "Финансы",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/all",
+      "title": "Получить список всех проектов #1",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/grouped-by-manager",
+      "title": "Получить проекты сгруппированные по колонкам",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/list",
+      "title": "Получить список всех проектов #2",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/files",
+      "title": "Получить файлы проекта для сводки",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/{media}",
+      "title": "Получить файла папки проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/{media}/download",
+      "title": "Скачать файл проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/{note_slug}/pdf/download",
+      "title": "Экспорт блокнота в PDF",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/calendar",
+      "title": "Получить недельный календарь",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/media/{mediaSlug}/download",
+      "title": "Скачать файл задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/search",
+      "title": "Поиск родительской задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals/{deal}/complete",
+      "title": "Завершить/Отменить завершение сделки",
+      "section": "CRM",
+      "matched_tools": []
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}/options/{option_id}",
+      "title": "Обновить вариант значения для кастомного поля задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals/{intervalId}/update-comment",
+      "title": "Обновить комментарий интервала",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/analytics/1",
+      "title": "Первый шаг онбординга",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/analytics/2",
+      "title": "Второй шаг онбординга",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "title": "Вход",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/logout",
+      "title": "Выход",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/register",
+      "title": "Регистрация",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/reset",
+      "title": "Сброс пароля",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/teams/requests/{requestId}/accept",
+      "title": "Принять приглашение в команду",
+      "section": "Команда",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/teams/requests/{requestId}/cancel",
+      "title": "Отклонить приглашение в команду",
+      "section": "Команда",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/pictureUpdate",
+      "title": "Изменить аватарку пользователя",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/start-partner",
+      "title": "Стать партнером",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/subscribes/update",
+      "title": "Изменить уведомления",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/update",
+      "title": "Изменить данные пользователя",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/update-settings",
+      "title": "Изменить настройки пользователя",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/updatePassword",
+      "title": "Изменить пароль",
+      "section": "Пользователь",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/change-position",
+      "title": "Изменить порядок пространств",
+      "section": "Команда",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/articles/{article_slug}/duplicate",
+      "title": "Дублировать документ",
+      "section": "База знаний",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/clients/example-import",
+      "title": "Скачать пример файла для импорта",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/clients/export",
+      "title": "Экспорт клиентов",
+      "section": "Клиенты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/clients/import",
+      "title": "Импорт клиентов",
+      "section": "Клиенты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies/duplicate",
+      "title": "Дублировать компании",
+      "section": "CRM",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts/duplicate",
+      "title": "Дублировать контакты",
+      "section": "CRM",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/deals/{deal}/duplicate",
+      "title": "Дублировать сделку",
+      "section": "CRM",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/funnels/{funnel}/deals",
+      "title": "Получить сделки воронки (Столбцы)",
+      "section": "CRM",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/members/export",
+      "title": "Экспорт участников команды",
+      "section": "Команда",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/grouped-by-manager/load-more",
+      "title": "Получить проекты для колонки",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/import",
+      "title": "Импорт проектов",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}",
+      "title": "Обновить проект",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications",
+      "title": "Создать приложение для проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications/change-position",
+      "title": "Изменить порядок приложений проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications/{application_slug}/update-pinned",
+      "title": "Закрепить/открепить приложение проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/boards/change-position",
+      "title": "Изменить позицию досок",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/mediaDownloadGenerate",
+      "title": "Скачать файлы/папки из проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/{media}/editname",
+      "title": "Изменить имя файла/папки проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/media/{media}/upload",
+      "title": "Загрузить файл в папку",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/move-kanban",
+      "title": "Переместить проект в колонку",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/update-list",
+      "title": "Изменить порядок блокнотов",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/notes/{note_slug}/update-pinned",
+      "title": "Закрепить/открепить блокнот",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/payments/{payment_slug}/update",
+      "title": "Изменить платеж проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/storages/media/download-generate",
+      "title": "Скачать несколько файлов или папок",
+      "section": "Хранилище",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/storages/{media_slug}/upload",
+      "title": "Загрузить файл в папку",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/calendar/days",
+      "title": "Получить еще задачи в колонку недельного календаря",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields",
+      "title": "Создать поле пользователя для задач",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/change-position",
+      "title": "Изменить порядок полей пользователя в задачах",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}/options",
+      "title": "Создать вариант значения для кастомного поля задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/month-calendar/days",
+      "title": "Получить еще задачи для дня в календаре",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/upload",
+      "title": "Загрузка файла во временное хранилище",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/check/change-status",
+      "title": "Проверить может ли пользователь менять статус задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-fields/{customFieldId}",
+      "title": "Прикрепить поле пользователя к задаче",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/disable-recurring",
+      "title": "Выключить повторение задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/duplicate",
+      "title": "Дублировать задачу",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals",
+      "title": "Добавить интервал в задачу",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals/get",
+      "title": "Получить интервалы задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/move-calendar",
+      "title": "Переместить задачу в календаре",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/start-timer",
+      "title": "Запустить таймер задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/stop-timer",
+      "title": "Остановить таймер задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update-picture",
+      "title": "Обновить обложку задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/update-recurring",
+      "title": "Обновить повторение задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/applications/{application_slug}",
+      "title": "Изменить приложение проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/projects/{project_slug}/change-position",
+      "title": "Изменить позицию проекта",
+      "section": "Проекты",
+      "matched_tools": []
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tasks/custom-fields/{tasksCustomField_id}",
+      "title": "Обновить поле пользователя в задачах",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-fields/{customFieldId}",
+      "title": "Обновить значение поля пользователя",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/files/get",
+      "title": "Получить файлы задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/files/upload",
+      "title": "Загрузить файл в задачу",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/intervals/{intervalId}",
+      "title": "Обновить интервал задачи",
+      "section": "Задачи",
+      "matched_tools": []
+    }
+  ],
+  "unmatched_tool_map_entries": [
+    {
+      "tool": "otask_account_get",
+      "method": "GET",
+      "path": "/api/v1/account"
+    },
+    {
+      "tool": "otask_account_update",
+      "method": "PATCH",
+      "path": "/api/v1/account"
+    },
+    {
+      "tool": "otask_auth_status",
+      "method": "GET",
+      "path": "/api/v1/auth/status"
+    },
+    {
+      "tool": "otask_cache_invalidate",
+      "method": "LOCAL",
+      "path": "otask_cache_invalidate"
+    },
+    {
+      "tool": "otask_client_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/clients/{client_slug}/destroy"
+    },
+    {
+      "tool": "otask_client_get",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/clients/{client_slug}"
+    },
+    {
+      "tool": "otask_crm_company_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/companies/{company_slug}/destroy"
+    },
+    {
+      "tool": "otask_crm_contact_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/crm/contacts/{contact_slug}/destroy"
+    },
+    {
+      "tool": "otask_crm_custom_field_values_get",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/crm/{entity_type}/{entity_slug}/custom-field-values"
+    },
+    {
+      "tool": "otask_crm_custom_field_values_list",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/custom-field-values"
+    },
+    {
+      "tool": "otask_crm_custom_field_values_update",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/crm/{entity_type}/{entity_slug}/custom-field-values/update"
+    },
+    {
+      "tool": "otask_custom_field_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/custom-fields/create"
+    },
+    {
+      "tool": "otask_custom_field_values_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/custom-field-values"
+    },
+    {
+      "tool": "otask_custom_fields_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/custom-fields"
+    },
+    {
+      "tool": "otask_health",
+      "method": "GET",
+      "path": "/api/v1/health"
+    },
+    {
+      "tool": "otask_payments_envelope_create",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/payments-envelopes/create"
+    },
+    {
+      "tool": "otask_payments_envelope_delete",
+      "method": "DELETE",
+      "path": "/api/v1/ws/{ws_slug}/payments-envelopes/{envelope_slug}/destroy"
+    },
+    {
+      "tool": "otask_payments_envelope_update",
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/payments-envelopes/{envelope_slug}"
+    },
+    {
+      "tool": "otask_payments_envelopes_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/payments-envelopes"
+    },
+    {
+      "tool": "otask_project_folders_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/folders"
+    },
+    {
+      "tool": "otask_role_get",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/roles/{role_slug}"
+    },
+    {
+      "tool": "otask_storage_move",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/storages/move"
+    },
+    {
+      "tool": "otask_task_checklist_change_status",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/checklist/{checklist_id}"
+    },
+    {
+      "tool": "otask_task_columns",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/task-columns"
+    },
+    {
+      "tool": "otask_task_complete",
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}"
+    },
+    {
+      "tool": "otask_task_create_subtask",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/create-subtask"
+    },
+    {
+      "tool": "otask_task_custom_field_values_list",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-field-values"
+    },
+    {
+      "tool": "otask_task_custom_fields_update",
+      "method": "POST",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-field-values/update"
+    },
+    {
+      "tool": "otask_task_patch",
+      "method": "PATCH",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}"
+    },
+    {
+      "tool": "otask_task_tree",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/tasks/{task_slug}/tree"
+    },
+    {
+      "tool": "otask_workspace_cleanup",
+      "method": "LOCAL",
+      "path": "/api/v1/ws/{ws_slug}/cleanup"
+    },
+    {
+      "tool": "otask_workspace_settings",
+      "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/settings"
+    }
+  ]
+}

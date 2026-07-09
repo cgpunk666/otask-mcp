@@ -1,0 +1,33 @@
+{
+  "$schema": "contract-v1",
+  "tool_name": "otask_storage_create_folder",
+  "domain": "Storage",
+  "version": 1,
+  "methods": ["POST"],
+  "endpoint_template": "/api/v1/ws/{ws_slug}/storages/media/create-folder",
+  "body_schema": {
+    "required": ["name"],
+    "properties": {
+      "name": {"type": "string"},
+      "parent_slug": {"type": ["string", "null"], "description": "If omitted, auto-resolved via GET /storages (with 500 fallback to /storages/media)"}
+    }
+  },
+  "success_envelope": {
+    "keys_always_present": ["ok", "method", "endpoint", "data"],
+    "notes": "If the post-create browse can locate the new folder by name, data = found folder object. Otherwise returns original response with a _warning."
+  },
+  "error_conditions": [
+    {"condition": "ws_slug missing", "code": 400},
+    {"condition": "name missing", "code": 400},
+    {"condition": "parent root unresolvable", "code": 400}
+  ],
+  "fallback_chains": [
+    {
+      "trigger": {"condition": "parent_slug omitted, GET /storages returns 500"},
+      "chain": ["GET /api/v1/ws/{ws}/storages/media as fallback for root slug resolution"]
+    }
+  ],
+  "source_files": ["src/otask_mcp/tools/storage.py"],
+  "annotation": "idi=True",
+  "last_verified": "2026-07-10"
+}

@@ -1,0 +1,34 @@
+{
+  "$schema": "contract-v1",
+  "tool_name": "otask_members_list",
+  "domain": "Members",
+  "version": 1,
+  "methods": ["GET"],
+  "endpoint_template": "/api/v1/ws/{ws_slug}/members",
+  "query_params": {
+    "page": {"type": ["integer", "null"]},
+    "per_page": {"type": ["integer", "null"]},
+    "search": {"type": ["string", "null"]}
+  },
+  "success_envelope": {
+    "keys_always_present": ["ok", "method", "endpoint", "data"],
+    "additional_keys": ["params", "_meta"],
+    "notes": "auto_paginate path returns pagination metadata in _meta"
+  },
+  "error_conditions": [
+    {"condition": "ws_slug missing", "code": 400}
+  ],
+  "fallback_chains": [
+    {
+      "trigger": {"status_code": 404, "endpoint": "/api/v1/ws/{ws}/members"},
+      "chain": [
+        "GET /api/v1/ws/{ws}/members/list with same query params",
+        "If successful, return data from list endpoint + update result endpoint"
+      ],
+      "resolved_meta": "result['endpoint'] reflects the fallback path"
+    }
+  ],
+  "source_files": ["src/otask_mcp/tools/members.py"],
+  "annotation": "ro=True, idi=True",
+  "last_verified": "2026-07-10"
+}

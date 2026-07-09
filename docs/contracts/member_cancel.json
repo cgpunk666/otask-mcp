@@ -1,0 +1,28 @@
+{
+  "$schema": "contract-v1",
+  "tool_name": "otask_member_cancel",
+  "domain": "Members",
+  "version": 1,
+  "methods": ["DELETE"],
+  "endpoint_template": "/api/v1/ws/{ws_slug}/members/{member_id}/cancel",
+  "body_schema": null,
+  "success_envelope": {
+    "keys_always_present": ["ok", "method", "endpoint", "data"]
+  },
+  "error_conditions": [
+    {"condition": "ws_slug missing", "code": 400}
+  ],
+  "fallback_chains": [
+    {
+      "trigger": {"status_code": 404},
+      "chain": [
+        "DELETE /api/v1/ws/{ws}/members/{member_id}/invite",
+        "If successful, return with result['fallback'] = True, result['fallback_from'] = original endpoint"
+      ]
+    }
+  ],
+  "source_files": ["src/otask_mcp/tools/members.py"],
+  "annotation": "idi=True",
+  "aliases": ["otask_member_cancel_invite"],
+  "last_verified": "2026-07-10"
+}

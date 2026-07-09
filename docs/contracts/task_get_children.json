@@ -1,0 +1,27 @@
+{
+  "$schema": "contract-v1",
+  "tool_name": "otask_task_list_get_children",
+  "domain": "Tasks",
+  "version": 1,
+  "methods": ["POST"],
+  "endpoint_template": "/api/v1/ws/{ws_slug}/tasks/list/get-children",
+  "body_schema": {
+    "required": ["task_slug"],
+    "properties": {
+      "task_slug": {"type": "string", "description": "Slug or id of the parent task"}
+    }
+  },
+  "success_envelope": {
+    "keys_always_present": ["ok", "method", "endpoint", "data"],
+    "data_structure": "upstream raw response — no extraction/filtering by tool"
+  },
+  "error_conditions": [
+    {"condition": "ws_slug missing", "code": 400, "envelope": {"ok": false, "error": "ws_slug is required", "status_code": 400}},
+    {"condition": "task_slug missing", "code": 400, "envelope": {"ok": false, "error": "task_slug is required", "status_code": 400}},
+    {"condition": "upstream API error", "code": "dynamic", "envelope": {"ok": false, "error": "...", "status_code": "..."}}
+  ],
+  "fallback_chains": [],
+  "source_files": ["src/otask_mcp/tools/tasks_list.py"],
+  "annotation": "ro=True, idi=True",
+  "last_verified": "2026-07-10"
+}
