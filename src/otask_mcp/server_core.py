@@ -9,13 +9,15 @@ from __future__ import annotations
 import re
 import time
 import uuid
+from contextlib import suppress
 from typing import Any
 
 import httpx
 
 from .client import OtaskAPIError, OtaskClient
 from .config import OtaskConfig
-from .structured_logging import ensure_correlation_id, log_tool_event
+from .structured_logging import ensure_correlation_id, log_tool_event, mask_ws_slug
+from .tracing import get_tracer
 from .utils.read_cache import _make_cache_key, get_read_cache
 
 
@@ -707,8 +709,19 @@ async def _do_request(
             )
 
     started_at = time.perf_counter()
+    tracer = get_tracer()
     try:
-        data = await client.request(method, endpoint, **request_kwargs)
+        with tracer.start_as_current_span(
+            "otask.api.request",
+            attributes={
+                "http.method": method,
+                "http.route": endpoint,
+                "ws.slug": mask_ws_slug(ws_slug),
+                "tool.name": tool_name or "",
+                "correlation.id": cid,
+            },
+        ) as span:
+            data = await client.request(method, endpoint, **request_kwargs)
     except OtaskAPIError as exc:
         duration_ms = int((time.perf_counter() - started_at) * 1000)
         normalized = _normalize_error(exc, method=method, endpoint=endpoint)
@@ -767,6 +780,9 @@ async def _do_request(
         status="ok",
         error_code=None,
     )
+    with suppress(Exception):
+        span.set_attribute("http.status_code", 200)
+        span.set_attribute("duration_ms", duration_ms)
     return data, None
 
 async def _post_json(endpoint: str, *, body: dict[str, Any] | None = None) -> dict[str, Any]:

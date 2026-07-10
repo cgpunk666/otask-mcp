@@ -52,6 +52,7 @@ from .tools.scenarios import register_scenarios_tools
 from .tools.storage import register_storage_tools
 from .tools.tasks import register_task_tools
 from .tools.workspace_tools import register_workspace_tools
+from .tracing import init_tracing
 
 
 @asynccontextmanager
@@ -589,6 +590,7 @@ def bootstrap_mcp_server() -> OtaskConfig:
             "Set OTASK_API_TOKEN or OTASK_USER+OTASK_PASSWORD."
         )
 
+    init_tracing()
     _enrich_tool_schemas()
     register_resources(mcp, ctx=_TOOL_CTX)
     _FULL_TOOL_REGISTRY = dict(mcp._tool_manager._tools)

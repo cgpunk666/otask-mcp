@@ -29,6 +29,7 @@ from ..tool_inventory import (
     domain_tag,
     is_plan_gated_tool,
 )
+from ..tracing import get_tracer
 from ._destructive_preview import (
     execute_otask_call as _execute_otask_call,
 )
@@ -1173,6 +1174,7 @@ def register_discovery_tools(
 
         effective_concurrency = max(1, min(concurrency, _BATCH_MAX_CONCURRENCY))
         total_calls = len(calls)
+        tracer = get_tracer()
 
         if total_calls >= 3:
             await report_if_available(
@@ -1180,6 +1182,8 @@ def register_discovery_tools(
             )
 
         completed = 0
+        completed = 0
+        errors = 0
 
         async def _run_one(i: int, call: Any) -> dict[str, Any]:
             nonlocal completed
@@ -1193,7 +1197,6 @@ def register_discovery_tools(
 
             tool = call.get("tool_name", "")
             cargs = call.get("args")
-
             try:
                 r = await otask_call(
                     tool_name=tool,
@@ -1216,32 +1219,35 @@ def register_discovery_tools(
             completed += 1
             if total_calls >= 3:
                 await report_if_available(
-                mcp_server,
-                float(completed),
-                total=float(total_calls),
-                message=f"Completed {completed}/{total_calls}",
-            )
+                    mcp_server,
+                    float(completed),
+                    total=float(total_calls),
+                    message=f"Completed {completed}/{total_calls}",
+                )
             return result
 
-        if effective_concurrency == 1:
-            # Sequential mode: execute calls one-by-one in order.
-            results: list[dict[str, Any]] = []
-            for i, call in enumerate(calls):
-                results.append(await _run_one(i, call))
-        else:
-            # Concurrent mode: bounded semaphore + gather.
-            semaphore = asyncio.Semaphore(effective_concurrency)
+        with tracer.start_as_current_span(
+            "otask_call_batch",
+            attributes={"calls.total": total_calls, "calls.concurrency": effective_concurrency},
+        ) as batch_span:
+            if effective_concurrency == 1:
+                results: list[dict[str, Any]] = []
+                for i, call in enumerate(calls):
+                    results.append(await _run_one(i, call))
+            else:
+                semaphore = asyncio.Semaphore(effective_concurrency)
 
-            async def _run_one_concurrent(i: int, call: Any) -> dict[str, Any]:
-                async with semaphore:
-                    return await _run_one(i, call)
+                async def _run_one_concurrent(i: int, call: Any) -> dict[str, Any]:
+                    async with semaphore:
+                        return await _run_one(i, call)
 
-            ordered = await asyncio.gather(
-                *(_run_one_concurrent(i, call) for i, call in enumerate(calls))
-            )
-            results = list(ordered)
+                ordered = await asyncio.gather(
+                    *(_run_one_concurrent(i, call) for i, call in enumerate(calls))
+                )
+                results = list(ordered)
 
-        errors = sum(1 for item in results if not item.get("ok", True))
+            errors = sum(1 for item in results if not item.get("ok", True))
+            batch_span.set_attribute("calls.errors", errors)
 
         return {
             "ok": errors == 0 and len(results) > 0,

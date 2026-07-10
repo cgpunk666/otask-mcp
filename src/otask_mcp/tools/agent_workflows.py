@@ -15,7 +15,6 @@ from mcp.types import ToolAnnotations as _TA
 from ..context import ToolContext
 from ..server_core import (
     _do_request,
-    _normalize_error,
     _normalize_success,
     _resolve_ws_slug,
     _validation_error,
@@ -83,7 +82,6 @@ def register_agent_workflows_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> 
             endpoint = f"/api/v1/ws/{ws}/projects"
             method = "GET"
         elif etype == "workspace":
-            # Workspace resolve doesn't use workspace-scoped endpoint.
             endpoint = "/api/v1/teams"
             method = "GET"
         elif etype == "crm_deal":
@@ -98,12 +96,7 @@ def register_agent_workflows_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> 
         else:
             return _validation_error(method="otask_resolve", endpoint="", error=f"Unhandled entity_type: {etype}")
 
-        # Build search parameters.
-        params: dict[str, Any] = {}
-        if method == "POST":
-            params["search"] = query
-        else:
-            params["search"] = query
+        params: dict[str, Any] = {"search": query}
 
         try:
             if method == "POST":
@@ -115,7 +108,6 @@ def register_agent_workflows_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> 
         if err is not None:
             return err
 
-        # Normalize results into a compact candidate list.
         candidates: list[dict[str, Any]] = []
         raw_items = _extract_list(data)
         for item in raw_items[:20]:
@@ -123,7 +115,6 @@ def register_agent_workflows_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> 
             for field in ("id", "slug", "name", "title", "full_name", "email"):
                 if field in item:
                     candidate[field] = item[field]
-            # Special case: member has user sub-object
             user = item.get("user") if isinstance(item.get("user"), dict) else None
             if user:
                 candidate.setdefault("name", user.get("name") or user.get("full_name"))
@@ -170,20 +161,17 @@ def register_agent_workflows_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> 
         config = ctx.config_factory()
         ws = _resolve_ws_slug(config, ws_slug)
         if not ws:
-            return _validation_error(
-                method="otask_preview_delete", endpoint="",
-                error="No workspace configured.",
-            )
+            return _validation_error(method="otask_preview_delete", endpoint="", error="No workspace configured.")
         client = ctx.get_client(config)
 
         previews: list[dict[str, Any]] = []
         endpoint_base = f"/api/v1/ws/{ws}"
-        for slug in entity_slugs[:50]:  # safety cap
+        for slug in entity_slugs[:50]:
             if etype == "task":
                 ep = f"{endpoint_base}/tasks/{slug}"
             elif etype == "project":
                 ep = f"{endpoint_base}/projects/{slug}"
-            else:  # crm_deal
+            else:
                 ep = f"{endpoint_base}/crm/tasks/{slug}"
 
             try:
@@ -199,12 +187,7 @@ def register_agent_workflows_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> 
 
         found = [p for p in previews if p.get("found")]
         missing = [p for p in previews if not p.get("found")]
-
-        delete_tool = {
-            "task": "otask_task_delete",
-            "project": "otask_project_delete",
-            "crm_deal": "otask_crm_task_delete",
-        }[etype]
+        delete_tool = {"task": "otask_task_delete", "project": "otask_project_delete", "crm_deal": "otask_crm_task_delete"}[etype]
 
         return _normalize_success(
             method="otask_preview_delete", endpoint="",
@@ -234,6 +217,5 @@ def _extract_list(data: Any) -> list[dict[str, Any]]:
                 nested = _extract_list(val)
                 if nested:
                     return nested
-        # Flat dict — the whole response is the entity.
         return [data]
     return []

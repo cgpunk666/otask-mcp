@@ -8,7 +8,6 @@ import pytest
 
 from otask_mcp.config import OtaskConfig
 
-
 WS = "00000000-0000-0000-0000-000000000001"
 
 
@@ -121,8 +120,8 @@ async def test_preview_delete_returns_found_and_missing(monkeypatch: pytest.Monk
         pytest.skip("otask_preview_delete not registered")
 
     client = FakeClient({
-        f"tasks/task-1": {"id": 1, "slug": "task-1", "name": "Found Task"},
-        f"tasks/task-2": RuntimeError("404"),
+        "tasks/task-1": {"id": 1, "slug": "task-1", "name": "Found Task"},
+        "tasks/task-2": RuntimeError("404"),
     })
     monkeypatch.setattr("otask_mcp.server._get_client", lambda c: client)
 
