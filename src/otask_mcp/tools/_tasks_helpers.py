@@ -312,6 +312,50 @@ def _project_ref_from_task(task: dict[str, Any]) -> str | None:
     return None
 
 
+def _resolve_project_ref_to_slug(
+    ref: str | int | None,
+    tasks: list[dict[str, Any]],
+) -> str | None:
+    """Resolve a project reference to a slug for use in board endpoints.
+
+    ``ref`` that is already a slug (non-numeric string) is returned as-is.
+    A numeric ref is resolved by searching ``tasks`` for matching
+    ``project_id`` / ``project.id`` data and extracting ``project.slug``.
+
+    Returns ``None`` when the ref cannot be resolved — the caller should
+    then skip board enrichment with an honest metadata note.
+    """
+    ref_str = str(ref).strip() if ref is not None else ""
+    if not ref_str:
+        return None
+
+    # Non-numeric string — already a slug; pass through.
+    if not ref_str.isdigit():
+        return ref_str
+
+    # Numeric ref — try to resolve from task data. Compare string forms because
+    # the API may serialise the same numeric project ID as either int or str.
+    for task in tasks:
+        if not isinstance(task, dict):
+            continue
+        # Check task.project_id matches.
+        if str(task.get("project_id")).strip() == ref_str:
+            project_obj = task.get("project")
+            if isinstance(project_obj, dict):
+                slug = project_obj.get("slug")
+                if slug and str(slug).strip():
+                    return str(slug).strip()
+        # Check task.project.id matches.
+        project_obj = task.get("project")
+        if isinstance(project_obj, dict):
+            if str(project_obj.get("id")).strip() == ref_str:
+                slug = project_obj.get("slug")
+                if slug and str(slug).strip():
+                    return str(slug).strip()
+
+    return None
+
+
 async def load_project_kanban_placements(
     client: Any,
     config: OtaskConfig,
@@ -441,7 +485,15 @@ async def enrich_tasks_kanban_columns(
 
     project_refs: list[str] = []
     if explicit_project:
-        project_refs = [str(project).strip()]
+        resolved_slug = _resolve_project_ref_to_slug(project, tasks)
+        if resolved_slug:
+            project_refs = [resolved_slug]
+        else:
+            meta["board_enrichment_skipped"] = True
+            meta["board_enrichment_reason"] = (
+                f"Numeric project_id={project} could not be resolved "
+                f"to a project slug from task data; board enrichment skipped"
+            )
     elif column_filter:
         seen_projects: set[str] = set()
         for task in tasks:

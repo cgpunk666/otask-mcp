@@ -17,6 +17,17 @@ def _normalize_envelope(result: dict[str, Any]) -> dict[str, Any]:
     Agents can use ``r["items"]`` instead of multi-level unwrapping.
     """
     data_section: Any = result.get("data")
+
+    # Never turn an explicit failed tool result into a successful-looking list.
+    if result.get("ok") is False:
+        return result
+
+    # Path 0: {data: [...]} — flat list (check before dict guard so it's reachable)
+    if isinstance(data_section, list):
+        result["items"] = data_section
+        result["total"] = len(data_section)
+        return result
+
     if not isinstance(data_section, dict):
         return result
 
@@ -37,6 +48,25 @@ def _normalize_envelope(result: dict[str, Any]) -> dict[str, Any]:
                 result["total"] = len(container)
                 return result
 
+    # Path 1b: {data: {data: [...]}} — inner is a flat list
+    # Covers {data:{success:true, data:[...]}} (live otask_call variant).
+    if isinstance(inner, list):
+        result["items"] = inner
+        result["total"] = len(inner)
+        return result
+
+    # Path 2a: {data: {items: [...], count: N}} — items at data_section with explicit count
+    # Covers board fallback shape {ok, data:{count:N, items:[...]}}.
+    items = data_section.get("items")
+    if isinstance(items, list):
+        result["items"] = items
+        count = data_section.get("count")
+        if isinstance(count, (int, float)):
+            result["total"] = int(count)
+        else:
+            result["total"] = len(items)
+        return result
+
     # Path 2: {data: {tasks: [...], stats: {tasks_created: N}}} — bootstrap
     for key in ("tasks",):
         items = data_section.get(key)
@@ -54,12 +84,6 @@ def _normalize_envelope(result: dict[str, Any]) -> dict[str, Any]:
     if isinstance(items, list):
         result["items"] = items
         result["total"] = len(items)
-        return result
-
-    # Path 4: {data: [...]} — flat list
-    if isinstance(data_section, list):
-        result["items"] = data_section
-        result["total"] = len(data_section)
         return result
 
     return result

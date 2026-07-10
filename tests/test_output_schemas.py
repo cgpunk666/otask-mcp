@@ -61,9 +61,23 @@ def test_all_schemas_have_required_field(schemas: dict[str, dict[str, Any]]) -> 
     """Every generated schema must have required=['ok', 'data'] (unless auth/health)."""
     for name, schema in schemas.items():
         required = schema.get("required", [])
-        if name in ("otask_health", "otask_auth_status", "otask_mcp_version", "otask_cache_invalidate"):
+        if name in (
+            "otask_health",
+            "otask_auth_status",
+            "otask_mcp_version",
+            "otask_cache_invalidate",
+        ):
             assert "ok" in required, (
                 f"Schema for {name!r} missing 'ok' in required"
+            )
+        elif name in (
+            "otask_tool_search",
+            "otask_tool_schema",
+            "otask_schema_summary",
+        ):
+            # Meta-tools return flat fields instead of {ok, data} envelope
+            assert len(required) > 0, (
+                f"Schema for {name!r} has empty required — expected flat-field contract"
             )
         else:
             assert "ok" in required, (
@@ -85,9 +99,22 @@ def test_all_schemas_have_properties(schemas: dict[str, dict[str, Any]]) -> None
         )
 
 
+def test_meta_schema_generator_matches_committed_contract(
+    schemas: dict[str, dict[str, Any]],
+) -> None:
+    """Generated meta schemas must not drift from the committed runtime contract."""
+    from otask_mcp.output_schemas import _OUTPUT_SCHEMAS
+
+    for name in ("otask_tool_search", "otask_tool_schema", "otask_schema_summary"):
+        assert schemas[name] == _OUTPUT_SCHEMAS[name], name
+
+
 def test_all_schemas_have_ok_property(schemas: dict[str, dict[str, Any]]) -> None:
-    """Every generated schema must have an 'ok' boolean property."""
+    """Envelope-based schemas expose ``ok``; flat meta schemas do not."""
+    flat_meta_tools = {"otask_tool_search", "otask_tool_schema", "otask_schema_summary"}
     for name, schema in schemas.items():
+        if name in flat_meta_tools:
+            continue
         props = schema["properties"]
         assert "ok" in props, f"Schema for {name!r} missing 'ok' property"
         ok_type = props["ok"].get("type")
@@ -99,7 +126,15 @@ def test_all_schemas_have_ok_property(schemas: dict[str, dict[str, Any]]) -> Non
 def test_all_schemas_have_data_property(schemas: dict[str, dict[str, Any]]) -> None:
     """Every generated schema (except health/auth) must have a 'data' property."""
     for name, schema in schemas.items():
-        if name in ("otask_health", "otask_auth_status", "otask_mcp_version", "otask_cache_invalidate"):
+        if name in (
+            "otask_health",
+            "otask_auth_status",
+            "otask_mcp_version",
+            "otask_cache_invalidate",
+            "otask_tool_search",
+            "otask_tool_schema",
+            "otask_schema_summary",
+        ):
             continue
         props = schema["properties"]
         assert "data" in props, f"Schema for {name!r} missing 'data' property"

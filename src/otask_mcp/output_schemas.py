@@ -3469,19 +3469,80 @@ _OUTPUT_SCHEMAS: dict[str, dict[str, Any]] = {
     "otask_schema_summary":     {
         "type": "object",
         "properties": {
-            "ok": {
+            "tool_name": {
+                "type": "string"
+            },
+            "domain": {
+                "type": "string"
+            },
+            "action": {
+                "type": "string"
+            },
+            "summary": {
+                "type": "string"
+            },
+            "required_params": {
+                "type": "array",
+                "items": {
+                    "type": "string"
+                }
+            },
+            "optional_params": {
+                "type": "array",
+                "items": {
+                    "type": "string"
+                }
+            },
+            "example_args": {
+                "type": "object"
+            },
+            "exposed": {
                 "type": "boolean"
             },
-            "data": {
-                "type": "object"
+            "invoke_via": {
+                "type": "string"
+            },
+            "schema_hint": {
+                "type": "string"
             },
             "_meta": {
                 "type": "object"
+            },
+            "ok": {
+                "type": "boolean"
+            },
+            "error": {
+                "type": "string"
+            },
+            "remediation": {
+                "type": "string"
             }
         },
         "required": [
-            "ok",
-            "data"
+            "domain",
+            "action"
+        ],
+        "anyOf": [
+            {
+                "required": [
+                    "tool_name",
+                    "domain",
+                    "action",
+                    "summary",
+                    "required_params",
+                    "optional_params",
+                    "example_args",
+                    "exposed"
+                ]
+            },
+            {
+                "required": [
+                    "ok",
+                    "error",
+                    "domain",
+                    "action"
+                ]
+            }
         ]
     },
     "otask_storage":     {
@@ -4930,48 +4991,105 @@ _OUTPUT_SCHEMAS: dict[str, dict[str, Any]] = {
     "otask_tool_schema":     {
         "type": "object",
         "properties": {
-            "ok": {
+            "tool_name": {
+                "type": "string"
+            },
+            "description": {
+                "type": "string"
+            },
+            "domain": {
+                "type": "string"
+            },
+            "action": {
+                "type": "string"
+            },
+            "parameters": {
+                "type": "object"
+            },
+            "exposed": {
                 "type": "boolean"
             },
-            "data": {
+            "invoke_via": {
+                "type": "string"
+            },
+            "schema_hint": {
+                "type": "string"
+            },
+            "properties": {
                 "type": "object"
+            },
+            "required": {
+                "type": "array",
+                "items": {
+                    "type": "string"
+                }
             },
             "_meta": {
                 "type": "object"
+            },
+            "ok": {
+                "type": "boolean"
+            },
+            "error": {
+                "type": "string"
+            },
+            "remediation": {
+                "type": "string"
             }
         },
         "required": [
-            "ok",
-            "data"
+            "domain",
+            "action"
+        ],
+        "anyOf": [
+            {
+                "required": [
+                    "tool_name",
+                    "description",
+                    "domain",
+                    "action",
+                    "parameters",
+                    "exposed"
+                ]
+            },
+            {
+                "required": [
+                    "ok",
+                    "error",
+                    "domain",
+                    "action"
+                ]
+            }
         ]
     },
     "otask_tool_search":     {
         "type": "object",
         "properties": {
-            "ok": {
-                "type": "boolean"
+            "query": {
+                "type": "string"
             },
-            "data": {
-                "type": "object",
-                "properties": {
-                    "results": {
-                        "type": "array",
-                        "items": {
-                            "type": "object"
-                        }
-                    },
-                    "total": {
-                        "type": "integer"
-                    }
+            "filters": {
+                "type": "object"
+            },
+            "count": {
+                "type": "integer"
+            },
+            "tools": {
+                "type": "array",
+                "items": {
+                    "type": "object"
                 }
             },
-            "_meta": {
-                "type": "object"
+            "auto_expanded": {
+                "type": "boolean"
             }
         },
         "required": [
-            "ok",
-            "data"
+            "query",
+            "filters",
+            "count",
+            "tools",
+            "auto_expanded"
         ]
     },
     "otask_user_update":     {

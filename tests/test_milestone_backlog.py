@@ -594,8 +594,17 @@ def test_output_schema_top20_tools_have_type_object() -> None:
         assert "required" in schema, (
             f"{tool_name}: outputSchema must have 'required'"
         )
-        # At minimum, 'ok' must be in properties
         properties = schema.get("properties", {})
-        assert "ok" in properties, (
-            f"{tool_name}: outputSchema.properties must include 'ok'"
-        )
+        flat_meta_required = {
+            "otask_tool_search": {"query", "filters", "count", "tools", "auto_expanded"},
+            "otask_tool_schema": {"domain", "action"},
+            "otask_schema_summary": {"domain", "action"},
+        }
+        if tool_name in flat_meta_required:
+            assert flat_meta_required[tool_name].issubset(schema["required"]), (
+                f"{tool_name}: flat meta schema is missing required contract fields"
+            )
+        else:
+            assert "ok" in properties, (
+                f"{tool_name}: envelope outputSchema.properties must include 'ok'"
+            )

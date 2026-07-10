@@ -586,7 +586,94 @@ def _snapshot_schema(name: str) -> dict[str, Any]:
 
 
 def _tool_discovery_schema(name: str) -> dict[str, Any]:
-    """Schema for discovery tools (otask_tool_search, etc.)."""
+    """Schema for discovery tools (otask_tool_search, etc.).
+
+    Returns a schema matching the actual flat-field runtime return of
+    each meta-tool, NOT a generic {ok, data} envelope.
+    """
+    # otask_tool_search returns flat {query, filters, count, tools, auto_expanded}
+    if name == "otask_tool_search":
+        return {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string"},
+                "filters": {"type": "object"},
+                "count": {"type": "integer"},
+                "tools": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                },
+                "auto_expanded": {"type": "boolean"},
+            },
+            "required": ["query", "filters", "count", "tools", "auto_expanded"],
+        }
+    # otask_tool_schema returns flat {tool_name, description, domain, action, parameters, exposed, ...}
+    if name == "otask_tool_schema":
+        return {
+            "type": "object",
+            "properties": {
+                "tool_name": {"type": "string"},
+                "description": {"type": "string"},
+                "domain": {"type": "string"},
+                "action": {"type": "string"},
+                "parameters": {"type": "object"},
+                "exposed": {"type": "boolean"},
+                "invoke_via": {"type": "string"},
+                "schema_hint": {"type": "string"},
+                "properties": {"type": "object"},
+                "required": {"type": "array", "items": {"type": "string"}},
+                "_meta": {"type": "object"},
+                "ok": {"type": "boolean"},
+                "error": {"type": "string"},
+                "remediation": {"type": "string"},
+            },
+            # Both success and unknown-tool error paths include domain/action.
+            # anyOf keeps rich success fields mandatory without rejecting a
+            # structured error emitted by _validation_error.
+            "required": ["domain", "action"],
+            "anyOf": [
+                {
+                    "required": [
+                        "tool_name", "description", "domain", "action",
+                        "parameters", "exposed",
+                    ]
+                },
+                {"required": ["ok", "error", "domain", "action"]},
+            ],
+        }
+    # otask_schema_summary returns flat {tool_name, domain, action, summary, required_params, ...}
+    if name == "otask_schema_summary":
+        return {
+            "type": "object",
+            "properties": {
+                "tool_name": {"type": "string"},
+                "domain": {"type": "string"},
+                "action": {"type": "string"},
+                "summary": {"type": "string"},
+                "required_params": {"type": "array", "items": {"type": "string"}},
+                "optional_params": {"type": "array", "items": {"type": "string"}},
+                "example_args": {"type": "object"},
+                "exposed": {"type": "boolean"},
+                "invoke_via": {"type": "string"},
+                "schema_hint": {"type": "string"},
+                "_meta": {"type": "object"},
+                "ok": {"type": "boolean"},
+                "error": {"type": "string"},
+                "remediation": {"type": "string"},
+            },
+            "required": ["domain", "action"],
+            "anyOf": [
+                {
+                    "required": [
+                        "tool_name", "domain", "action", "summary",
+                        "required_params", "optional_params", "example_args",
+                        "exposed",
+                    ]
+                },
+                {"required": ["ok", "error", "domain", "action"]},
+            ],
+        }
+    # Generic fallback: {ok, data, _meta} for other discovery tools (otask_call, etc.)
     return {
         "type": "object",
         "properties": {
@@ -693,6 +780,10 @@ def _build_read_schema(name: str) -> dict[str, Any]:
         return _health_schema(name)
     if name == "otask_cache_invalidate":
         return _cache_invalidate_schema(name)
+    # Must precede generic *_search/*_summary routing: these three meta-tools
+    # return flat registry fields rather than the standard {ok, data} envelope.
+    if stem in ("tool_search", "tool_schema", "schema_summary"):
+        return _tool_discovery_schema(name)
     if stem.endswith("_list") or "_list" in stem:
         return _list_schema(name)
     if stem.endswith("_get"):
