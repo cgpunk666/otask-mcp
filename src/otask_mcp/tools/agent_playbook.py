@@ -72,8 +72,17 @@ def _build_playbook() -> dict[str, Any]:
         },
         "task_workflows": {
             "title": "Task Workflows",
-            "summary": "Create, list, update, and complete tasks.",
+            "summary": "Create, list, update, and complete tasks. For project setup with tasks+subtasks, prefer otask_project_bootstrap (1 call instead of 20-25).",
             "steps": [
+                {
+                    "step": 0,
+                    "phase": "bootstrap",
+                    "tool": "otask_project_bootstrap",
+                    "description": "★ PREFERRED: Create a project with tasks and subtasks in ONE call. Use this when task structure is known upfront.",
+                    "params": {"ws_slug": _WS, "project_name": "Sprint 1", "tasks": [{"name": "Task A", "subtasks": [{"name": "Sub 1"}]}]},
+                    "output_key": "data.project.slug, data.tasks[].slug",
+                    "pitfall": "If tasks depend on dynamically discovered data (resolved member IDs, existing board columns), use the multi-step list→create→batch path below.",
+                },
                 {
                     "step": 1,
                     "phase": "list",
@@ -327,8 +336,29 @@ def _build_playbook() -> dict[str, Any]:
         },
         "call_optimization": {
             "title": "Call Optimization",
-            "summary": "Cache awareness, batch patterns, and minimizing round-trips.",
+            "summary": "Compound tools, batch patterns, and minimizing round-trips. Default to compound tools whenever possible.",
             "rules": [
+                {
+                    "rule": "bootstrap_over_crud",
+                    "priority": "HIGHEST",
+                    "description": "★ DEFAULT: Use otask_project_bootstrap for project + tasks + subtasks creation. Reduces 20-25 calls to 1-2. Only fall back to individual otask_task_create when tasks MUST be created one-by-one with intermediate validation.",
+                    "example": 'otask_project_bootstrap(ws_slug="...", project_name="Sprint", tasks=[{"name":"T1","subtasks":[{"name":"S1"}]}])',
+                    "key_rule": "If you know the task structure upfront — use bootstrap. It is ALWAYS the right first choice.",
+                },
+                {
+                    "rule": "batch_creates",
+                    "description": "Use otask_call_batch for creating/updating multiple independent entities. 10 task_create calls become 1 call_batch.",
+                    "example": 'otask_call_batch(calls=[{"tool_name":"otask_task_create","args":{...}}, ...])',
+                },
+                {
+                    "rule": "resolve_over_list",
+                    "description": "Use otask_resolve(entity_type=..., query=...) to find a single entity by name. Replaces members_list+filter or tasks_list+filter.",
+                    "example": 'otask_resolve(entity_type="member", query="Alice")',
+                },
+                {
+                    "rule": "preview_before_delete",
+                    "description": "Use otask_preview_delete to verify deletion targets before executing. Replaces per-entity get+review+delete loops.",
+                },
                 {
                     "rule": "read_cache",
                     "description": "otask_projects_list, otask_members_list, otask_teams_list, and other list tools use a read cache (TTL 120s). Cache hits include _meta.cached=true.",

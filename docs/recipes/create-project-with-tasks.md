@@ -1,63 +1,104 @@
 # Recipe: Create a project with tasks and columns
 
-**Goal:** Set up a new project with columns (Kanban) and seed tasks.
+**Goal:** Set up a new project with tasks, subtasks, performers, and deadlines —
+in **1-2 calls instead of 20-25**.
 
-**Tools:** 4 calls · **Workspace:** required
+## Path A: Bootstrap (recommended — 1 call)
 
-## Step 1 — Resolve or create the workspace
+Use `otask_project_bootstrap` when you know all tasks upfront:
 
 ```
-otask_resolve(entity_type="workspace", query="my-team")
-→ pick workspace from candidates
+otask_project_bootstrap(
+    ws_slug="<workspace-slug>",
+    project_name="Q3 Launch",
+    project_description="<p>Q3 product launch deliverables</p>",
+    project_end_at="2026-09-30",
+    folder_name="Q3 Projects",          # auto-creates folder if missing
+    member_ids=[10117, 11431],          # project members
+    tasks=[
+        {
+            "name": "Write PRD",
+            "description": "<p>Product requirements document</p>",
+            "priority_id": 4,           # 4 = urgent
+            "end_at": "2026-07-15",
+            "performers": [10117],
+            "subtasks": [
+                {"name": "Draft outline", "end_at": "2026-07-10"},
+                {"name": "Review with stakeholders", "end_at": "2026-07-14"},
+            ]
+        },
+        {
+            "name": "Design mocks",
+            "end_at": "2026-08-01",
+            "performers": [11431],
+            "subtasks": [
+                {"name": "Wireframes", "end_at": "2026-07-20"},
+                {"name": "High-fidelity", "end_at": "2026-07-30"},
+            ]
+        },
+    ]
+)
 ```
 
-## Step 2 — Create the project
+Response includes:
+- `data.project` — created project details (slug, id)
+- `data.tasks[]` — each parent task with `subtasks[]`
+- `data.stats` — `project_created`, `tasks_created`, `subtasks_created`, `errors`
+- `data.errors[]` — any creation failures
+
+**When to use:** you know 80%+ of the task structure in advance.
+This is the canonical path. The agent should default to this.
+
+## Path B: Staged CRUD (5-10 calls — only when needed)
+
+Use individual calls when you need **fine-grained control** between steps:
+the project must exist before you can discover columns, or tasks depend on
+dynamic resolution results.
+
+Step 1 — Create the project:
 
 ```
 otask_project_create(
     ws_slug="<workspace-slug>",
     name="Q3 Launch",
-    description="Q3 product launch deliverables"
+    description="<p>Q3 product launch deliverables</p>"
 )
-→ save project_slug from response
+→ save project_slug
 ```
 
-## Step 3 — Verify default columns exist
+Step 2 — Seed tasks via batch:
 
 ```
-otask_project_columns_list(
-    ws_slug="<workspace-slug>",
-    project_slug="<project-slug>"
-)
-→ default columns: Backlog, To Do, In Progress, Done
-  (skip step 4 if columns are already correct)
+otask_call_batch(calls=[
+    {"tool_name": "otask_task_create", "args": {"ws_slug": "...", "name": "Write PRD", "project_slug": "..."}},
+    {"tool_name": "otask_task_create", "args": {"ws_slug": "...", "name": "Design mocks", "project_slug": "..."}},
+])
+→ saves 1 call vs N individual otask_call
 ```
 
-## Step 4 — Create custom columns (optional)
+Step 3 — Add subtasks to created parents:
 
 ```
-otask_board_column_create(
-    ws_slug="<workspace-slug>",
-    project_slug="<project-slug>",
-    name="Review",
-    color="#FFA500"
-)
+otask_subtask_create(ws_slug="...", parent_task_slug="<slug>", name="Draft outline")
 ```
 
-## Step 5 — Seed initial tasks
+## Decision tree
 
 ```
-otask_task_create(
-    ws_slug="<workspace-slug>",
-    name="Write PRD",
-    description="Product requirements document for Q3 launch",
-    project_slug="<project-slug>"
-)
-→ repeat for each seed task
+Agent wants to create project + tasks + subtasks
+│
+├─ Knows tasks upfront? → otask_project_bootstrap   (1-2 calls)
+│
+├─ Tasks depend on dynamic discovery?
+│   ├─ Same workspace? → otask_call_batch            (2-3 calls)
+│   └─ Cross-workspace? → individual + batch          (3-5 calls)
+│
+└─ Only a project, no tasks? → otask_project_create  (1 call)
 ```
 
 ## Pitfalls
 
-- `project_slug` ≠ `project_id` — use the slug from the create response
-- Default columns are auto-created by oTask; only create custom ones
-- Assign performers via `otask_task_patch` after creation if needed
+- Bootstrap: `project_end_at` is ISO date, not datetime
+- Bootstrap: `member_ids` is numeric, not slugs — use `otask_resolve` first
+- batch: 5 concurrent calls max, preserves input order
+- CRUD: `otask_call_batch` for parallel creates, not sequential dependency chains

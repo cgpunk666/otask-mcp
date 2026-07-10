@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-RECIPE_DIR = Path(__file__).resolve().parent / "docs" / "recipes"
+RECIPE_DIR = Path(__file__).resolve().parent.parent.parent / "docs" / "recipes"
 
 RECIPES: dict[str, str] = {
     "recipe-create-project": "create-project-with-tasks.md",
@@ -18,6 +18,7 @@ RECIPES: dict[str, str] = {
     "recipe-mass-update": "mass-update-statuses.md",
     "recipe-tasks-by-performer": "tasks-by-performer.md",
     "recipe-create-workspace": "create-workspace.md",
+    "recipe-compound-tools": "compound-tools-guide.md",
 }
 
 RECIPE_DESCRIPTIONS: dict[str, str] = {
@@ -28,6 +29,7 @@ RECIPE_DESCRIPTIONS: dict[str, str] = {
     "recipe-mass-update": "Move multiple tasks to a different status column in one batch.",
     "recipe-tasks-by-performer": "Review all tasks assigned to a specific team member.",
     "recipe-create-workspace": "Create a new workspace, invite members, and set up initial project.",
+    "recipe-compound-tools": "★ Decision tree: when to use bootstrap, call_batch, resolve, and preview_delete to minimize call count.",
 }
 
 

@@ -7,13 +7,14 @@ Each recipe is a concrete sequence of MCP tool invocations — copy, adapt, exec
 
 | # | Recipe | Tools | When to use |
 |---|---|---|---|
-| 1 | [Create a project with tasks and columns](recipes/create-project-with-tasks.md) | 4 | Setting up a new workflow from scratch |
+| 1 | [Create a project with tasks and columns](recipes/create-project-with-tasks.md) | 1-2 | Setting up a new workflow — use bootstrap! |
 | 2 | [Find overdue tasks and assign a performer](recipes/find-overdue-tasks.md) | 3 | Cleaning up stale work |
-| 3 | [Build a CRM funnel with deals](recipes/build-crm-funnel.md) | 5 | Sales pipeline setup |
+| 3 | [Build a CRM funnel with deals](recipes/build-crm-funnel.md) | ~5 | Sales pipeline setup |
 | 4 | [Import tasks from a file](recipes/import-tasks.md) | 2 | Bulk task creation |
 | 5 | [Mass-update task statuses](recipes/mass-update-statuses.md) | 2 | Sprint cleanup |
 | 6 | [Find all tasks for a performer](recipes/tasks-by-performer.md) | 2 | Workload review |
-| 7 | [Create a workspace from scratch](recipes/create-workspace.md) | 5 | New team onboarding |
+| 7 | [Create a workspace from scratch](recipes/create-workspace.md) | ~5 | New team onboarding |
+| C1 | [Call optimization guide](recipes/compound-tools-guide.md) | — | ★ When to use compound tools vs CRUD |
 
 ## Using recipes with agents
 
