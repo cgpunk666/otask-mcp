@@ -1,0 +1,47 @@
+# Read-safe live capability probe
+
+`scripts/probe_live_capabilities.py` is an **opt-in operational probe** for checking real oTask route and capability behaviour without mutating a workspace.
+
+## Safety contract
+
+- The manifest is explicitly **GET-only**; `run_probes()` rejects any other method.
+- Only collection/workspace routes are included. No entity IDs are discovered or created.
+- The script uses one shared `OtaskClient`; an injected client remains caller-owned, while a client constructed by the probe is always closed.
+- The JSON report contains endpoint **templates**, HTTP status/error classification, duration, response shape, and top-level key names only. It never records response values, error bodies, credentials, or a workspace UUID.
+- Any UUID that reaches middleware guidance is replaced with `[REDACTED_WORKSPACE_UUID]` before reporting.
+- Normal CI only lint-checks this script. It never supplies credentials or executes the probe.
+
+## Manual invocation
+
+Run only against an explicitly approved test/disposable workspace:
+
+```bash
+set -a && . /path/to/secrets.env && set +a
+python scripts/probe_live_capabilities.py \
+  --ws-slug <workspace-uuid> \
+  --output artifacts/capabilities.json
+```
+
+Authentication comes from `OTASK_API_TOKEN` or `OTASK_USER` plus `OTASK_PASSWORD`. The command exits non-zero only for missing/invalid local prerequisites or an unexpected local failure. A 403/404/500 is an observed capability outcome, not a failed run.
+
+## Current bounded route matrix
+
+| Area | Routes |
+|---|---|
+| Connectivity/account | `health`, `teams`, `account` |
+| Workspace read | `members`, `panel/projects`, `statistics`, `settings` |
+| Optional modules | payment categories, articles, payment envelopes, clients, kanban tags, CRM funnels |
+
+The matrix intentionally excludes every POST, PATCH, PUT, DELETE, download, upload, and entity-specific route.
+
+## First observed run
+
+A manual read-only run on 2026-07-10 (test workspace, identity omitted) completed 13 probes in 904 ms:
+
+| Outcome | Count | Observed routes |
+|---|---:|---|
+| Available (`200`) | 8 | teams, members, projects, statistics, payment categories, articles, kanban tags, CRM funnels |
+| `feature_unavailable` (`404`) | 1 | legacy clients route; CRM fallback supplied |
+| Generic `not_found` (`404`) | 4 | health, account, workspace settings, payment envelopes |
+
+This is a point-in-time observation, not an API-wide compatibility guarantee. The four generic 404 results are route-contract drift candidates and must be corrected only in a separate mocked/TDD change after endpoint confirmation.

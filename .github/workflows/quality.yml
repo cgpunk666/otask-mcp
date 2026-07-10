@@ -30,10 +30,10 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install ruff>=0.6.0
-      # Strict lint for CI-critical scripts — these run in automated workflows
-      # and must be clean of all lint errors.
-      - name: Ruff (CI-critical scripts — strict)
-        run: ruff check scripts/benchmark.py scripts/generate_coverage_matrix.py scripts/build_drift_summary.py scripts/snapshot_api_contract.py
+      # Strict lint for CI-critical and credential-bound safety scripts. Linting
+      # does not execute the live capability probe or provide credentials.
+      - name: Ruff (CI-critical and safety-boundary scripts — strict)
+        run: ruff check scripts/benchmark.py scripts/generate_coverage_matrix.py scripts/build_drift_summary.py scripts/snapshot_api_contract.py scripts/probe_live_capabilities.py
       # Relaxed lint for legacy/smoke/dev scripts. These contain intentional
       # Russian/Cyrillic prose (RUF001/RUF003), f-strings as formatting convention
       # (F541), unused noqa directives (RUF100, RUF102), imports after env setup

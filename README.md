@@ -143,6 +143,7 @@ Python 3.11+. Совместим с любыми MCP stdio-клиентами. [
 - Error middleware: [docs/error-middleware.md](docs/error-middleware.md)
 - API coverage matrix: [docs/coverage-matrix.md](docs/coverage-matrix.md)
 - Live E2E report: [docs/LIVE-E2E-test_space_2-2026-06-03.md](docs/LIVE-E2E-test_space_2-2026-06-03.md)
+- Read-safe live capability probe: [docs/live-capability-probe.md](docs/live-capability-probe.md)
 - CI audit, licenses, anti-patterns: [docs/ci-audit.md](docs/ci-audit.md) · [docs/LICENSES.md](docs/LICENSES.md) · [docs/anti-patterns-helpers.md](docs/anti-patterns-helpers.md)
 
 ---
