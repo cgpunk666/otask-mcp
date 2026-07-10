@@ -13,6 +13,7 @@ from mcp.server.fastmcp import FastMCP
 from .client import OtaskClient
 from .config import OtaskConfig
 from .context import ToolContext, build_tool_context
+from .output_schemas import _OUTPUT_SCHEMAS
 from .prompts import register_mcp_prompts
 from .request_auth import http_auth_mode, register_health_routes, wrap_otask_bearer_app
 from .server_core import (
@@ -521,123 +522,7 @@ globals().update(_DISCOVERY_TOOL_EXPORTS)
 # even when the server is started via mcp dev (which skips main()).
 _FULL_TOOL_REGISTRY: dict[str, Any] = dict(mcp._tool_manager._tools)
 
-# ── outputSchema and examples for top tools (C3+C4) ────────────────────
-
-_OUTPUT_SCHEMAS: dict[str, dict[str, Any]] = {
-    "otask_tasks_list": {
-        "type": "object",
-        "properties": {
-            "ok": {"type": "boolean"},
-            "data": {"type": "array", "items": {"type": "object"}},
-            "pagination": {"type": "object"},
-            "_meta": {"type": "object"},
-        },
-        "required": ["ok", "data"],
-    },
-    "otask_task_get": {
-        "type": "object",
-        "properties": {"ok": {"type": "boolean"}, "data": {"type": "object"}, "_meta": {"type": "object"}},
-        "required": ["ok", "data"],
-    },
-    "otask_task_create": {
-        "type": "object",
-        "properties": {
-            "ok": {"type": "boolean"},
-            "data": {"type": "object", "properties": {"id": {"type": "integer"}, "slug": {"type": "string"}, "name": {"type": "string"}}},
-            "_meta": {"type": "object", "properties": {"board": {"type": "object"}, "project_slug": {"type": "string"}}},
-        },
-        "required": ["ok", "data"],
-    },
-    "otask_task_patch": {
-        "type": "object",
-        "properties": {"ok": {"type": "boolean"}, "data": {"type": "object"}, "_meta": {"type": "object"}},
-        "required": ["ok", "data"],
-    },
-    "otask_task_tree": {
-        "type": "object",
-        "properties": {"ok": {"type": "boolean"}, "data": {"type": "object", "properties": {"tree": {"type": "array"}, "counts": {"type": "object"}}}, "_meta": {"type": "object"}},
-        "required": ["ok", "data"],
-    },
-    "otask_project_create": {
-        "type": "object",
-        "properties": {
-            "ok": {"type": "boolean"},
-            "data": {"type": "object", "properties": {"id": {"type": "integer"}, "slug": {"type": "string"}, "name": {"type": "string"}}},
-            "_meta": {"type": "object", "properties": {"board": {"type": "object"}, "project_slug": {"type": "string"}, "project_id": {"type": "integer"}}},
-        },
-        "required": ["ok", "data"],
-    },
-    "otask_projects_list": {
-        "type": "object",
-        "properties": {"ok": {"type": "boolean"}, "data": {"type": "array", "items": {"type": "object"}}, "pagination": {"type": "object"}, "_meta": {"type": "object"}},
-        "required": ["ok", "data"],
-    },
-    "otask_payment_create": {
-        "type": "object",
-        "properties": {"ok": {"type": "boolean"}, "data": {"type": "object", "properties": {"id": {"type": "integer"}, "slug": {"type": "string"}}}, "_meta": {"type": "object"}},
-        "required": ["ok", "data"],
-    },
-    "otask_payments_list": {
-        "type": "object",
-        "properties": {"ok": {"type": "boolean"}, "data": {"type": "array", "items": {"type": "object"}}, "pagination": {"type": "object"}, "_meta": {"type": "object"}},
-        "required": ["ok", "data"],
-    },
-    "otask_crm_deal_create": {
-        "type": "object",
-        "properties": {"ok": {"type": "boolean"}, "data": {"type": "object", "properties": {"id": {"type": "integer"}, "slug": {"type": "string"}, "name": {"type": "string"}}}, "_meta": {"type": "object"}},
-        "required": ["ok", "data"],
-    },
-    "otask_crm_deal_get": {
-        "type": "object",
-        "properties": {"ok": {"type": "boolean"}, "data": {"type": "object"}, "_meta": {"type": "object"}},
-        "required": ["ok", "data"],
-    },
-    "otask_crm_companies_list": {
-        "type": "object",
-        "properties": {"ok": {"type": "boolean"}, "data": {"type": "array", "items": {"type": "object"}}, "pagination": {"type": "object"}, "_meta": {"type": "object"}},
-        "required": ["ok", "data"],
-    },
-    "otask_crm_funnels_list": {
-        "type": "object",
-        "properties": {"ok": {"type": "boolean"}, "data": {"type": "array", "items": {"type": "object"}}, "_meta": {"type": "object"}},
-        "required": ["ok", "data"],
-    },
-    "otask_members_list": {
-        "type": "object",
-        "properties": {"ok": {"type": "boolean"}, "data": {"type": "array", "items": {"type": "object"}}, "pagination": {"type": "object"}, "_meta": {"type": "object"}},
-        "required": ["ok", "data"],
-    },
-    "otask_member_resolve": {
-        "type": "object",
-        "properties": {"ok": {"type": "boolean"}, "data": {"type": "object", "properties": {"id": {"type": "integer"}, "slug": {"type": "string"}, "name": {"type": "string"}}}, "_meta": {"type": "object"}},
-        "required": ["ok", "data"],
-    },
-    "otask_teams_list": {
-        "type": "object",
-        "properties": {"ok": {"type": "boolean"}, "data": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "slug": {"type": "string"}, "name": {"type": "string"}}}}, "_meta": {"type": "object"}},
-        "required": ["ok", "data"],
-    },
-    "otask_auth_status": {
-        "type": "object",
-        "properties": {"ok": {"type": "boolean"}, "credentials_configured": {"type": "boolean"}, "auth_mode": {"type": "string"}, "_meta": {"type": "object"}},
-        "required": ["ok"],
-    },
-    "otask_workspace_resolve": {
-        "type": "object",
-        "properties": {"ok": {"type": "boolean"}, "data": {"type": "object", "properties": {"slug": {"type": "string"}, "name": {"type": "string"}, "match_confidence": {"type": "number"}}}, "_meta": {"type": "object"}},
-        "required": ["ok", "data"],
-    },
-    "otask_workspace_overview": {
-        "type": "object",
-        "properties": {"ok": {"type": "boolean"}, "data": {"type": "object", "properties": {"projects_count": {"type": "integer"}, "tasks_count": {"type": "integer"}, "members_count": {"type": "integer"}}}, "_meta": {"type": "object"}},
-        "required": ["ok", "data"],
-    },
-    "otask_comment_add": {
-        "type": "object",
-        "properties": {"ok": {"type": "boolean"}, "data": {"type": "object", "properties": {"id": {"type": "integer"}, "comment": {"type": "string"}}}, "_meta": {"type": "object"}},
-        "required": ["ok", "data"],
-    },
-}
+# ── outputSchema and examples for top tools (C3+C4) ────────────────────\n# Schemas are defined in src/otask_mcp/output_schemas.py and imported above.
 
 _EXAMPLE_WS_SLUG = "866076a5-0711-4045-8b42-00d5b1e6f70c"
 
