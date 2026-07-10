@@ -5189,4 +5189,163 @@ _OUTPUT_SCHEMAS: dict[str, dict[str, Any]] = {
             "data"
         ]
     },
+    # ── Wave 3+ manually-defined schemas (compound tools without auto-inference) ──
+    "otask_project_bootstrap": {
+        "type": "object",
+        "properties": {
+            "ok": {"type": "boolean"},
+            "data": {
+                "type": "object",
+                "properties": {
+                    "project": {
+                        "type": "object",
+                        "description": "Created project details",
+                        "properties": {
+                            "id": {"type": ["integer", "null"]},
+                            "slug": {"type": ["string", "null"]},
+                            "name": {"type": "string"},
+                        },
+                    },
+                    "folder": {
+                        "type": ["object", "null"],
+                        "description": "Folder that was created or re-used",
+                    },
+                    "tasks": {
+                        "type": "array",
+                        "description": "Created parent tasks, each with subtasks[] and parent_linked flag",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {"type": ["integer", "null"]},
+                                "slug": {"type": ["string", "null"]},
+                                "name": {"type": "string"},
+                                "subtasks": {"type": "array"},
+                            },
+                        },
+                    },
+                    "stats": {
+                        "type": "object",
+                        "description": "Summary counters: project_created, folder_created, folder_used, tasks_created, subtasks_created, subtasks_unlinked, errors",
+                    },
+                    "errors": {
+                        "type": "array",
+                        "description": "Per-task/per-subtask creation failures",
+                    },
+                    "hint": {
+                        "type": "string",
+                        "description": "Shown when tasks_created=0 — explains that tasks must be passed via the tasks parameter",
+                    },
+                },
+            },
+            "_meta": {"type": "object"},
+        },
+        "required": ["ok", "data"],
+    },
+    "otask_resolve": {
+        "type": "object",
+        "properties": {
+            "ok": {"type": "boolean"},
+            "data": {
+                "type": "object",
+                "properties": {
+                    "entity_type": {"type": "string", "description": "Entity type that was searched"},
+                    "query": {"type": "string", "description": "Search query"},
+                    "candidates": {
+                        "type": "array",
+                        "description": "Matching entities; pick the right one by id/slug/name",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {"type": ["integer", "string", "null"]},
+                                "slug": {"type": ["string", "null"]},
+                                "name": {"type": "string"},
+                                "title": {"type": "string"},
+                                "full_name": {"type": "string"},
+                                "email": {"type": "string"},
+                            },
+                        },
+                    },
+                },
+            },
+            "_meta": {"type": "object"},
+        },
+        "required": ["ok", "data"],
+    },
+    "otask_task_resolve": {
+        "type": "object",
+        "properties": {
+            "ok": {"type": "boolean"},
+            "data": {
+                "type": "object",
+                "properties": {
+                    "candidates": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {"type": ["integer", "null"]},
+                                "slug": {"type": ["string", "null"]},
+                                "name": {"type": "string"},
+                            },
+                        },
+                    },
+                },
+            },
+            "_meta": {"type": "object"},
+        },
+        "required": ["ok", "data"],
+    },
+    "otask_preview_delete": {
+        "type": "object",
+        "properties": {
+            "ok": {"type": "boolean"},
+            "data": {
+                "type": "object",
+                "properties": {
+                    "entity_type": {"type": "string"},
+                    "total_requested": {"type": "integer"},
+                    "found": {"type": "integer", "description": "Number of entities that exist and would be deleted"},
+                    "missing": {"type": "integer", "description": "Number of entities not found"},
+                    "items": {
+                        "type": "array",
+                        "description": "Per-entity preview: slug, found, name (if found), error (if not)",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "slug": {"type": "string"},
+                                "found": {"type": "boolean"},
+                                "name": {"type": "string"},
+                                "error": {"type": "string"},
+                            },
+                        },
+                    },
+                    "action": {"type": "string", "description": "Which tool to use for actual deletion"},
+                },
+            },
+            "_meta": {"type": "object"},
+        },
+        "required": ["ok", "data"],
+    },
+    "otask_call_batch": {
+        "type": "object",
+        "properties": {
+            "ok": {"type": "boolean"},
+            "count": {"type": "integer", "description": "Total number of calls in the batch"},
+            "errors": {"type": "integer", "description": "Number of calls that failed"},
+            "concurrency": {"type": "integer"},
+            "results": {
+                "type": "array",
+                "description": "Per-call results in original input order",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "tool_name": {"type": "string"},
+                        "ok": {"type": "boolean"},
+                        "result": {"type": "object", "description": "The tool's response"},
+                    },
+                },
+            },
+        },
+        "required": ["ok", "results"],
+    },
 }

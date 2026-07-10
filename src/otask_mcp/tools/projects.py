@@ -1368,8 +1368,21 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
             "slug": project_slug,
             "name": project_name,
         }
+        extra: dict[str, Any] = {}
         if folder_result is not None:
-            project_info["folder"] = folder_result
+            extra["folder"] = folder_result
+
+        if stats["tasks_created"] == 0 and stats["errors"] == 0 and task_list:
+            extra["hint"] = (
+                "No tasks were created. The tasks parameter was provided but all "
+                "creation attempts may have failed silently. Check the errors array."
+            )
+        elif stats["tasks_created"] == 0 and not task_list:
+            extra["hint"] = (
+                "No tasks were created because no tasks were provided. "
+                "Pass tasks=[{\"name\":\"...\",\"subtasks\":[...]}] to create tasks "
+                "in the same call. Use otask_task_create separately for manual control."
+            )
 
         return _normalize_success(
             method=method,
@@ -1380,6 +1393,7 @@ def register_projects_tools(mcp_server: FastMCP, *, ctx: ToolContext) -> dict[st
                 "tasks": [r for r in parent_results if r is not None],
                 "stats": stats,
                 "errors": errors,
+                **extra,
             },
         )
 
