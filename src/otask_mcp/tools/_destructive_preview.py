@@ -8,6 +8,63 @@ from typing import Any
 
 from ..server_core import _make_error
 
+# ── Response envelope normalization ──────────────────────────────────
+
+def _normalize_envelope(result: dict[str, Any]) -> dict[str, Any]:
+    """Extract flat ``items`` and ``total`` from any nested tool response.
+
+    Non-breaking: adds ``items`` and ``total`` WITHOUT removing existing keys.
+    Agents can use ``r["items"]`` instead of multi-level unwrapping.
+    """
+    data_section: Any = result.get("data")
+    if not isinstance(data_section, dict):
+        return result
+
+    # Path 1: {data: {data: {<plural>: {data: [...]}}}} — projects_list, tasks_list
+    inner: Any = data_section.get("data")
+    if isinstance(inner, dict):
+        for plural_key in ("tasks", "projects", "members", "deals", "clients",
+                           "payments", "articles", "contacts", "companies", "funnels"):
+            container = inner.get(plural_key)
+            if isinstance(container, dict):
+                items = container.get("data")
+                if isinstance(items, list):
+                    result["items"] = items
+                    result["total"] = len(items)
+                    return result
+            elif isinstance(container, list):
+                result["items"] = container
+                result["total"] = len(container)
+                return result
+
+    # Path 2: {data: {tasks: [...], stats: {tasks_created: N}}} — bootstrap
+    for key in ("tasks",):
+        items = data_section.get(key)
+        if isinstance(items, list):
+            result["items"] = items
+            stats = data_section.get("stats", {})
+            if isinstance(stats, dict):
+                result["total"] = stats.get(f"{key}_created", len(items))
+            else:
+                result["total"] = len(items)
+            return result
+
+    # Path 3: {data: {candidates: [...]}} — resolve
+    items = data_section.get("candidates")
+    if isinstance(items, list):
+        result["items"] = items
+        result["total"] = len(items)
+        return result
+
+    # Path 4: {data: [...]} — flat list
+    if isinstance(data_section, list):
+        result["items"] = data_section
+        result["total"] = len(data_section)
+        return result
+
+    return result
+
+
 # Keep in sync with discovery destructive guards (suffix / action tokens).
 _DANGEROUS_SUFFIXES: tuple[str, ...] = (
     "_delete",
@@ -538,6 +595,8 @@ async def execute_otask_call(
             # Normalize: ensure every successful otask_call result carries "ok": True
             # for consistent contract behavior.
             result.setdefault("ok", True)
+            # Normalize: add flat items/total for agent DX
+            _normalize_envelope(result)
             if compact:
                 data = result.get("data")
                 if data is not None:
