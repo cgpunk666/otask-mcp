@@ -73,4 +73,30 @@ Compound tools are NOT the right choice when:
 - The compound tool's overhead (larger JSON payloads) outweighs the call savings
 
 The agent should always ask: "Can I express this as one `call_batch` or one `bootstrap`?"
-If yes — use it. If no — sequential is fine.
+> If yes — use it. If no — sequential is fine.
+
+## Response envelope — always use `items` and `total`
+
+Every `otask_call` response now carries flat aliases:
+
+```json
+{"ok": true, "items": [...], "total": 5, "data": {...}}
+```
+
+**Always prefer `r["items"]` over `r["data"]["data"]["projects"]["data"]`.** 
+The flat aliases work consistently across ALL tool types —
+`otask_projects_list`, `otask_tasks_list`, `otask_resolve`, 
+`otask_project_bootstrap` — same path, every time.
+
+**Anti-pattern:**
+```python
+if tool == "otask_projects_list":
+    items = r["data"]["data"]["projects"]["data"]  # ❌ 4 levels, tool-specific
+elif tool == "otask_tasks_list":
+    items = r["data"]["data"]["tasks"]              # ❌ 3 levels
+```
+
+**Correct:**
+```python
+items = r["items"]  # ✅ works for all tools
+```

@@ -5326,6 +5326,25 @@ _OUTPUT_SCHEMAS: dict[str, dict[str, Any]] = {
         },
         "required": ["ok", "data"],
     },
+    "otask_call": {
+        "type": "object",
+        "properties": {
+            "ok": {"type": "boolean"},
+            "data": {"type": "object", "description": "The wrapped tool's response"},
+            "items": {
+                "type": "array",
+                "description": "★ Universal flat alias — always present when the wrapped tool returns a list (tasks, members, projects, candidates, etc.). Prefer r['items'] over r['data']... unwrapping for all tools.",
+            },
+            "total": {
+                "type": "integer",
+                "description": "★ Universal count — number of items in the items array, or created entities for bootstrap.",
+            },
+            "_called_via": {"type": "string", "const": "otask_call"},
+            "_called_tool": {"type": "string", "description": "The actual tool that was called"},
+            "_meta": {"type": "object"},
+        },
+        "required": ["ok"],
+    },
     "otask_call_batch": {
         "type": "object",
         "properties": {
@@ -5335,7 +5354,7 @@ _OUTPUT_SCHEMAS: dict[str, dict[str, Any]] = {
             "concurrency": {"type": "integer"},
             "results": {
                 "type": "array",
-                "description": "Per-call results in original input order",
+                "description": "Per-call results. Also available as flat 'items' alias for consistent access.",
                 "items": {
                     "type": "object",
                     "properties": {
