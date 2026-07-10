@@ -18,6 +18,7 @@ from otask_mcp.tools._annotations import _ann
 
 from ..context import ToolContext
 from ..endpoints import search_endpoints
+from ..progress import report_if_available
 from ..prompts_markup import MARKUP_PROMPT_NAMES, markup_prompt_text
 from ..server_core import (
     _validation_error,
@@ -1171,9 +1172,19 @@ def register_discovery_tools(
             )
 
         effective_concurrency = max(1, min(concurrency, _BATCH_MAX_CONCURRENCY))
+        total_calls = len(calls)
+
+        if total_calls >= 3:
+            await report_if_available(
+                mcp_server, 0, total=float(total_calls), message=f"Starting {total_calls} calls"
+            )
+
+        completed = 0
 
         async def _run_one(i: int, call: Any) -> dict[str, Any]:
+            nonlocal completed
             if not isinstance(call, dict):
+                completed += 1
                 return {
                     "tool_name": f"<invalid call #{i}>",
                     "ok": False,
@@ -1191,17 +1202,26 @@ def register_discovery_tools(
                     confirm_destructive=confirm_destructive,
                 )
                 ok = r.get("ok", True)
-                return {
+                result = {
                     "tool_name": tool,
                     "ok": ok,
                     "result": r,
                 }
             except Exception as exc:
-                return {
+                result = {
                     "tool_name": tool,
                     "ok": False,
                     "result": {"error": f"otask_call_batch exception: {exc}"},
                 }
+            completed += 1
+            if total_calls >= 3:
+                await report_if_available(
+                mcp_server,
+                float(completed),
+                total=float(total_calls),
+                message=f"Completed {completed}/{total_calls}",
+            )
+            return result
 
         if effective_concurrency == 1:
             # Sequential mode: execute calls one-by-one in order.
