@@ -16,6 +16,7 @@ from .context import ToolContext, build_tool_context
 from .output_schemas import _OUTPUT_SCHEMAS
 from .prompts import register_mcp_prompts
 from .request_auth import http_auth_mode, register_health_routes, wrap_otask_bearer_app
+from .resources import register_resources
 from .server_core import (
     _do_request,
     _extract_ws_slug_from_endpoint,
@@ -586,6 +587,7 @@ def bootstrap_mcp_server() -> OtaskConfig:
         )
 
     _enrich_tool_schemas()
+    register_resources(mcp, ctx=_TOOL_CTX)
     _FULL_TOOL_REGISTRY = dict(mcp._tool_manager._tools)
     apply_tool_profile(mcp)
 
