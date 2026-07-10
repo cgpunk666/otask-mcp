@@ -5,18 +5,48 @@ All notable changes to **oTask API MCP** (`otask-mcp`) will be documented in thi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.0.0] — 2026-07-10
+
+### Added
+
+- **Output schemas** for 217 tools (167 write + 50 top-read). Auto-generated via `scripts/generate_output_schemas.py` from tool registry patterns. Agents get predictable JSON Schema responses instead of guessing. `pip install otask-mcp[tracing]` to enable. Generates `output_schemas.py` with 217 deterministic schemas.
+- **MCP Resources** — agents can now read KB articles and storage metadata directly via URI: `otask://articles/{article_slug}` (markdown) and `otask://storage/{media_slug}` (metadata JSON). No tool call needed.
+- **Progress reporting** for `otask_call_batch` — batches of 3+ calls get progress notifications (`report_progress`) so agents don't wait blind. Silent fallback for clients without progress support.
+- **Agent workflow tools:**
+  - `otask_resolve` — unified entity resolver: find members, tasks, projects, workspaces, CRM deals, articles, and clients by name in one call.
+  - `otask_preview_delete` — dry-run bulk deletion preview showing what would be removed without executing.
+- **OpenTelemetry tracing** — `init_tracing()` wire-up in bootstrap. Every `_do_request` call gets a span (`otask.api.request`) with http.method, route, ws.slug, tool.name, correlation.id. `otask_call_batch` gets a parent span with calls.total / calls.errors. Optional: `pip install otask-mcp[tracing]`; console exporter via `OTEL_TRACES_CONSOLE=1` for dev. Zero overhead when not configured.
+- **Job-to-be-done recipes** — 7 concrete workflow recipes in `docs/recipes/`: create project with tasks, find overdue + assign, CRM funnel, import tasks, mass-update statuses, tasks by performer, create workspace. Registered as loadable MCP prompts.
+- **Capability error semantics:** 403 with plan-restriction body → `plan_restricted` with plan-specific hint. Generic 403 → `forbidden`. 404 with feature body or known workspace collection route → `feature_unavailable`. Ordinary resource 404 → `not_found`. Project-scoped boards are not misclassified as feature-unavailable.
+- **Contract engineering seed:**
+  - Risk-priority contract ledger (`docs/contracts/`) — 12 JSON contracts for task children, CRM list/view/update/bulk-delete, comments, members, storage browse/create-folder.
+  - Static API catalog snapshot (`docs/contracts/api-catalog-v1.json`) — 242 endpoints, 179 tool-map entries. Deterministic `--check` and `--output` modes for drift detection.
+  - Nightly drift workflow (alert-only, non-blocking).
+- **Live capability probe** (`scripts/probe_live_capabilities.py`) — read-only GET probe against a configured workspace. Cross-references MCP tool registry with static catalog. Outputs manifest artifact for offline analysis.
+- **Route-contract correction** — 8 confirmed ghost aliases removed from endpoint map (account get/update, workspace settings, 4 envelope CRUD, unregistered kanban tags). `otask_health` corrected to `LOCAL`. Probe manifest aligned: 13 → 8 registered + catalog-backed GET tools.
 
 ### Changed
 
-- **Breaking security default:** Destructive confirmation gate is now **always active** (previously opt-in via `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1`). All destructive calls via `otask_call` / `otask_call_batch` (delete/destroy/remove/archive, `action=delete`, `destructiveHint=True`) now unconditionally return a `confirmation_required` preview envelope unless `confirm_destructive=True` is passed as a top-level parameter. The `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE` and `OTASK_DESTRUCTIVE_SKIP` environment variables are no longer evaluated — preview is mandatory for all destructive tools. See [ADR-004](docs/adr/ADR-004-destructive-preview-gate.md).
+- **Version:** 1.9.1 → **2.0.0**.
+- **Output schemas** extracted from inline dict in `server.py` to `src/otask_mcp/output_schemas.py` (5193 lines, 217 schemas). `server.py` shrunk by 115 lines.
+- **consolidated+short tool count:** 231 → 233 (intentional: `otask_resolve` + `otask_preview_delete`).
 
-### Migration from v1.9.1 and earlier
+### Fixed
 
-If you relied on `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1` being optional:
-- Destructive calls that previously went straight through will now return `confirmation_required` on the first call.
-- **Fix:** Always call destructive tools twice: first without `confirm_destructive` (gets preview), then with `confirm_destructive=True` after reviewing the entities and impact.
-- Remove `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE` and `OTASK_DESTRUCTIVE_SKIP` from your env — they have no effect.
+- **Registry deduplication:** 10 duplicate MCP decorator registrations removed (inventory stays 291). `otask_crm_tasks_list` → canonical `POST /crm/tasks`; `otask_crm_tasks_list_view` → `POST /crm/tasks/list`; children → `POST /tasks/list/get-children` with `task_slug`. No broadcast `<bulk>` aliases — each write tool gets one `primary` + one legacy route pair.
+- **Destructive confirmation docs** updated under ADR-004: mandatory two-step gate, breaking migration for opt-in callers.
+- **Quality workflow:** Strict script lint includes snapshot generator. Offline subset explicitly excludes `tests/test_meta_integration.py` (documented, not silent).
+- **Storage create-folder test:** Fixed false-negative where post-create GET browse masked the correct POST mutation.
+- **Test isolation:** `tests/test_probe_live_capabilities.py` no longer uses `server.mcp._tool_manager._tools` (private). Tool names discovered via static AST analysis — no FastMCP instantiation at import time.
+
+### Why 2.0
+
+- Output schemas change what agents see — from opaque JSON to predictable contracts.
+- MCP Resources add a new protocol surface (URI-based reads).
+- Contract ledger + snapshot enable deterministic offline verification.
+- Capability error semantics fix a fundamental classification bug.
+- Progress reporting and OTel tracing add runtime observability.
+- 4 Waves of work (0: stabilization, 1: contracts, 1.x: probe + route correction, 3: agent-quality product) — not a minor bump.
 
 ## [1.9.1] — 2026-07-09
 

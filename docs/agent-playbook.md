@@ -283,7 +283,7 @@ result = otask_call(
 # result == {"ok": True, "data": {...}}
 ```
 
-> **Note:** Previously (v1.8.1–v1.9.1) the gate was opt-in via `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1`.
+> **Note:** Prior to v2.0.0 the gate was opt-in via `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE=1`. As of v2.0.0 it is always active — destructive calls return `confirmation_required` on first invocation.
 > As of the current release it is always-on per [ADR-004](adr/ADR-004-destructive-preview-gate.md).
 > Remove any `OTASK_REQUIRE_CONFIRM_DESTRUCTIVE` or `OTASK_DESTRUCTIVE_SKIP` env vars — they have no effect.
 

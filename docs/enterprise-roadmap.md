@@ -13,9 +13,9 @@
   - *Evidence-driven quality*: каждое требование подтверждается тестами/метриками.
   - *Backward compatibility first*: несовместимые изменения только через контролируемый процесс.
 
-## Current status: v1.9.1 ✅ RELEASED
+## Current status: v2.0.0 ✅ RELEASED
 
-- Shipped after **v1.8.0** / **v1.8.2** / **v1.9.0**: calendar module, CRM Tasks module, funnel/workspace CRUD gap closure, audit/bug fixes (#75–#82), mypy clean, Wave 5 observability hooks (JSON logging, health routes, CI benchmark); **v1.9.1** meta `otask_call_batch` + agent DX docs — see [CHANGELOG.md](../CHANGELOG.md)
+- Shipped after **v1.9.1**: Wave 0 stabilization (registry dedup, CI, security docs), Wave 1 contracts (risk-priority ledger, static catalog snapshot, nightly drift, capability error semantics), Wave 1.x stretch (live probe, route-contract correction), Wave 3 agent-quality product (217 output schemas, MCP Resources, progress reporting, OTel tracing, agent workflows, job-to-be-done recipes). See [CHANGELOG.md](../CHANGELOG.md) for full details.
 - **95% API catalog coverage** (230/242 endpoints — see [coverage-matrix.md](coverage-matrix.md))
 - Domain modules under `tools/` (incl. `calendar.py`, `crm_tasks.py` + consolidated helpers)
 - CI: `ruff check`, `mypy`, **`pytest`**, `pip wheel`, import verification, offline benchmark (`quality.yml`)
