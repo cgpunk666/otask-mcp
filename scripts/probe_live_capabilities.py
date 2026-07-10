@@ -69,20 +69,13 @@ class ProbeSpec:
 
 
 SAFE_PROBES: tuple[ProbeSpec, ...] = (
-    # The route is intentionally included because live preflight has observed
-    # its current 404 HTML response, exposing a stale route-map entry.
-    ProbeSpec("otask_health", "/api/v1/health", requires_auth=False),
     ProbeSpec("otask_teams_list", "/api/v1/teams"),
-    ProbeSpec("otask_account_get", "/api/v1/account"),
     ProbeSpec("otask_members_list", "/api/v1/ws/{ws_slug}/members"),
     ProbeSpec("otask_projects_list", "/api/v1/ws/{ws_slug}/panel/projects"),
     ProbeSpec("otask_workspace_statistics", "/api/v1/ws/{ws_slug}/statistics"),
-    ProbeSpec("otask_workspace_settings", "/api/v1/ws/{ws_slug}/settings"),
     ProbeSpec("otask_payment_categories_list", "/api/v1/ws/{ws_slug}/payments/categories"),
     ProbeSpec("otask_articles_list", "/api/v1/ws/{ws_slug}/articles"),
-    ProbeSpec("otask_payments_envelopes_list", "/api/v1/ws/{ws_slug}/payments-envelopes"),
     ProbeSpec("otask_clients_list", "/api/v1/ws/{ws_slug}/clients"),
-    ProbeSpec("otask_kanban_tags_list", "/api/v1/ws/{ws_slug}/kanbans/tags"),
     ProbeSpec("otask_crm_funnels_list", "/api/v1/ws/{ws_slug}/crm/funnels"),
 )
 

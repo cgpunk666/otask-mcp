@@ -3,10 +3,10 @@
   "schema": "https://raw.githubusercontent.com/nousresearch/otask-mcp/main/docs/contracts/api-catalog-v1.schema.json",
   "counts": {
     "catalog_endpoints": 242,
-    "tool_map_entries": 187,
-    "catalog_with_tool_match": 139,
-    "catalog_unmapped": 103,
-    "tool_map_unmatched_in_catalog": 32
+    "tool_map_entries": 179,
+    "catalog_with_tool_match": 138,
+    "catalog_unmapped": 104,
+    "tool_map_unmatched_in_catalog": 25
   },
   "catalog_endpoints": [
     {
@@ -1464,16 +1464,6 @@
   ],
   "tool_map_entries": [
     {
-      "tool": "otask_account_get",
-      "method": "GET",
-      "path": "/api/v1/account"
-    },
-    {
-      "tool": "otask_account_update",
-      "method": "PATCH",
-      "path": "/api/v1/account"
-    },
-    {
       "tool": "otask_article_create",
       "method": "POST",
       "path": "/api/v1/ws/{ws_slug}/articles"
@@ -1770,13 +1760,8 @@
     },
     {
       "tool": "otask_health",
-      "method": "GET",
-      "path": "/api/v1/health"
-    },
-    {
-      "tool": "otask_kanban_tags_list",
-      "method": "GET",
-      "path": "/api/v1/ws/{ws_slug}/kanbans/tags"
+      "method": "LOCAL",
+      "path": "otask_health"
     },
     {
       "tool": "otask_kanban_tasks_list",
@@ -1882,26 +1867,6 @@
       "tool": "otask_payments_delete",
       "method": "DELETE",
       "path": "/api/v1/ws/{ws_slug}/payments/destroy"
-    },
-    {
-      "tool": "otask_payments_envelope_create",
-      "method": "POST",
-      "path": "/api/v1/ws/{ws_slug}/payments-envelopes/create"
-    },
-    {
-      "tool": "otask_payments_envelope_delete",
-      "method": "DELETE",
-      "path": "/api/v1/ws/{ws_slug}/payments-envelopes/{envelope_slug}/destroy"
-    },
-    {
-      "tool": "otask_payments_envelope_update",
-      "method": "PATCH",
-      "path": "/api/v1/ws/{ws_slug}/payments-envelopes/{envelope_slug}"
-    },
-    {
-      "tool": "otask_payments_envelopes_list",
-      "method": "GET",
-      "path": "/api/v1/ws/{ws_slug}/payments-envelopes"
     },
     {
       "tool": "otask_payments_export",
@@ -2384,11 +2349,6 @@
       "path": "/api/v1/ws/{ws_slug}"
     },
     {
-      "tool": "otask_workspace_settings",
-      "method": "GET",
-      "path": "/api/v1/ws/{ws_slug}/settings"
-    },
-    {
       "tool": "otask_workspace_statistics",
       "method": "GET",
       "path": "/api/v1/ws/{ws_slug}/statistics"
@@ -2848,9 +2808,7 @@
       "path": "/api/v1/ws/{ws_slug}/kanbans/tags",
       "title": "Получить метки",
       "section": "Задачи",
-      "matched_tools": [
-        "otask_kanban_tags_list"
-      ]
+      "matched_tools": []
     },
     {
       "method": "GET",
@@ -4546,6 +4504,13 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/ws/{ws_slug}/kanbans/tags",
+      "title": "Получить метки",
+      "section": "Задачи",
+      "matched_tools": []
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/ws/{ws_slug}/leave",
       "title": "Покинуть пространство",
       "section": "Команда",
@@ -5114,16 +5079,6 @@
   ],
   "unmatched_tool_map_entries": [
     {
-      "tool": "otask_account_get",
-      "method": "GET",
-      "path": "/api/v1/account"
-    },
-    {
-      "tool": "otask_account_update",
-      "method": "PATCH",
-      "path": "/api/v1/account"
-    },
-    {
       "tool": "otask_auth_status",
       "method": "GET",
       "path": "/api/v1/auth/status"
@@ -5185,28 +5140,8 @@
     },
     {
       "tool": "otask_health",
-      "method": "GET",
-      "path": "/api/v1/health"
-    },
-    {
-      "tool": "otask_payments_envelope_create",
-      "method": "POST",
-      "path": "/api/v1/ws/{ws_slug}/payments-envelopes/create"
-    },
-    {
-      "tool": "otask_payments_envelope_delete",
-      "method": "DELETE",
-      "path": "/api/v1/ws/{ws_slug}/payments-envelopes/{envelope_slug}/destroy"
-    },
-    {
-      "tool": "otask_payments_envelope_update",
-      "method": "PATCH",
-      "path": "/api/v1/ws/{ws_slug}/payments-envelopes/{envelope_slug}"
-    },
-    {
-      "tool": "otask_payments_envelopes_list",
-      "method": "GET",
-      "path": "/api/v1/ws/{ws_slug}/payments-envelopes"
+      "method": "LOCAL",
+      "path": "otask_health"
     },
     {
       "tool": "otask_project_folders_list",
@@ -5267,11 +5202,6 @@
       "tool": "otask_workspace_cleanup",
       "method": "LOCAL",
       "path": "/api/v1/ws/{ws_slug}/cleanup"
-    },
-    {
-      "tool": "otask_workspace_settings",
-      "method": "GET",
-      "path": "/api/v1/ws/{ws_slug}/settings"
     }
   ]
 }

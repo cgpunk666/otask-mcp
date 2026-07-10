@@ -61,7 +61,6 @@ TOOL_ENDPOINT_MAP: dict[str, tuple[str, str]] = {
     "otask_task_custom_field_values_list": ("GET", "/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-field-values"),
     "otask_task_custom_fields_update": ("POST", "/api/v1/ws/{ws_slug}/tasks/{task_slug}/custom-field-values/update"),
     "otask_kanban_tasks_list": ("POST", "/api/v1/ws/{ws_slug}/kanbans/tasks"),
-    "otask_kanban_tags_list": ("GET", "/api/v1/ws/{ws_slug}/kanbans/tags"),
     "otask_tag_create": ("POST", "/api/v1/ws/{ws_slug}/tags/create"),
     "otask_tag_update": ("PUT", "/api/v1/ws/{ws_slug}/tags/{tag_id}/update"),
     "otask_tag_delete": ("DELETE", "/api/v1/ws/{ws_slug}/tags/{tag_id}/destroy"),
@@ -205,18 +204,10 @@ TOOL_ENDPOINT_MAP: dict[str, tuple[str, str]] = {
     "otask_workspace_update": ("POST", "/api/v1/ws/{ws_slug}/update"),
     "otask_workspace_destroy": ("DELETE", "/api/v1/ws/{ws_slug}/destroy"),
     "otask_workspace_statistics": ("GET", "/api/v1/ws/{ws_slug}/statistics"),
-    "otask_workspace_settings": ("GET", "/api/v1/ws/{ws_slug}/settings"),
     "otask_workspace_cleanup": ("LOCAL", "/api/v1/ws/{ws_slug}/cleanup"),
-    "otask_payments_envelopes_list": ("GET", "/api/v1/ws/{ws_slug}/payments-envelopes"),
-    "otask_payments_envelope_create": ("POST", "/api/v1/ws/{ws_slug}/payments-envelopes/create"),
-    "otask_payments_envelope_update": ("PATCH", "/api/v1/ws/{ws_slug}/payments-envelopes/{envelope_slug}"),
-    "otask_payments_envelope_delete": ("DELETE", "/api/v1/ws/{ws_slug}/payments-envelopes/{envelope_slug}/destroy"),
     # ── Miscellaneous ──────────────────────────────────────────────────────
     "otask_cache_invalidate": ("LOCAL", "otask_cache_invalidate"),
-    "otask_health": ("GET", "/api/v1/health"),
-    # ── User / Account ─────────────────────────────────────────────────────
-    "otask_account_update": ("PATCH", "/api/v1/account"),
-    "otask_account_get": ("GET", "/api/v1/account"),
+    "otask_health": ("LOCAL", "otask_health"),
 }
 
 

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import re
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -10,8 +12,22 @@ import scripts.probe_live_capabilities as probe  # type: ignore[import-untyped]
 
 from otask_mcp.client import OtaskAPIError
 from otask_mcp.config import OtaskConfig
+from otask_mcp.tool_inventory import build_inventory_from_server_path
+from otask_mcp.utils.endpoint_routes import TOOL_ENDPOINT_MAP
 
 WS_SLUG = "00000000-0000-0000-0000-000000000001"
+ROOT = Path(__file__).resolve().parents[1]
+SNAPSHOT_PATH = ROOT / "docs" / "contracts" / "api-catalog-v1.json"
+_OBSERVED_GHOST_MAP_ENTRIES = {
+    "otask_account_get",
+    "otask_account_update",
+    "otask_workspace_settings",
+    "otask_payments_envelopes_list",
+    "otask_payments_envelope_create",
+    "otask_payments_envelope_update",
+    "otask_payments_envelope_delete",
+    "otask_kanban_tags_list",
+}
 
 
 class FakeClient:
@@ -50,17 +66,35 @@ def test_safe_probe_manifest_is_get_only_and_has_no_entity_placeholders() -> Non
     assert {spec.tool_name for spec in probe.SAFE_PROBES} >= {
         "otask_workspace_statistics",
         "otask_clients_list",
-        "otask_kanban_tags_list",
     }
+
+
+def test_safe_probe_manifest_only_targets_registered_catalog_backed_get_tools() -> None:
+    """Every upstream probe must be backed by both MCP and the static API catalog."""
+    inventory = build_inventory_from_server_path(ROOT / "src" / "otask_mcp" / "server.py")
+    registry = {entry["name"] for entry in inventory["tools"]}
+    catalog = json.loads(SNAPSHOT_PATH.read_text(encoding="utf-8"))["catalog_endpoints"]
+    catalog_routes = {(entry["method"], entry["path"]) for entry in catalog}
+
+    for spec in probe.SAFE_PROBES:
+        assert spec.tool_name in registry
+        assert TOOL_ENDPOINT_MAP.get(spec.tool_name) == (spec.method, spec.endpoint_template)
+        assert (spec.method, spec.endpoint_template) in catalog_routes
+
+
+def test_observed_ghost_routes_are_not_advertised_as_upstream_tools() -> None:
+    """Local health and stale map entries cannot become live-probe targets."""
+    assert TOOL_ENDPOINT_MAP["otask_health"] == ("LOCAL", "otask_health")
+    assert _OBSERVED_GHOST_MAP_ENTRIES.isdisjoint(TOOL_ENDPOINT_MAP)
 
 
 async def test_run_probes_sanitizes_success_values_and_counts_outcomes() -> None:
     responses = {
-        "/api/v1/health": {"status": "ok", "token": "must-not-leak"},
+        "/api/v1/teams": {"status": "ok", "token": "must-not-leak"},
         f"/api/v1/ws/{WS_SLUG}/clients": {"items": [{"name": "must-not-leak"}]},
     }
     specs = (
-        probe.ProbeSpec("otask_health", "/api/v1/health", requires_auth=False),
+        probe.ProbeSpec("otask_teams_list", "/api/v1/teams"),
         probe.ProbeSpec("otask_clients_list", "/api/v1/ws/{ws_slug}/clients"),
     )
     client = FakeClient(responses)
@@ -100,9 +134,9 @@ async def test_run_probes_normalizes_feature_unavailable_without_recording_body(
 
 
 async def test_run_probes_closes_only_the_client_it_creates(monkeypatch: pytest.MonkeyPatch) -> None:
-    owned = FakeClient({"/api/v1/health": {"ok": True}})
+    owned = FakeClient({"/api/v1/teams": {"ok": True}})
     monkeypatch.setattr(probe, "OtaskClient", lambda config: owned)
-    spec = (probe.ProbeSpec("otask_health", "/api/v1/health", requires_auth=False),)
+    spec = (probe.ProbeSpec("otask_teams_list", "/api/v1/teams"),)
 
     await probe.run_probes(_config(), WS_SLUG, probes=spec)
 

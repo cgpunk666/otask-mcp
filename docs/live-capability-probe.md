@@ -26,15 +26,20 @@ Authentication comes from `OTASK_API_TOKEN` or `OTASK_USER` plus `OTASK_PASSWORD
 
 ## Current bounded route matrix
 
+The manifest contains eight routes, each of which is all of:
+
+- a registered MCP tool;
+- a `GET` request with no entity placeholder; and
+- present in the committed static upstream catalog.
+
 | Area | Routes |
 |---|---|
-| Connectivity/account | `health`, `teams`, `account` |
-| Workspace read | `members`, `panel/projects`, `statistics`, `settings` |
-| Optional modules | payment categories, articles, payment envelopes, clients, kanban tags, CRM funnels |
+| Workspace/read | teams, members, panel/projects, statistics |
+| Optional modules | payment categories, articles, legacy clients, CRM funnels |
 
-The matrix intentionally excludes every POST, PATCH, PUT, DELETE, download, upload, and entity-specific route.
+The matrix intentionally excludes every POST, PATCH, PUT, DELETE, download, upload, entity-specific route, local MCP endpoint, and unregistered map alias.
 
-## First observed run
+## First observed run and contract correction
 
 A manual read-only run on 2026-07-10 (test workspace, identity omitted) completed 13 probes in 904 ms:
 
@@ -44,4 +49,10 @@ A manual read-only run on 2026-07-10 (test workspace, identity omitted) complete
 | `feature_unavailable` (`404`) | 1 | legacy clients route; CRM fallback supplied |
 | Generic `not_found` (`404`) | 4 | health, account, workspace settings, payment envelopes |
 
-This is a point-in-time observation, not an API-wide compatibility guarantee. The four generic 404 results are route-contract drift candidates and must be corrected only in a separate mocked/TDD change after endpoint confirmation.
+This historical result triggered a route-contract review; it is not an API-wide compatibility guarantee. The four generic 404 paths were not upstream capability results:
+
+- `otask_health` is a local MCP tool, so `/api/v1/health` was a mis-targeted upstream request;
+- account, workspace settings, and payment-envelope names were unimplemented stale `TOOL_ENDPOINT_MAP` entries;
+- kanban tags returned `200` upstream, but its map alias was not an exposed MCP tool, so it is not tool-capability evidence.
+
+The stale map aliases and all five non-tool/local targets were removed from the current manifest. The probe is not rerun merely for this static correction; a future manual run will produce a new, separately dated observation.
