@@ -25,9 +25,9 @@ from typing import Any
 # Guard: OTel packages are optional. When missing the module still
 # imports but every helper becomes a no-op.
 try:
-    from opentelemetry import trace  # type: ignore[import-untyped]
-    from opentelemetry.sdk.trace import TracerProvider  # type: ignore[import-untyped]
-    from opentelemetry.sdk.trace.export import (  # type: ignore[import-untyped]
+    from opentelemetry import trace
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import (
         BatchSpanProcessor,
         ConsoleSpanExporter,
     )
@@ -78,7 +78,7 @@ def init_tracing() -> None:
 
     if endpoint:
         try:
-            from opentelemetry.exporter.otlp.proto.http.trace_exporter import (  # type: ignore[import-untyped]
+            from opentelemetry.exporter.otlp.proto.http.trace_exporter import (
                 OTLPSpanExporter,
             )
 
@@ -91,9 +91,9 @@ def init_tracing() -> None:
             pass  # exporter setup failed — fall through to console
 
     if os.getenv("OTEL_TRACES_CONSOLE", "").strip().lower() in ("1", "true"):
-        provider = trace.get_tracer_provider() or TracerProvider()
-        provider.add_span_processor(BatchSpanProcessor(ConsoleSpanExporter()))
-        trace.set_tracer_provider(provider)
+        console_provider: Any = trace.get_tracer_provider() or TracerProvider()
+        console_provider.add_span_processor(BatchSpanProcessor(ConsoleSpanExporter()))
+        trace.set_tracer_provider(console_provider)
 
     _tracer = trace.get_tracer(_TRACER_NAME)
 
