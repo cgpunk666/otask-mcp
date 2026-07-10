@@ -40,7 +40,7 @@ BUDGET = {
         "max_param_chars": 12_000,
     },
     "consolidated+short": {
-        "max_tools": 231,  # Wave 0A/B gap closure: 6 intentional standalone additions
+        "max_tools": 233,  # +2: otask_resolve + otask_preview_delete (Wave 3E)
         "max_schema_chars": 102_000,
         "max_desc_chars": 14_000,
         "max_param_chars": 10_000,

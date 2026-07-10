@@ -30,6 +30,7 @@ from .tools._task_completion import SERVER_INSTRUCTIONS_TASK_COMPLETION
 from .tools._task_description_markup import SERVER_INSTRUCTIONS_TASK_DESCRIPTION
 from .tools.accounts import register_accounts_tools
 from .tools.agent_playbook import register_agent_playbook_tools
+from .tools.agent_workflows import register_agent_workflows_tools
 from .tools.articles import register_articles_tools
 from .tools.calendar import register_calendar_tools
 from .tools.clients import register_clients_tools
@@ -509,7 +510,9 @@ _SCENARIOS_TOOL_EXPORTS = register_scenarios_tools(mcp)
 globals().update(_SCENARIOS_TOOL_EXPORTS)
 
 _AGENT_PLAYBOOK_EXPORTS = register_agent_playbook_tools(mcp, ctx=_TOOL_CTX)
+_AGENT_WORKFLOWS_EXPORTS = register_agent_workflows_tools(mcp, ctx=_TOOL_CTX)
 globals().update(_AGENT_PLAYBOOK_EXPORTS)
+globals().update(_AGENT_WORKFLOWS_EXPORTS)
 
 # Meta-profile discovery tools (always registered for otask_tool_search/build-inventory)
 register_mcp_prompts(mcp)
