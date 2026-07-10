@@ -40,12 +40,13 @@ Assigned by `_error_code_for_endpoint` for API errors, or set explicitly for loc
 |------|------|----------------|
 | `missing_ws_slug` | No `ws_slug` and no `OTASK_DEFAULT_WS_SLUG` | — (local) |
 | `invalid_ws_slug` | `ws_slug` is not a UUID (e.g. human workspace name) | — (local) |
-| `feature_unavailable` | 404 on feature-gated routes (`/kanbans`, `/payments`, `/clients`, …) or body hints | 404 |
+| `plan_restricted` | 403 with plan/restriction body evidence (e.g. "not available for your plan") | 403 |
+| `feature_unavailable` | 404 on known workspace-level feature collection routes (`/kanbans`, `/payments`, `/clients`, …) or body evidence; project-scoped board paths remain `not_found` | 404 |
 | `upstream_error` | Storage list 500 from oTask | 500 |
-| `not_found` | Generic 404 (missing record/workspace UUID on API) | 404 |
+| `not_found` | Generic 404 (missing record/workspace UUID on API; includes CRM resource paths) | 404 |
 | `validation_failed` | API 422 | 422 |
 | `rate_limited` | API 429 | 429 |
-| `forbidden` | API 401 / 403 | 401, 403 |
+| `forbidden` | API 401 / 403 (generic; no plan/restriction body) | 401, 403 |
 | `request_failed` | Other API failures | varies |
 | `timeout` | httpx timeout | — |
 | `connect_error` | Cannot reach `base_url` | — |
@@ -61,8 +62,8 @@ Assigned by `_error_code_for_endpoint` for API errors, or set explicitly for loc
 `_normalize_error(OtaskAPIError, *, method, endpoint)`:
 
 1. Computes `error_code` via `_error_code_for_endpoint`.
-2. Rewrites message for `feature_unavailable` and `upstream_error`.
-3. Attaches `hint` / `alternative_tool` for common cases (403, gated clients, storage 500, workspace 404, 422 required fields).
+2. Rewrites message for `plan_restricted`, `feature_unavailable`, and `upstream_error`.
+3. Attaches `hint` / `alternative_tool` for common cases (`plan_restricted`, 403, gated clients, storage 500, workspace 404, 422 required fields, CRM resource 404 with a verified collection-list alternative when known).
 
 ## Testing
 

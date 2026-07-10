@@ -68,9 +68,34 @@ _FEATURE_GATED_BODY_HINTS = (
     "неизвестный тип",
     "module unavailable",
     "feature unavailable",
+    # Plan phrases are intentionally duplicated from _PLAN_RESTRICTED_BODY_HINTS:
+    # this matcher handles 404s, while plan_restricted applies only to 403s.
     "not available for your plan",
     "тариф",
 )
+
+_PLAN_RESTRICTED_BODY_HINTS = (
+    "not available for your plan",
+    "тариф",
+    "plan restriction",
+)
+
+# Only list tools verified in the registered tool map belong here. Deep nested
+# CRM paths intentionally fall back to the generic `otask_crm_*` guidance.
+_CRM_COLLECTION_LIST_TOOLS = {
+    "companies": "otask_crm_companies_list",
+    "contacts": "otask_crm_contacts_list",
+    "funnels": "otask_crm_funnels_list",
+    "tasks": "otask_crm_tasks_list",
+}
+
+
+def _is_plan_restricted_403(body: Any) -> bool:
+    """Return plan/restriction body evidence; call only for HTTP 403 responses."""
+    if body is None:
+        return False
+    body_text = str(body).casefold()
+    return any(hint in body_text for hint in _PLAN_RESTRICTED_BODY_HINTS)
 
 def _is_feature_unavailable_404(*, status_code: int | None, endpoint: str, body: Any) -> bool:
     """Classify 404 responses that likely come from feature-gated modules.
@@ -82,9 +107,24 @@ def _is_feature_unavailable_404(*, status_code: int | None, endpoint: str, body:
     if status_code != 404:
         return False
 
-    endpoint_text = endpoint.casefold()
-    if any(hint in endpoint_text for hint in _FEATURE_GATED_ENDPOINT_HINTS):
+    endpoint_text = endpoint.rstrip("/").casefold()
+    # Narrow collection-route matching: endpoint must end with the hint
+    # (e.g. /clients not /clients/123) to avoid classifying resource
+    # paths as feature-unavailable.
+    for hint in _FEATURE_GATED_ENDPOINT_HINTS:
+        if not endpoint_text.endswith(hint):
+            continue
+        # Project-scoped boards belong to a project resource. Their 404 should
+        # retain project/board lookup guidance instead of claiming a plan
+        # restriction solely because the path ends in ``/boards``.
+        if hint == "/boards" and "/projects/" in endpoint_text:
+            continue
         return True
+
+    # This is a project resource route, not the workspace-level boards module.
+    # Keep project/board lookup guidance even when the API body mentions a plan.
+    if "/projects/" in endpoint_text and endpoint_text.endswith("/boards"):
+        return False
 
     body_text = str(body).casefold()
     return any(hint in body_text for hint in _FEATURE_GATED_BODY_HINTS)
@@ -92,6 +132,8 @@ def _is_feature_unavailable_404(*, status_code: int | None, endpoint: str, body:
 def _error_code_for_endpoint(status_code: int | None, endpoint: str, *, body: Any = None) -> str:
     """Map HTTP status + endpoint/body to stable MCP error codes."""
 
+    if status_code == 403 and _is_plan_restricted_403(body=body):
+        return "plan_restricted"
     if _is_feature_unavailable_404(status_code=status_code, endpoint=endpoint, body=body):
         return "feature_unavailable"
     if status_code == 500 and "/storages" in endpoint.casefold():
@@ -125,6 +167,20 @@ def _not_found_hint_and_alternative(*, endpoint: str, error_code: str) -> tuple[
                 "not the workspace display name.",
                 "otask_teams_list",
             )
+
+    if "/crm/" in ep:
+        crm_part = ep.split("/crm/", 1)[-1]
+        crm_resource = crm_part.split("/", 1)[0] if "/" in crm_part else crm_part
+        list_tool = _CRM_COLLECTION_LIST_TOOLS.get(crm_resource)
+        if list_tool is not None:
+            return (
+                f"CRM {crm_resource} not found. Verify identifier with {list_tool}.",
+                list_tool,
+            )
+        return (
+            f"CRM {crm_resource} not found. Verify identifier with otask_crm_* tools.",
+            None,
+        )
 
     if "/projects/" in ep:
         if "/boards" in ep or "/board" in ep:
@@ -175,7 +231,9 @@ def _normalize_error(error: OtaskAPIError, *, method: str, endpoint: str) -> dic
 
     error_code = _error_code_for_endpoint(error.status_code, endpoint, body=error.body)
     message = error.message
-    if error_code == "feature_unavailable":
+    if error_code == "plan_restricted":
+        message = "Endpoint restricted by current oTask plan"
+    elif error_code == "feature_unavailable":
         message = "Feature unavailable in current oTask plan/workspace"
     elif error_code == "upstream_error":
         message = "oTask API server error (upstream)"
@@ -183,7 +241,13 @@ def _normalize_error(error: OtaskAPIError, *, method: str, endpoint: str) -> dic
     hint: str | None = None
     alternative_tool: str | None = None
 
-    if error.status_code == 403:
+    if error_code == "plan_restricted":
+        hint = (
+            "This endpoint requires a different oTask plan or subscription level. "
+            "Check your workspace plan at otask_workspace_overview."
+        )
+        alternative_tool = "otask_workspace_overview"
+    elif error.status_code == 403:
         hint = (
             "This endpoint may require owner/admin role. "
             "Try otask_workspace_overview for accessible summary."
